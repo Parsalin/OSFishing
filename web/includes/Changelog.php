@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-30-hud-text-position', 'date' => '2026-12-30', 'type' => 'fixed',
+         'text' => 'If your HUD restarted while its panel was open, its messages stayed off to the left of the bar. They now go back above it. (Needs the updated HUD.)'],
         ['id' => '2026-12-30-fishing-sounds', 'date' => '2026-12-30', 'type' => 'new',
          'text' => 'Fishing has sound: casting, the splash of the bobber, nibbles, a bell when a fish bites, the reel, the fish running and jumping, the line straining or snapping, and a chime when you land one. (Needs the updated HUD.)'],
         ['id' => '2026-12-30-hud-name-version', 'date' => '2026-12-30', 'type' => 'changed',

@@ -32,7 +32,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.03";
+string  HUD_VERSION = "2026.12.30.04";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -524,6 +524,7 @@ scanLinks() {
     findTutorialPrims();
     if (!gTutorialActive) hidePrim(TUT_LINK_POINTER);
     hidePanelPrims();
+    moveText(FALSE);   // a reset with the panel open left it beside the bar
     updateStrip();
     updateCastButton();
     setLogo(FALSE);
