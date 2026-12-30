@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-30-popup-blue', 'date' => '2026-12-30', 'type' => 'changed',
+         'text' => 'The prep table and market window on your HUD is now blue all the way through, matching its frame.'],
         ['id' => '2026-12-30-prep-table-idle', 'date' => '2026-12-30', 'type' => 'new',
          'text' => 'At a prep table you now stand behind it, ready at the board, instead of sitting on top of it. Its window says Prep Table instead of Market too. (Needs the updated HUD and prep table.)'],
         ['id' => '2026-12-30-prep-table-sounds', 'date' => '2026-12-30', 'type' => 'new',

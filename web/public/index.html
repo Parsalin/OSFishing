@@ -160,8 +160,8 @@ body{background:var(--bg-primary);color:var(--text-primary)}
 .btn-lg{padding:14px 28px;font-size:16.5px}
 .btn-primary{background:var(--accent);color:var(--text-on-accent)}
 .btn-secondary{background:var(--bg-badge);color:var(--text-primary);border:1px solid var(--border)}
-.btn-danger{background:var(--danger);color:#fff}
-.btn-success{background:var(--success);color:#fff}
+.btn-danger{background:var(--danger);color:var(--text-on-accent)}
+.btn-success{background:var(--success);color:var(--text-on-accent)}
 .btn-ghost{background:transparent;color:var(--text-secondary)}
 .btn-ghost:hover{background:var(--bg-badge)}
 
@@ -319,6 +319,25 @@ html.embed .cr .tab-btn{font-size:24px;padding:10px 18px}
 .cr-fish{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-bottom:6px;border:2px solid transparent;border-radius:10px;background:var(--bg-card);color:var(--text-primary);text-align:left;cursor:pointer}
 .cr-tick{width:1.5em;height:1.5em;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--border);border-radius:6px;font-weight:800;color:var(--accent)}
 .cr-title{font-weight:700;font-size:calc(var(--cr)*1.15)}
+/* The HUD popup (market / prep table) wears the blue of its frame, whatever
+   theme the player uses. The gradient is the part of hud_popup_back /
+   hud_popup_prep behind the page (DEEP to NAVY in make_textures.py), so the
+   page has no visible edge. Fixed: it stays put while the page scrolls. */
+html.popup[data-theme]{
+  --bg-primary:#0b3d91;--bg-secondary:#0a3680;--bg-card:#17489a;--bg-card-hover:#1f56b0;
+  --bg-input:#0a3275;--bg-badge:#0a3275;
+  --text-primary:#fff;--text-secondary:#c3d9f7;--text-muted:#a3c3ee;--text-on-accent:#082a66;
+  --accent:#ffae70;--accent-hover:#ffc090;--accent-soft:rgba(255,174,112,.18);
+  --success:#7fe09a;--success-soft:rgba(127,224,154,.16);
+  --danger:#ffa3a3;--danger-soft:rgba(255,163,163,.16);
+  --warning:#ffd166;--warning-soft:rgba(255,209,102,.16);
+  --info:#8ccbff;--info-soft:rgba(140,203,255,.16);
+  --border:#3f73c4;--border-light:#2a5cad;
+  --rarity-common:#c9d6e8;--rarity-uncommon:#7fe09a;--rarity-rare:#8ccbff;
+  --rarity-epic:#d6b5ff;--rarity-legendary:#ffae70;
+}
+html.popup body,html.popup .cr-bench{background:linear-gradient(180deg,#0b3d91,#082a66) fixed}
+html.popup .login-wrap{background:none}
 </style>
 </head>
 <body>
@@ -2997,7 +3016,7 @@ function render() {
 
   // Toast notification
   if (state.toast) {
-    const toast = h('div',{style:{position:'fixed',bottom:'20px',right:'20px',padding:'12px 20px',borderRadius:'10px',background:state.toast.isError?'var(--danger)':'var(--success)',color:'#fff',fontSize:'14.3px',fontWeight:600,boxShadow:'var(--shadow-lg)',zIndex:1000,animation:'fadeIn .2s ease'}},state.toast.msg);
+    const toast = h('div',{style:{position:'fixed',bottom:'20px',right:'20px',padding:'12px 20px',borderRadius:'10px',background:state.toast.isError?'var(--danger)':'var(--success)',color:'var(--text-on-accent)',fontSize:'14.3px',fontWeight:600,boxShadow:'var(--shadow-lg)',zIndex:1000,animation:'fadeIn .2s ease'}},state.toast.msg);
     app.appendChild(toast);
   }
 }
@@ -3025,6 +3044,7 @@ function render() {
     // Store credentials for all subsequent API calls
     embedAuth = { tokenId, sig, ts: ts || '0' };
     state.popup = params.get('popup') === '1';
+    document.documentElement.classList.toggle('popup', state.popup);
 
     // Show loading instead of login form while we auto-authenticate
     state.loading = true;
