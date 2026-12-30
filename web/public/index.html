@@ -319,11 +319,12 @@ html.embed .cr .tab-btn{font-size:24px;padding:10px 18px}
 .cr-fish{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-bottom:6px;border:2px solid transparent;border-radius:10px;background:var(--bg-card);color:var(--text-primary);text-align:left;cursor:pointer}
 .cr-tick{width:1.5em;height:1.5em;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--border);border-radius:6px;font-weight:800;color:var(--accent)}
 .cr-title{font-weight:700;font-size:calc(var(--cr)*1.15)}
-/* The HUD popup (market / prep table) wears the blue of its frame, whatever
-   theme the player uses. The gradient is the part of hud_popup_back /
-   hud_popup_prep behind the page (DEEP to NAVY in make_textures.py), so the
-   page has no visible edge. Fixed: it stays put while the page scrolls. */
-html.popup[data-theme]{
+/* On the HUD (panel and popup) pages wear the blue of their frame, whatever
+   theme the player uses. The gradient is the part of hud_panel_back /
+   hud_popup_back / hud_popup_prep behind the page (DEEP to NAVY in
+   make_textures.py), so the page has no visible edge. Fixed: it stays put
+   while the page scrolls. */
+html.embed[data-theme]{
   --bg-primary:#0b3d91;--bg-secondary:#0a3680;--bg-card:#17489a;--bg-card-hover:#1f56b0;
   --bg-input:#0a3275;--bg-badge:#0a3275;
   --text-primary:#fff;--text-secondary:#c3d9f7;--text-muted:#a3c3ee;--text-on-accent:#082a66;
@@ -336,8 +337,10 @@ html.popup[data-theme]{
   --rarity-common:#c9d6e8;--rarity-uncommon:#7fe09a;--rarity-rare:#8ccbff;
   --rarity-epic:#d6b5ff;--rarity-legendary:#ffae70;
 }
-html.popup body,html.popup .cr-bench{background:linear-gradient(180deg,#0b3d91,#082a66) fixed}
-html.popup .login-wrap{background:none}
+html.embed body,html.embed .cr-bench{background:linear-gradient(180deg,#0b3d91,#082a66) fixed}
+html.embed .login-wrap{background:none}
+html.embed .login-wrap::before,html.embed .theme-btn-corner,html.embed .theme-card{display:none}
+html.embed ::placeholder{color:var(--text-muted)}
 </style>
 </head>
 <body>
@@ -2169,7 +2172,7 @@ function renderSettings() {
       h('button',{class:'btn btn-primary btn-sm',onClick:changePassword},'Set a new password')
     )) : null,
     h('div',{style:{display:'grid',gap:'18px',maxWidth:'500px'}},
-      h('div',{class:'card'},h('div',{class:'card-body'},
+      h('div',{class:'card theme-card'},h('div',{class:'card-body'},
         h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Appearance'),
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center'}},
           h('div',null,h('div',{style:{fontSize:'14.3px',fontWeight:600}},'Theme'),h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'Switch between light and dark mode')),
@@ -2829,7 +2832,7 @@ function renderGridMap() {
                   : h('div',{style:{fontSize:'9.9px',color:'var(--text-muted)',whiteSpace:'nowrap',marginTop:'2px'}},r.region_name);
                 return h('div',{style:{position:'absolute',left:px+'%',top:py+'%',transform:'translate(-50%,-50%)',textAlign:'center'},
                   title:r.region_name+' ('+r.region_x+','+r.region_y+')\n'+spotCount+' spot(s): '+waterTypes.join(', ')+(hasJunk?' 🎁':'')+(hasBuffs?' ✨':'')},
-                  h('div',{style:{width:'14px',height:'14px',borderRadius:'50%',background:wtColor,border:'2px solid var(--text)',margin:'0 auto',position:'relative'}},
+                  h('div',{style:{width:'14px',height:'14px',borderRadius:'50%',background:wtColor,border:'2px solid var(--text-primary)',margin:'0 auto',position:'relative'}},
                     hasJunk?h('span',{style:{position:'absolute',top:'-8px',right:'-8px',fontSize:'11px'}},'🎁'):null,
                     hasBuffs?h('span',{style:{position:'absolute',bottom:'-8px',right:'-8px',fontSize:'11px'}},'✨'):null
                   ),
@@ -2893,10 +2896,10 @@ function renderGridMap() {
       h('span',null,'🟢 Active  🔴 Inactive'),
       h('span',null,'🎁 Has junk loot'),
       h('span',null,'✨ Active buffs'),
-      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',background:'#5aaa6e',marginRight:'3px'}}), 'Pond'),
-      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',background:'#4a9ac4',marginRight:'3px'}}), 'River'),
-      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',background:'#2a8ac4',marginRight:'3px'}}), 'Lake'),
-      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',background:'#1a6bc4',marginRight:'3px'}}), 'Ocean')
+      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',border:'1px solid var(--text-primary)',background:'#5aaa6e',marginRight:'3px'}}), 'Pond'),
+      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',border:'1px solid var(--text-primary)',background:'#4a9ac4',marginRight:'3px'}}), 'River'),
+      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',border:'1px solid var(--text-primary)',background:'#2a8ac4',marginRight:'3px'}}), 'Lake'),
+      h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',border:'1px solid var(--text-primary)',background:'#1a6bc4',marginRight:'3px'}}), 'Ocean')
     )
   );
 }
@@ -2906,7 +2909,7 @@ function renderGridMap() {
 // ═══════════════════════════════════════════════
 function renderTrophy() {
   const fish = state.trophyFish || [];
-  const rarityColors = {common:'#9D9D9D',uncommon:'#1EFF00',rare:'#0070FF',epic:'#A335EE',legendary:'#FF8000'};
+  const rarityColors = {common:'var(--rarity-common)',uncommon:'var(--rarity-uncommon)',rare:'var(--rarity-rare)',epic:'var(--rarity-epic)',legendary:'var(--rarity-legendary)'};
 
   return h('div',{class:'fade-in'},
     h('div',{class:'section-header'},
@@ -2919,7 +2922,7 @@ function renderTrophy() {
     fish.length === 0 ? emptyMsg('No trophy fish yet. Click 🏆 on a fish in your inventory to save it here.') :
     h('div',{class:'card-grid'},
       ...fish.map(f => {
-        const rarityColor = rarityColors[f.rarity_name] || '#9D9D9D';
+        const rarityColor = rarityColors[f.rarity_name] || 'var(--rarity-common)';
         const date = f.caught_at ? fmtDay(f.caught_at) : '—';
         return h('div',{class:'card',style:{borderTop:'3px solid '+rarityColor}},
           h('div',{class:'card-body'},
@@ -3044,7 +3047,6 @@ function render() {
     // Store credentials for all subsequent API calls
     embedAuth = { tokenId, sig, ts: ts || '0' };
     state.popup = params.get('popup') === '1';
-    document.documentElement.classList.toggle('popup', state.popup);
 
     // Show loading instead of login form while we auto-authenticate
     state.loading = true;
