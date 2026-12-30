@@ -90,8 +90,8 @@ animation that's missing.
 animations stand. BaitGatherPoint stops the default sit and places the
 sitter's feet on the object's bottom for their height (the third description
 field fine-tunes it); PrepTable
-measures itself and puts their feet on the floor behind it (its description
-adjusts gap, height and side; see the script).
+puts them on a spot the owner sets from a menu (sit, then hold a click on the
+table), or on the floor behind it until then.
 
 ## Gather animations (Blender)
 

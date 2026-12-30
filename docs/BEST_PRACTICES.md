@@ -292,6 +292,9 @@ Scripts and details in `lsl/Animations/blender/` and its README:
     every animation on a timer: it fights AOs and kills face animations.
     Fit the sitter to their height by measuring where they ended up and
     correcting, not by trusting the sit target, whose offset varies by grid.
+    Where they stand on an object is the owner's to set in-world, never a
+    guess from its size: move the seated avatar as a link (`PRIM_POS_LOCAL` +
+    `PRIM_ROT_LOCAL`), with an adjust menu that saves (`PrepTable.lsl`).
 
 ## 7. Web and admin UI
 
