@@ -1,4 +1,4 @@
-"""Make the 13 FishingHUD sounds as upload-ready WAVs (mono, 16-bit, 44.1 kHz).
+"""Make the FishingHUD (13) and PrepTable (3) sounds as upload-ready WAVs (mono, 16-bit, 44.1 kHz).
 
     python make_sounds.py              all of them, then check every file
     python make_sounds.py reel_loop    just the named ones
@@ -247,6 +247,38 @@ def catch_success(rng):
     mix(out, bell(1318.5, 1.4, .35), .37, .35)
     return out
 
+def knife_chop(rng):
+    """Two chops on a wooden board, on the strikes of prep_chop.anim."""
+    out = silence(1.1)
+    for at, g in ((.30, 1.0), (.80, .88)):
+        mix(out, shape(bandpass(noise(.10, rng), 2600, .8), decay(.012, .001)), at - .022, .55 * g)   # through the fish
+        wet = rng.uniform(.97, 1.03)
+        mix(out, ring([(148 * wet, 1, .055), (262 * wet, .6, .035), (545 * wet, .4, .018), (1180 * wet, .2, .008)], .3), at, .8 * g)
+        mix(out, click(rng, (1900, 3300, 5200), .45 * g), at)
+    return out
+
+def craft_success(rng):
+    """It worked: a quick two-note chime with a sparkle on top."""
+    out = silence(1.3)
+    for at, f, g in ((0, 659.25, .6), (.12, 987.77, .85), (.24, 1975.5, .22), (.31, 2637.0, .16)):
+        mix(out, bell(f, 1.0, .26 if f < 1500 else .16), at, g)
+    return out
+
+def craft_fail(rng):
+    """Mush: a wet splat and a sagging gurgle."""
+    out = silence(1.1)
+    mix(out, shape(bandpass(noise(.35, rng), lambda t: 420 + 1300 * math.exp(-t / .05), 1.1), decay(.07, .004)), 0, 1.4)
+    mix(out, ring([(92, 1, .06), (150, .5, .04)], .3), 0, .6)
+    ph = 0.0
+    for i in range(int(.55 * SR)):                       # two notes sinking
+        s = i / SR
+        f = (233 if s < .24 else 175) * (1 - .10 * (s % .24) / .24)
+        ph += TAU * f / SR
+        env = math.sin(math.pi * min(1, (s % .24 if s < .24 else s - .24) / (.24 if s < .24 else .31)))
+        out[int(.16 * SR) + i] += .42 * env * (math.sin(ph) + .4 * math.sin(2 * ph) + .2 * math.sin(3 * ph))
+    bubbles(out, rng, 16, .10, .16, 260, 900, .30)
+    return out
+
 
 # Soft compression for sounds that are all spike and no body (higher = fuller)
 DRIVE = {"reel_loop": 2.5, "fish_jump_splash": 3.0, "cast_release": 2.5, "line_snap": 2.5}
@@ -266,6 +298,10 @@ SOUNDS = {
     "line_strain":      (line_strain,      .75, False),
     "line_snap":        (line_snap,        .90, False),
     "catch_success":    (catch_success,    .80, False),
+    # PrepTable
+    "knife_chop":       (knife_chop,       .85, False),
+    "craft_success":    (craft_success,    .75, False),
+    "craft_fail":       (craft_fail,       .75, False),
 }
 
 

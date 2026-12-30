@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-30-prep-table-sounds', 'date' => '2026-12-30', 'type' => 'new',
+         'text' => 'The prep table has sound: the knife on the board, a chime when what you mixed works, and a sad splat when it turns to Mush. People near you hear it too. (Needs the updated HUD and prep table.)'],
         ['id' => '2026-12-30-prep-table-crafting', 'date' => '2026-12-30', 'type' => 'new',
          'text' => 'Crafting is all new. Sit at a prep table and it opens on your HUD: chop as many fish as you like at once, then put parts in three slots and see what they make. Fish now come apart into oil, scales, bones and roe as well as chunks, and rarer or bigger fish give better parts. Other parts turn up while you fish and gather bait. You know a few recipes to start with; the rest are yours to discover. A wrong mix uses up the parts! There is no level needed to craft any more. Old prep tables have stopped working and need replacing. (Needs the updated HUD and prep table.)'],
         ['id' => '2026-12-30-hud-text-position', 'date' => '2026-12-30', 'type' => 'fixed',

@@ -169,7 +169,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 ### Channels
 - HUD↔Rod: -7710001/-7710002
 - HUD↔Bobber: -7710003/-7710004
-- Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`. Prep tables too: `TABLE_OPEN|<sitter>` / `TABLE_CLOSE|<sitter>`, HUD→table `TABLE_ACK` / `PREP_DONE`
+- Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`. Prep tables too: `TABLE_OPEN|<sitter>` / `TABLE_CLOSE|<sitter>`, HUD→table `TABLE_ACK` / `PREP_DONE|<chop, made or mush>`
 - Gather/Butcher: -7710006
 - Tournament: -7710007
 - Trophy: Fish→Plaque -7720001 (FISH_READY), Plaque→Fish -7720002 (FISH_SCALE)

@@ -6,25 +6,29 @@
 // logged in; the HUD tells the server they are here (docs/CRAFTING.md).
 // While the page chops or makes something, the avatar acts it out.
 //
-// CONTENTS: prep_chop, prep_done (animations; a missing one is skipped)
+// CONTENTS (a missing one is skipped):
+//   animations: prep_chop, prep_done
+//   sounds:     knife_chop, craft_success, craft_fail   (lsl/Sounds)
 //
 // CHANNEL -7710005 (shared with fishing spots and markets):
 //   out: TABLE_OPEN|<sitter>    region-wide, for the sitter's HUD
 //        TABLE_CLOSE|<sitter>   they got up
 //   in:  TABLE_ACK              from that HUD: "I've got it"
-//        PREP_DONE              from that HUD: act it out
+//        PREP_DONE|<result>     from that HUD: act it out. result: chop (fish
+//                               chopped), made (it worked), mush (it didn't)
 // No answer = no (or an old) HUD: they get told to wear one.
 // ============================================================
 
 string  SITE_URL = "https://osfishing.flamesfall.net/";
 integer CH_HUD   = -7710005;
 float   ACK_WAIT = 5.0;     // seconds for the HUD to answer
-float   CHOP_SEC = 2.0;
+float   CHOP_SEC = 1.1;     // prep_chop.anim is 1 s; knife_chop has its two strikes
 float   DONE_SEC = 1.5;
 vector  COLOR    = <0.85, 0.55, 0.3>;
 
 key     gSitter = NULL_KEY;
 integer gListen = 0;
+string  gResult  = "";      // result of what is being acted out
 string  gWaiting = "";      // what the timer is for: "ack", "chop", "done" or nothing
 
 startAnim(string a) {
@@ -35,6 +39,11 @@ startAnim(string a) {
 stopAnim(string a) {
     if (llGetInventoryType(a) != INVENTORY_ANIMATION) return;
     if (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION) llStopAnimation(a);
+}
+
+// Triggered, so everyone nearby hears it.
+playSound(string s, float volume) {
+    if (llGetInventoryType(s) == INVENTORY_SOUND) llTriggerSound(s, volume);
 }
 
 waitFor(string what, float seconds) {
@@ -93,9 +102,12 @@ default {
         if (msg == "TABLE_ACK") {
             if (gWaiting == "ack") waitFor("", 0.0);
         }
-        else if (msg == "PREP_DONE") {
-            if (gWaiting == "chop" || gWaiting == "done") return;   // already at it
+        else if (llSubStringIndex(msg, "PREP_DONE") == 0) {
+            gResult = llList2String(llParseString2List(msg, ["|"], []), 1);
+            if (gWaiting == "chop") return;   // still chopping: just end on the newer result
+            stopAnim("prep_done");
             startAnim("prep_chop");
+            playSound("knife_chop", 0.8);
             waitFor("chop", CHOP_SEC);
         }
     }
@@ -110,6 +122,8 @@ default {
         else if (was == "chop") {
             stopAnim("prep_chop");
             startAnim("prep_done");
+            if (gResult == "made") playSound("craft_success", 0.7);
+            else if (gResult == "mush") playSound("craft_fail", 0.7);
             waitFor("done", DONE_SEC);
         }
         else if (was == "done") stopAnim("prep_done");

@@ -35,7 +35,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.37";
+string  HUD_VERSION = "2026.12.30.38";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1756,7 +1756,7 @@ handlePush(string body) {
     }
     else if (pushType == "prep_done") {
         // Something was chopped or made on the page: the table acts it out
-        if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE");
+        if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE|" + jsonGet(body, "result"));
     }
     else if (pushType == "tutorial_event") {
         // Server-driven tutorial signals — kept for future use.

@@ -1495,8 +1495,10 @@ try {
             $res = $action === 'web_craft_chop'
                 ? Crafting::chop($player, explode(',', require_param('fish_ids')))
                 : Crafting::make($player, ['base' => require_param('base'), 'binder' => require_param('binder'), 'kick' => require_param('kick')]);
-            // The avatar acts it out at the table; the equipped bait may have changed.
-            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'prep_done']);
+            // The avatar acts it out at the table, with the sound for how it
+            // went; the equipped bait may have changed.
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'prep_done',
+                'result' => $action === 'web_craft_chop' ? 'chop' : ($res['worked'] ? 'made' : 'mush')]);
             PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
