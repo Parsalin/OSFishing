@@ -2483,7 +2483,7 @@ function renderHelp() {
       tip('Parts are Plain, Fine or Prime. Rarer fish give better ones, and a big fish for its kind gives one grade better'),
       tip('Other parts turn up while you fish and gather bait'),
       tip('Put one part in each slot and press Make. A mix you got right stays in your recipes; a wrong one turns into Mush'),
-      tip('Fish parts can\'t be sold, but fish can. Need Prime Fish Oil? Buy the right fish')
+      state.marketsOn ? tip('Fish parts can\'t be sold, but fish can. Need Prime Fish Oil? Buy the right fish') : null
     ) : section('🔪', 'Butchering & Crafting',
       h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Sit at a Butchering Table to break down your catch into useful materials.'),
       tip('Butchering fish produces Fish Chunks — great bait for predator fish'),

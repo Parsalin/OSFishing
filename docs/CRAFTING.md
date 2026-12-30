@@ -1,7 +1,7 @@
 # Prep table crafting — design and numbers
 
-**Status: built, switched off.** While `Crafting::LIVE` is false only admins
-can craft or find parts, and old prep tables keep working for everyone.
+**Status: live since 2026-12-30, for testers.** Setting `Crafting::LIVE` to
+false puts it back to admins only and makes old prep tables work again.
 
 Server: `web/includes/Crafting.php` (`web_craft_*`, `prep_visit`, `prep_leave`),
 tables from migration `2026_12_30_04_crafting.php`. Portal page: `craft`.
@@ -68,13 +68,13 @@ Base amounts: 5 Fish Chunks, 5 Bread Dough or 1 Clay. Everything else is 1.
 A buff's strength never changes, only how long it lasts. The other lengths are
 their own `buff_items` rows (`variant_of` = the normal one).
 
-## Before switching it on
+## Still to do
 
 1. Test in-world with the new HUD and PrepTable.
 2. Place gather points: herbs, berries and beeswax need grasshopper or cricket
    and corn or bread dough points. On 2026-12-30 the live game had one point
    (earthworms), so 5 recipes, 2 of them starters, could not be made.
-3. Give the new PrepTable out: old ones refuse to work once this is on.
-4. Changelog entry in the same commit.
+3. Give the new PrepTable out: old ones are refused.
+4. Selling found parts and crafted items waits for Markets (`Market::LIVE`).
 
 Later: lures, their own system, made at the same table.

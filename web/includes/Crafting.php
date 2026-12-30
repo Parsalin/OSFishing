@@ -18,11 +18,10 @@ require_once __DIR__ . '/Butcher.php';
 class Crafting
 {
     /**
-     * Off: only admins can craft or find parts, and prep tables work the old
-     * way. Turn on in the release with the new PrepTable, the HUD that opens
-     * it, enough gather points for every found part, and the changelog entry.
+     * On since 2026-12-30. Off = only admins can craft or find parts, and the
+     * old prep tables work again.
      */
-    const LIVE = false;
+    const LIVE = true;
 
     const VISIT_SEC   = 90;    // at the table for this long unless the HUD renews it (every 30 s)
     const FIND_PCT    = 25;    // chance of a found part per catch / per gather
