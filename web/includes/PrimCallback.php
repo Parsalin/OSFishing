@@ -89,7 +89,7 @@ class PrimCallback
                 SELECT sb.buff_type, sb.buff_value, bi.name AS buff_name,
                        UNIX_TIMESTAMP(sb.expires_at) AS expires_at_unix
                 FROM spot_buffs sb
-                JOIN buff_items bi ON bi.buff_type = sb.buff_type
+                JOIN buff_items bi ON bi.buff_type = sb.buff_type AND bi.variant_of IS NULL
                 WHERE sb.spot_id = :sid AND sb.expires_at > UTC_TIMESTAMP()
             ');
             $stmt->execute([':sid' => $refId]);

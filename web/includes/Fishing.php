@@ -905,6 +905,13 @@ class Fishing {
             }
         }
 
+        // ── A crafting part may come up with it ──
+        $partFound = null;
+        try {
+            $partFound = Crafting::rollCatchFind($player, $waterTypeId);
+            if ($partFound) $catchMsg .= " Tangled in the line: {$partFound}!";
+        } catch (\Throwable $e) { error_log('Part find error: ' . $e->getMessage()); }
+
         return [
             'fish_name'         => $fish['name'],
             'weight'            => round($weight, 2),
@@ -916,6 +923,7 @@ class Fishing {
             'double_catch'      => $doubleCatch,
             'bait_saved'        => $saveBait,
             'junk_item'         => $junkItem,
+            'part_found'        => $partFound,
             'quest_updates'     => $questUpdates,
             'quest_msg'         => trim($questMsg),
             'spot_xp_awarded'   => $spotXpResult['xp_awarded'],

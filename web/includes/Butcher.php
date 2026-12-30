@@ -33,6 +33,12 @@ class Butcher
         5 => 25,   // legendary
     ];
 
+    /** The special bait inside a fish, or null. Also used by Crafting::chop. */
+    public static function rollSpecial(int $rarityId, ?int $waterTypeId): ?string {
+        if (mt_rand(1, 100) > (self::$dropChance[$rarityId] ?? 1)) return null;
+        return self::$specialBaits[$waterTypeId ?? 0] ?? self::$specialBaits[array_rand(self::$specialBaits)];
+    }
+
     /**
      * Get player's held fish available for butchering.
      */
@@ -119,20 +125,9 @@ class Butcher
 
         // Roll for special bait
         $specialFound = null;
-        $dropPct = self::$dropChance[$rarityId] ?? 1;
-        $roll = mt_rand(1, 100);
+        $specialName = self::rollSpecial($rarityId, $waterTypeId);
 
-        if ($roll <= $dropPct) {
-            // Determine which special bait based on water type
-            $specialName = null;
-            if ($waterTypeId && isset(self::$specialBaits[$waterTypeId])) {
-                $specialName = self::$specialBaits[$waterTypeId];
-            } else {
-                // No water type — pick random
-                $keys = array_keys(self::$specialBaits);
-                $specialName = self::$specialBaits[$keys[array_rand($keys)]];
-            }
-
+        if ($specialName) {
             // Get bait id
             $stmt = $pdo->prepare('SELECT id FROM bait_types WHERE name = :n');
             $stmt->execute([':n' => $specialName]);

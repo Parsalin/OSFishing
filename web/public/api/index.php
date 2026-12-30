@@ -34,6 +34,7 @@ require_once __DIR__ . '/../../includes/Grid.php';
 require_once __DIR__ . '/../../includes/Buff.php';
 require_once __DIR__ . '/../../includes/ShopSystem.php';
 require_once __DIR__ . '/../../includes/Market.php';
+require_once __DIR__ . '/../../includes/Crafting.php';
 require_once __DIR__ . '/../../includes/Trophy.php';
 require_once __DIR__ . '/../../includes/PrimCallback.php';
 require_once __DIR__ . '/../../includes/PushQueue.php';
@@ -258,6 +259,7 @@ try {
             json_success([
                 'player' => Auth::publicPlayerData($row),
                 'markets' => Market::availableTo($row),
+                'crafting' => Crafting::availableTo($row),
                 'message' => 'Auto-logged in from HUD',
             ]);
 
@@ -630,6 +632,7 @@ try {
         // ── Bait: cut fish into bait ──
         case 'bait_cut_fish':
             $player     = PairingAuth::requireHUD($action);
+            Crafting::refuseOldTable();
             $fishId     = (int)require_param('fish_id');
             json_success(Bait::cutFishIntoBait((int)$player['id'], $fishId));
 
@@ -777,7 +780,7 @@ try {
         // ── Web: dashboard ──
         case 'web_dashboard':
             $player = AuthEmbed::requireWeb();
-            json_success(Player::getProfile((int)$player['id']) + ['markets' => Market::availableTo($player)]);
+            json_success(Player::getProfile((int)$player['id']) + ['markets' => Market::availableTo($player), 'crafting' => Crafting::availableTo($player)]);
 
         // ── Web: full fish inventory (paginated) ──
         case 'web_fish_inventory':
@@ -1194,6 +1197,7 @@ try {
         // ── Butchering (UUID auth from in-world table) ──
         case 'butcher_list':
         case 'web_butcher_list':
+            Crafting::refuseOldTable();
             $uuid = optional_param('uuid', null);
             if ($uuid) {
                 $stmt = db()->prepare('SELECT * FROM players WHERE id = (SELECT pu.player_id FROM player_uuids pu WHERE pu.uuid = :u)');
@@ -1207,6 +1211,7 @@ try {
 
         case 'butcher_fish':
         case 'web_butcher_fish':
+            Crafting::refuseOldTable();
             $uuid = optional_param('uuid', null);
             if ($uuid) {
                 $stmt = db()->prepare('SELECT * FROM players WHERE id = (SELECT pu.player_id FROM player_uuids pu WHERE pu.uuid = :u)');
@@ -1312,6 +1317,7 @@ try {
 
         // ── Crafting (at butcher table) ──
         case 'craft_recipes':
+            Crafting::refuseOldTable();
             $uuid = require_param('uuid');
             $stmt = db()->prepare('SELECT level FROM players WHERE id = (SELECT pu.player_id FROM player_uuids pu WHERE pu.uuid = :u)');
             $stmt->execute([':u' => $uuid]);
@@ -1320,6 +1326,7 @@ try {
             json_success(Buff::getCraftingRecipes((int)$p['level']));
 
         case 'craft_item':
+            Crafting::refuseOldTable();
             $uuid = require_param('uuid');
             $buffType = require_param('buff_type');
             $stmt = db()->prepare('SELECT id FROM players WHERE id = (SELECT pu.player_id FROM player_uuids pu WHERE pu.uuid = :u)');
@@ -1470,6 +1477,26 @@ try {
             if ($action === 'web_market_directory') json_success(Market::directory());
             if ($action === 'web_market_view') json_success(Market::view($player, (int)require_param('market_id')));
             $res = Market::buy($player, (int)require_param('listing_id'), (int)optional_param('lots', 1), (int)require_param('total'));
+            PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
+        // ── Prep table crafting (includes/Crafting.php, docs/CRAFTING.md) ──
+        case 'prep_visit':
+        case 'prep_leave':
+            $player = PairingAuth::requireHUD($action);
+            json_success($action === 'prep_leave' ? Crafting::leave($player) : Crafting::visit($player));
+
+        case 'web_craft_bench':
+        case 'web_craft_chop':
+        case 'web_craft_make':
+            $player = AuthEmbed::requireWeb();
+            Crafting::requireAccess($player);
+            if ($action === 'web_craft_bench') json_success(Crafting::bench($player));
+            $res = $action === 'web_craft_chop'
+                ? Crafting::chop($player, explode(',', require_param('fish_ids')))
+                : Crafting::make($player, ['base' => require_param('base'), 'binder' => require_param('binder'), 'kick' => require_param('kick')]);
+            // The avatar acts it out at the table; the equipped bait may have changed.
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'prep_done']);
             PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 

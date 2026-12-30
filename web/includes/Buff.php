@@ -71,7 +71,7 @@ class Buff
                    TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), sb.expires_at) AS mins_remaining,
                    TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), sb.expires_at) AS secs_remaining
             FROM spot_buffs sb
-            JOIN buff_items bi ON bi.buff_type = sb.buff_type AND bi.is_active = 1
+            JOIN buff_items bi ON bi.buff_type = sb.buff_type AND bi.is_active = 1 AND bi.variant_of IS NULL
             LEFT JOIN players p ON p.id = sb.activated_by
             WHERE sb.spot_id = :sid AND sb.expires_at > UTC_TIMESTAMP()
             GROUP BY sb.buff_type
@@ -265,7 +265,7 @@ class Buff
         $sql = '
             SELECT sb.id, sb.spot_id, sb.buff_type, bi.name AS buff_name, fs.name AS spot_name
             FROM spot_buffs sb
-            LEFT JOIN buff_items bi ON bi.buff_type = sb.buff_type
+            LEFT JOIN buff_items bi ON bi.buff_type = sb.buff_type AND bi.variant_of IS NULL
             LEFT JOIN fishing_spots fs ON fs.id = sb.spot_id
             WHERE sb.expires_at <= UTC_TIMESTAMP()' . ($spotId !== null ? ' AND sb.spot_id = :sid' : '') . '
             GROUP BY sb.id';
@@ -368,7 +368,7 @@ class Buff
             json_error("Need level {$recipe['min_level']} to craft {$recipe['name']}");
         }
 
-        $stmt = $pdo->prepare('SELECT id FROM buff_items WHERE buff_type = :bt LIMIT 1');
+        $stmt = $pdo->prepare('SELECT id FROM buff_items WHERE buff_type = :bt AND variant_of IS NULL LIMIT 1');
         $stmt->execute([':bt' => $buffType]);
         $buffItem = $stmt->fetch();
         if (!$buffItem) json_error('Buff item not configured');

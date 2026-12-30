@@ -15,8 +15,8 @@
 //   "HUD_Track", "HUD_Meter", "HUD_Fish" — fight strip above the bar
 //      (meter = cast power, then line tension; fish = what the fish is doing)
 //   "PanelBack", "PanelMedia", "PanelClose", "PanelOpen", "PanelSwap"
-//   "PopupBack", "PopupMedia", "PopupClose" — the market popup, in front of
-//      the panel (optional: without them a market opens in the panel)
+//   "PopupBack", "PopupMedia", "PopupClose" — the market / prep table popup,
+//      in front of the panel (optional: without them those open in the panel)
 //      — the media panel. PanelSwap switches between the live fishing view
 //        (served by this script from its own URL) and the website menu.
 //   "TutorialText", "TutorialPointer" — the tutorial
@@ -26,7 +26,8 @@
 //   -7710002 : Rod -> HUD
 //   -7710003 : HUD -> Bobber
 //   -7710004 : Bobber -> HUD
-//   -7710005 : Fishing Spot / Market -> HUD (and MARKET_ACK back)
+//   -7710005 : Fishing Spot / Market / Prep Table -> HUD (and MARKET_ACK,
+//              TABLE_ACK, PREP_DONE back)
 // ============================================================
 
 // ── Configuration (HARDCODED - no notecard) ──
@@ -34,7 +35,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.36";
+string  HUD_VERSION = "2026.12.30.37";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -286,7 +287,8 @@ integer gPanelOpen      = FALSE;
 integer gPanelFishView  = FALSE;    // TRUE = live fishing view, FALSE = website
 string  gPanelPage      = "dashboard";
 integer gPanelSpotId    = 0;        // spot shown by the "spot" page
-integer gPopupOpen      = FALSE;    // the market popup
+integer gPopupOpen      = FALSE;    // the popup in front of the panel
+string  gPopupPage      = "";       // "market" or "craft"
 integer POPUP_W_PX      = 700;
 integer POPUP_H_PX      = 592;
 integer gPanelMarketId  = 0;        // market shown by the "market" page
@@ -295,6 +297,10 @@ integer gMarketAsked    = 0;        // the market it is about
 integer gMarketRenewal  = FALSE;    // it only says "still here"
 integer gMarketRenewAt  = 0;        // when to say so again
 integer MARKET_RENEW    = 30;       // the server forgets a visit after 90 s
+key     gPrepTable      = NULL_KEY; // prep table we sit at, while its page is open
+key     gPrepAsked      = NULL_KEY; // the table the request in flight is about
+key     gPrepReq        = NULL_KEY; // prep_visit in flight
+integer gPrepRenewAt    = 0;        // when to tell the server again
 // ── Text state (one hover text: message on top, status under it) ──
 string  gStatusText     = "";
 vector  gStatusColor    = <1.0, 1.0, 1.0>;
@@ -1511,7 +1517,7 @@ restoreTimer() {
     else if (gState == STATE_BITE && gBiteActive) rate = untilDeadline(gBiteDeadline);
     else if (gState == STATE_VICTORY)    rate = untilDeadline(gVictoryDeadline);
     else if (gInfoVisible)               rate = 2.0;   // just the notice fade
-    else if (marketOpen())               rate = (float)MARKET_RENEW;
+    else if (marketOpen() || gPrepTable != NULL_KEY) rate = (float)MARKET_RENEW;
     llSetTimerEvent(rate);
 }
 
@@ -1519,8 +1525,14 @@ restoreTimer() {
 // The market has its own popup in front of the panel, so whatever the panel
 // was showing is still there afterwards.
 openMarket(integer marketId) {
+    gPrepTable = NULL_KEY;
     gPanelMarketId = marketId;
-    if (LINK_POPUP_MEDIA == -1) openPanel(FALSE, "market");   // HUD built before the popup
+    openPopup("market");
+}
+
+openPopup(string page) {
+    gPopupPage = page;
+    if (LINK_POPUP_MEDIA == -1) openPanel(FALSE, page);   // HUD built before the popup
     else {
         if (!gPopupOpen) {
             gPopupOpen = TRUE;
@@ -1530,7 +1542,7 @@ openMarket(integer marketId) {
             moveText(TRUE);
         }
         safeLDWrite("hud_popup_on", "1");
-        setMedia(LINK_POPUP_MEDIA, portalEmbedUrl("market") + "&popup=1", POPUP_W_PX, POPUP_H_PX);
+        setMedia(LINK_POPUP_MEDIA, portalEmbedUrl(page) + "&popup=1", POPUP_W_PX, POPUP_H_PX);
     }
     restoreTimer();   // starts the "still here" renewals
 }
@@ -1539,6 +1551,7 @@ closePopup() {
     if (!gPopupOpen) return;
     gPopupOpen = FALSE;
     gPanelMarketId = 0;
+    gPrepTable = NULL_KEY;
     if (LINK_POPUP_MEDIA != -1) llClearLinkMedia(LINK_POPUP_MEDIA, MEDIA_FACE);
     safeLDDelete("hud_popup_on");
     hidePopupPrims();
@@ -1546,7 +1559,7 @@ closePopup() {
 }
 
 integer marketOpen() {
-    if (gPopupOpen) return TRUE;
+    if (gPopupOpen) return (gPopupPage == "market");
     return (gPanelOpen && !gPanelFishView && gPanelPage == "market" && gPanelMarketId > 0);
 }
 
@@ -1563,6 +1576,29 @@ visitMarket(integer marketId, integer renewal) {
 
 marketTick() {
     if (marketOpen() && llGetUnixTime() >= gMarketRenewAt - 1) visitMarket(gPanelMarketId, TRUE);
+}
+
+// ── Prep table: the page only works while we sit at one ──
+// The server only knows what we tell it (signed), and forgets after 90 s.
+visitPrep(key table) {
+    gPrepAsked   = table;
+    gPrepRenewAt = llGetUnixTime() + MARKET_RENEW;
+    string pendingAction = gHttpAction;   // another request may still be waiting on it
+    gPrepReq = apiCall("prep_visit", "");
+    gHttpAction = pendingAction;
+}
+
+closePrep() {
+    if (gPrepTable == NULL_KEY) return;
+    gPrepTable = NULL_KEY;
+    if (gPopupOpen) closePopup();
+    else if (gPanelOpen && !gPanelFishView && gPanelPage == "craft") closePanel();
+}
+
+prepTick() {
+    if (gPrepTable == NULL_KEY || llGetUnixTime() < gPrepRenewAt - 1) return;
+    if ((llGetAgentInfo(gOwner) & AGENT_SITTING) && isNear(gPrepTable, 20.0)) visitPrep(gPrepTable);
+    else closePrep();
 }
 
 // ── Dialog Helper ──
@@ -1718,6 +1754,10 @@ handlePush(string body) {
         // Full refresh requested — reload profile
         gHttpReq = apiCall("hud_status", "hud_version=" + HUD_VERSION);
     }
+    else if (pushType == "prep_done") {
+        // Something was chopped or made on the page: the table acts it out
+        if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE");
+    }
     else if (pushType == "tutorial_event") {
         // Server-driven tutorial signals — kept for future use.
         // The visible tutorial flow advances on pointer clicks instead,
@@ -1793,6 +1833,7 @@ default {
             // Left the market's region? The server says so, and the reply
             // closes the page. A teleport inside the region changes nothing.
             if (gToken != "" && marketOpen()) visitMarket(gPanelMarketId, TRUE);
+            closePrep();   // a teleport always gets us off the seat
         }
     }
 
@@ -2144,6 +2185,7 @@ default {
         checkInfoFade();
         loopTick();
         marketTick();
+        prepTick();
 
         // Pairing poll
         if (gPairing) {
@@ -2696,6 +2738,27 @@ default {
                 else closePanel();
             }
             updateSwap();
+            return;
+        }
+        // Sat at a prep table. Apart from gHttpReq for the same reason as
+        // markets, below.
+        if (req == gPrepReq) {
+            gPrepReq = NULL_KEY;
+            if (gPrepTable == gPrepAsked) {   // a renewal
+                if (status == 403) closePrep();
+                return;
+            }
+            if (gPrepAsked == NULL_KEY) return;   // got up before the answer came
+            if (status != 200) {
+                string whyNot = jsonGet(body, "error");
+                if (whyNot == "") whyNot = "The prep table didn't answer. Touch it to try again.";
+                hudInfo(whyNot);
+                return;
+            }
+            if (fightBusy()) { hudInfo("Finish this cast first, then touch the table."); return; }
+            gPanelMarketId = 0;
+            gPrepTable = gPrepAsked;
+            openPopup("craft");
             return;
         }
         // Touched a market: the server agreed we're there, so open its page.
@@ -3264,6 +3327,26 @@ default {
                 if (gToken == "") { llOwnerSay("Pair your HUD first, then touch the market again."); return; }
                 if (fightBusy()) { hudInfo("Finish this cast first, then touch the market again."); return; }
                 visitMarket(marketId, FALSE);
+            }
+            else if (llList2String(parts, 0) == "TABLE_OPEN") {
+                // We sat at a prep table (or touched it to get the page back)
+                if ((key)llList2String(parts, 1) != gOwner || !isNear(id, 20.0)) return;
+                llRegionSayTo(id, CH_SPOT_TO_HUD, "TABLE_ACK");
+                if (gToken == "") { llOwnerSay("Pair your HUD first, then touch the table."); return; }
+                if (fightBusy()) { hudInfo("Finish this cast first, then touch the table."); return; }
+                gPrepTable = NULL_KEY;   // so the answer opens the page, even if it was open before
+                visitPrep(id);
+            }
+            else if (llList2String(parts, 0) == "TABLE_CLOSE") {
+                if ((key)llList2String(parts, 1) != gOwner) return;
+                if (id != gPrepTable && id != gPrepAsked) return;
+                gPrepAsked = NULL_KEY;
+                closePrep();
+                if (gToken != "") {
+                    string pendingAction = gHttpAction;
+                    apiCall("prep_leave", "");
+                    gHttpAction = pendingAction;
+                }
             }
             else if (llList2String(parts, 0) == "UNSPOT") {
                 integer unspotId = (integer)llList2String(parts, 1);

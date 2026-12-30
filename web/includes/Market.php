@@ -32,8 +32,13 @@ class Market
     const PRIM_SEEN_MIN = 70;   // prims check in every 30 min; silent this long = gone
     const STALE_DAYS   = 7;     // a prim silent this long is not shown
 
-    // Bait that comes out of fish: listed as crafting bits, not bait.
-    const CRAFTING = ['Fish Chunks', 'Shimmering Minnow', 'River Pearl', 'Deep Lake Grub', 'Abyssal Eye'];
+    // type => [inventory table, its item column, item table]. Only found parts
+    // have a market price, and those are always grade 0 (the default).
+    const STOCK = [
+        'bait' => ['player_bait', 'bait_id', 'bait_types'],
+        'buff' => ['player_buff_items', 'buff_item_id', 'buff_items'],
+        'part' => ['player_parts', 'part_id', 'craft_parts'],
+    ];
 
     // ═══════════════════════════════════════
     // ACCESS
@@ -483,7 +488,7 @@ class Market
             $f = $s->fetch();
             return $f ? ['name' => $f['name'], 'lot' => 1, 'base' => FishInventory::calculatePointValue($f)] : null;
         }
-        $table = ['bait' => 'bait_types', 'buff' => 'buff_items'][$type] ?? null;
+        $table = self::STOCK[$type][2] ?? null;
         if (!$table) return null;
         $s = $pdo->prepare("SELECT name, market_lot, market_price FROM $table WHERE id = :id AND market_price > 0 AND is_active = 1");
         $s->execute([':id' => $itemId]);
@@ -492,15 +497,15 @@ class Market
     }
 
     private static function take(\PDO $pdo, string $type, int $pid, int $itemId, int $qty): bool {
-        [$table, $col] = $type === 'bait' ? ['player_bait', 'bait_id'] : ['player_buff_items', 'buff_item_id'];
-        $s = $pdo->prepare("UPDATE $table SET quantity = quantity - :q WHERE player_id = :p AND $col = :i AND quantity >= :q2");
+        [$table, $col] = self::STOCK[$type];
+        $s = $pdo->prepare("UPDATE $table SET quantity = quantity - :q WHERE player_id = :p AND $col = :i AND quantity >= :q2" . ($type === 'part' ? ' AND grade = 0' : ''));
         $s->execute([':q' => $qty, ':q2' => $qty, ':p' => $pid, ':i' => $itemId]);
         return $s->rowCount() === 1;
     }
 
     /** Add to an inventory; false if that would pass MAX_BAIT_STACK. */
     private static function give(\PDO $pdo, string $type, int $pid, int $itemId, int $qty): bool {
-        [$table, $col] = $type === 'bait' ? ['player_bait', 'bait_id'] : ['player_buff_items', 'buff_item_id'];
+        [$table, $col] = self::STOCK[$type];
         if ($type === 'bait') {
             $s = $pdo->prepare('SELECT quantity FROM player_bait WHERE player_id = :p AND bait_id = :i FOR UPDATE');
             $s->execute([':p' => $pid, ':i' => $itemId]);
@@ -513,19 +518,18 @@ class Market
         return true;
     }
 
-    private static function category(string $type, string $name): string {
-        if ($type !== 'bait') return $type;
-        return in_array($name, self::CRAFTING, true) ? 'crafting' : 'bait';
+    private static function category(string $type): string {
+        return $type === 'part' ? 'crafting' : $type;
     }
 
     /** What's on sale, with prices. Items that stopped being tradable are left out for buyers. */
     private static function listings(int $marketId): array {
         $s = db()->prepare("
             SELECT l.id, l.item_type, l.item_id, l.quantity, l.price_mod,
-                   COALESCE(fs.name, bt.name, bi.name) AS name,
-                   COALESCE(bt.description, bi.description) AS description,
-                   COALESCE(bt.market_lot, bi.market_lot, 1) AS lot,
-                   COALESCE(bt.market_price, bi.market_price, 0) AS market_price,
+                   COALESCE(fs.name, bt.name, bi.name, cp.name) AS name,
+                   COALESCE(bt.description, bi.description, cp.description) AS description,
+                   COALESCE(bt.market_lot, bi.market_lot, cp.market_lot, 1) AS lot,
+                   COALESCE(bt.market_price, bi.market_price, cp.market_price, 0) AS market_price,
                    pf.weight, fs.base_points, fs.min_weight, rt.name AS rarity_name
             FROM market_listings l
             LEFT JOIN player_fish pf  ON l.item_type = 'fish' AND pf.id = l.item_id
@@ -533,6 +537,7 @@ class Market
             LEFT JOIN rarity_tiers rt ON rt.id = pf.rarity_id
             LEFT JOIN bait_types bt   ON l.item_type = 'bait' AND bt.id = l.item_id
             LEFT JOIN buff_items bi   ON l.item_type = 'buff' AND bi.id = l.item_id
+            LEFT JOIN craft_parts cp  ON l.item_type = 'part' AND cp.id = l.item_id
             WHERE l.market_id = :m
             ORDER BY rt.id DESC, name, l.id
         ");
@@ -542,7 +547,7 @@ class Market
             $base = $r['item_type'] === 'fish' ? FishInventory::calculatePointValue($r) : (int)$r['market_price'];
             $lot  = max(1, (int)$r['lot']);
             $out[] = [
-                'id' => (int)$r['id'], 'category' => self::category($r['item_type'], (string)$r['name']),
+                'id' => (int)$r['id'], 'category' => self::category($r['item_type']),
                 'name' => $r['name'], 'description' => $r['description'],
                 'rarity' => $r['rarity_name'], 'weight' => $r['weight'] === null ? null : (float)$r['weight'],
                 'lot' => $lot, 'lots' => intdiv((int)$r['quantity'], $lot),
@@ -570,7 +575,7 @@ class Market
                       'rarity' => $f['rarity'], 'weight' => (float)$f['weight'], 'have' => 1, 'lot' => 1, 'lots' => 1,
                       'price' => FishInventory::calculatePointValue($f)];
         }
-        foreach (['bait' => ['player_bait', 'bait_id', 'bait_types'], 'buff' => ['player_buff_items', 'buff_item_id', 'buff_items']] as $type => [$inv, $col, $table]) {
+        foreach (self::STOCK as $type => [$inv, $col, $table]) {
             $s = $pdo->prepare("
                 SELECT t.id, t.name, t.market_lot, t.market_price, i.quantity
                 FROM $inv i JOIN $table t ON t.id = i.$col
@@ -580,7 +585,7 @@ class Market
             $s->execute([':p' => $pid]);
             foreach ($s->fetchAll() as $i) {
                 $lot = max(1, (int)$i['market_lot']);
-                $out[] = ['type' => $type, 'item_id' => (int)$i['id'], 'category' => self::category($type, $i['name']),
+                $out[] = ['type' => $type, 'item_id' => (int)$i['id'], 'category' => self::category($type),
                           'name' => $i['name'], 'rarity' => null, 'weight' => null, 'have' => (int)$i['quantity'],
                           'lot' => $lot, 'lots' => intdiv((int)$i['quantity'], $lot), 'price' => (int)$i['market_price']];
             }

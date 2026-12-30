@@ -43,6 +43,10 @@ objects are handed out.
       new FishingSpot no longer calls `buff_inventory` / `buff_activate`, but
       spots already rezzed still do, so those uuid branches stay until
       they're replaced.
+      **PrepTable: done in script (2026-12-30), not live.** Sitting opens the
+      `craft` page in the HUD (`web_craft_*`, `prep_visit`). Setting
+      `Crafting::LIVE` makes the server refuse the old table's uuid actions
+      (`butcher_*`, `craft_*`).
     - Then the server drops the uuid branch of those actions.
     The cost: every deployed vendor, spot and PrepTable needs its new script,
     and the HUD needs a release. Needs in-world testing.

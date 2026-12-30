@@ -251,6 +251,13 @@ class GatherPoint
             }
         } catch (\Throwable $e) { error_log("Quest gather error: " . $e->getMessage()); }
 
+        // A crafting part may turn up too. It travels in quest_msg, the line
+        // every HUD already shows under the find.
+        try {
+            $part = Crafting::rollGatherFind($playerId, $point['bait_name']);
+            if ($part) $questMsg = "You also found: {$part}!\n" . $questMsg;
+        } catch (\Throwable $e) { error_log('Part find error: ' . $e->getMessage()); }
+
         return [
             'gathered' => $amount, 'bait_name' => $point['bait_name'], 'bait_id' => $baitId,
             'total_quantity' => $totalQty, 'depleted' => ($newStock <= 0), 'stock_pct' => $pct,

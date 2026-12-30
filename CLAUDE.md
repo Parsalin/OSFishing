@@ -156,7 +156,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - **MarketDisplay** — a player's market stall (`docs/MARKET.md`; built with `lsl/Extra Tools/MarketDisplay_Builder.lsl`, guide in `lsl/Textures/Market/BUILD.md`). Registers where it stands (`market_register`, every 30 min) and shows `web/public/market.html` on its screen with a key that changes at each check-in. It never trades: a touch opens the market in the toucher's **HUD popup** (`PopupBack/Media/Close`, in front of the panel, `&popup=1` = the market with no site menu). Shopping needs the HUD in the stall's region and grid: the HUD renews its signed `market_visit` every 30 s, the server forgets it after 90 s, and any signed HUD request from another region ends it. **Markets are off for everyone but admins until `Market::LIVE` is true.**
 - **LeaderboardDisplay** — shows top 10 by category, rotates every few seconds.
 - **TournamentBoard** — shows a tournament's standings (schema fixed 2026-11-19, migration 10).
-- **PrepTable** — sit-to-use, prep fish for parts and craft special baits.
+- **PrepTable** — sit to chop fish into parts and mix parts into baits and buffs (`docs/CRAFTING.md`). It has no menus and never calls the server: sitting opens the `craft` page in the sitter's **HUD popup** (shared with markets). The HUD renews a signed `prep_visit` every 30 s while they sit; the server forgets it after 90 s. **Off for everyone but admins until `Crafting::LIVE` is true**; until then the old table script still works.
 - **BaitVendor** — buyable bait (system-supplied) with cooldowns, price tags.
 - **ShopRegister** — placed by players to register a "shop" location at their parcel.
 - **AccountRecoveryTerminal** — admin object (see Admin Objects). Touch for a one-time login link that lets you set a new password. Replaced PasswordReset, whose API action reset any player's password with no auth.
@@ -169,7 +169,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 ### Channels
 - HUD↔Rod: -7710001/-7710002
 - HUD↔Bobber: -7710003/-7710004
-- Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`
+- Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`. Prep tables too: `TABLE_OPEN|<sitter>` / `TABLE_CLOSE|<sitter>`, HUD→table `TABLE_ACK` / `PREP_DONE`
 - Gather/Butcher: -7710006
 - Tournament: -7710007
 - Trophy: Fish→Plaque -7720001 (FISH_READY), Plaque→Fish -7720002 (FISH_SCALE)
@@ -206,6 +206,11 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 ### Markets
 - `markets` (one per account), `market_listings`, `market_sales`, `market_locations` (placed stalls, screen keys), `market_visits` (who is shopping where, right now)
 - `player_fish.traded` = bought from a player: can't be a trophy or go to a quest
+
+### Crafting
+- `craft_parts`, `player_parts` (grade 0 = found part, 1–3 = Plain/Fine/Prime), `player_recipes` (discovered), `craft_visits` (at a table right now)
+- `fish_species.craft_part` — the part a fish gives. Set it for every new species
+- `buff_items.variant_of` — a longer or shorter version of another buff. Any lookup by `buff_type` must add `variant_of IS NULL`
 
 ### Multi-grid
 - `grids` — one row per SIM HOST: grid_name (host:port as scripts report it), grid_identity (base domain — the grid), status (pending/approved/denied), nickname, hop_gateway (e.g., "playground.darkheartsos.com:8002"), notes, no_http_in, public_host, push_problem, push_checked_at

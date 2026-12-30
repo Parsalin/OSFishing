@@ -22,7 +22,7 @@ from migration `2026_12_30_02_markets.php`. Portal page: `market`.
 
 - One market per player, stocked from their inventory on the website, sorted
   into categories. Listed items leave the inventory.
-- Sellable: what players catch, gather or make (fish, bait, crafting bits,
+- Sellable: what players catch, gather or make (whole fish, bait, found parts,
   buffs, later lore items). Never rods, lines, trophies, Magnets, or the
   admin-only buffs (Double Hook, Golden Hour).
 - Prices are set here. The owner only picks −10%, normal or +10%.
@@ -62,12 +62,7 @@ Cheap bait sells in lots, because ±10% of a 1-point item rounds away.
 | Minnows | 10 | 12 | 18 |
 | Shrimp | 10 | 14 | 21 |
 | Leeches, Cut Bait | 10 | 16 | 24 * |
-| Fish Chunks | 10 | 10 | – |
 | Glow Grubs | 1 | 25 | – |
-| Shimmering Minnow (pond) | 1 | 60 | – |
-| River Pearl (river) | 1 | 80 | – |
-| Deep Lake Grub (lake) | 1 | 110 | – |
-| Abyssal Eye (ocean) | 1 | 150 | – |
 | Treasure Scent | 1 | 60 | – |
 | Bait Saver | 1 | 80 | 120 |
 | Calm Waters | 1 | 100 | 150 |
@@ -77,7 +72,13 @@ Cheap bait sells in lots, because ±10% of a 1-point item rounds away.
 
 \* Better bait that should become market-only once it can be gathered or made.
 
-New recipes to add: Bait Saver = 3 uncommon fish, Calm Waters = 4 uncommon fish.
+Found crafting parts sell in lots of 5: Waterweed and Clay 10, Shell, Herbs and
+Berries 12, River Glass and Beeswax 15. Plain buffs cost half the normal one,
+Prime double (Small Lucky Lure Oil 225). New baits: Sweet Dough 20, Stink Bait
+and Shell Mash 25 per 10; King baits 60 / 80 / 110 / 150 each.
+
+Nothing that comes out of a fish can be sold (`docs/CRAFTING.md`): no fish
+parts, Fish Chunks or special baits.
 
 ## Why there is no money loop
 
@@ -87,15 +88,12 @@ New recipes to add: Bait Saver = 3 uncommon fish, Calm Waters = 4 uncommon fish.
 3. The system never buys bait, parts or buffs. Its marked-up goods cost 150%;
    the highest market price is 110%.
 4. Bought fish can't be turned in for quest rewards.
-5. Cutting up a fish bought at −10% and selling the parts at +10% always
-   loses. Checked for every fish, water and weight; the closest is a 30 lb
-   Carp at 88%.
+5. What a fish is chopped into can't be sold. Crafted items can be worth more
+   than the fish in them; that is the crafter's pay, and it comes from the
+   buyer, because the system buys neither bait nor buffs.
 
-Re-check 5 when changing Fish Chunks, a gut bait's price, or its drop chance.
-
-**Before wiring up Cut Bait:** `Bait::cutFishIntoBait` gives 1.5 per lb, worth
-far more than the fish at the Cut Bait price (a 30 lb Carp worth 27 gives 45,
-worth 72). No current script or page calls it. Lower the yield first.
+`Bait::cutFishIntoBait` (1.5 Cut Bait per lb, no caller) stops working when
+crafting is switched on.
 
 ## Ship together
 

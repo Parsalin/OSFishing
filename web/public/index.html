@@ -285,6 +285,40 @@ html.embed .nav-embed{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;pad
 html.embed .nav-embed-btn{padding:14px 20px;border:none;border-radius:10px;cursor:pointer;font:inherit;font-size:24.2px;font-weight:600;background:var(--bg-card);color:var(--text-secondary);transition:.15s}
 html.embed .nav-embed-btn:hover{background:var(--bg-card-hover)}
 html.embed .nav-embed-btn.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+/* Prep table (the HUD popup is 700px wide) */
+:root{--cr:15px;--cr-s:13px;--cr-i:26px}
+html.embed{--cr:22px;--cr-s:19px;--cr-i:36px}
+.cr,.cr button{font-size:var(--cr);line-height:1.3}
+.cr{max-width:900px}
+.cr .btn{white-space:nowrap;padding:10px 22px}
+.cr .card-body{font-size:var(--cr)}
+html.embed .cr .btn{padding:14px 26px;font-size:26px}
+html.embed .cr .tab-btn{font-size:24px;padding:10px 18px}
+.cr-note{font-size:var(--cr-s);color:var(--text-secondary);font-weight:400}
+.cr-away{padding:12px 16px;border-radius:10px;background:var(--warning-soft);margin-bottom:12px}
+.cr-bench{position:sticky;top:0;z-index:2;background:var(--bg-primary);padding:4px 0 10px;border-bottom:2px solid var(--border)}
+.cr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.cr-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:calc(var(--cr)*7.2);padding:8px;border:2px dashed var(--border);border-radius:12px;background:var(--bg-input);color:var(--text-primary);cursor:default}
+.cr-slot.full{border-style:solid;border-color:var(--accent);background:var(--bg-card);cursor:pointer}
+.cr-slot-label{font-size:var(--cr-s);color:var(--text-secondary)}
+.cr-slot-name{font-weight:700;text-align:center}
+.cr-icon{font-size:var(--cr-i);line-height:1.2}
+.cr-grade{font-size:var(--cr-s);font-weight:700}
+.cr-g1{color:var(--text-secondary)}.cr-g2{color:var(--rarity-rare)}.cr-g3{color:var(--rarity-legendary)}
+.cr-makerow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.cr-line{flex:1;min-width:0}
+.cr-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cr-part{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:2px solid transparent;border-radius:10px;background:var(--bg-card);color:var(--text-primary);text-align:left;cursor:pointer}
+.cr-part:hover:not(:disabled),.cr-fish:hover{background:var(--bg-card-hover)}
+.cr-part.on,.cr-fish.on{border-color:var(--accent)}
+.cr-part:disabled,.cr-chip:disabled{opacity:.45;cursor:default}
+.cr-part-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.cr-count{font-weight:800;color:var(--accent)}
+.cr-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cr-chip{padding:8px 14px;border:1px solid var(--border);border-radius:20px;background:var(--bg-card);color:var(--text-primary);cursor:pointer;white-space:nowrap}
+.cr-fish{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-bottom:6px;border:2px solid transparent;border-radius:10px;background:var(--bg-card);color:var(--text-primary);text-align:left;cursor:pointer}
+.cr-tick{width:1.5em;height:1.5em;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--border);border-radius:6px;font-weight:800;color:var(--accent)}
+.cr-title{font-weight:700;font-size:calc(var(--cr)*1.15)}
 </style>
 </head>
 <body>
@@ -315,7 +349,8 @@ const state = {
   faqs: [], questionSent: false,
   marketsOn: false, marketId: 0, marketTab: 'mine', marketCat: 'fish', marketMine: null, marketView: null, marketDir: null,
   marketQty: {}, marketName: null, marketError: '', marketBusy: false,
-  popup: false,   // the HUD's market popup: the market and nothing else
+  popup: false,   // the HUD's popup: one page (market or prep table) and nothing else
+  craftingOn: false, craft: null, craftTab: 'bench', craftMix: {}, craftPick: [], craftLast: null, craftError: '', craftBusy: false,
 };
 
 // ═══════════════════════════════════════════════
@@ -423,7 +458,7 @@ async function api(action, params = {}) {
 async function loadDashboard() {
   const r = await api('web_dashboard');
   if (r.success) {
-    state.profile = r; state.player = r.player; state.marketsOn = !!r.markets;
+    state.profile = r; state.player = r.player; state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
     // Pop pair flash messages if session was restored from cookie
     if (sessionStorage.getItem('flashPaired') === '1') {
       sessionStorage.removeItem('flashPaired');
@@ -724,7 +759,7 @@ async function restartTutorial() {
 }
 
 function loadPageData(page) {
-  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
+  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
   if (loaders[page]) loaders[page]();
 }
 
@@ -943,6 +978,7 @@ function renderSidebar(mobile) {
     {key:'quests',label:'Quests',icon:icons.quest},
     {key:'shop',label:'Shop',icon:icons.shop},
     ...(state.marketsOn ? [{key:'market',label:'Market',icon:'🏪'}] : []),
+    ...(state.craftingOn ? [{key:'craft',label:'Prep Table',icon:'🔪'}] : []),
     {key:'leaderboards',label:'Leaderboards',icon:icons.trophy},
     {key:'map',label:'Grid Map',icon:'🗺️'},
     {key:'journal',label:'Journal',icon:icons.journal},{key:'log',label:'Catch Log',icon:icons.log},
@@ -1399,11 +1435,205 @@ function renderShop() {
 }
 
 // ═══════════════════════════════════════════════
+// PAGE: CRAFTING (docs/CRAFTING.md)
+// The bench: tap parts to put them in the base, binder and kick slots, then
+// Make. The HUD opens it as a popup when you sit at a prep table; anywhere
+// else it only shows what you have. Recipes come from the server, and only
+// the ones this player knows.
+// ═══════════════════════════════════════════════
+const CRAFT_SLOTS = [['base','Base'],['binder','Binder'],['kick','Kick']];
+const CRAFT_GRADES = { 1:'Plain', 2:'Fine', 3:'Prime' };
+const CRAFT_ITEMS = {
+  chunks:['🍖','Fish Chunks'], dough:['🍞','Bread Dough'], clay:['🟤','Clay'],
+  oil:['💧','Fish Oil'], wax:['🍯','Beeswax'], weed:['🌿','Waterweed'],
+  scales:['🐟','Fish Scales'], bones:['🦴','Fish Bones'], roe:['🟠','Fish Roe'], shell:['🐚','Shell'], glass:['💎','River Glass'],
+  herbs:['🌱','Herbs'], berries:['🍓','Berries'],
+  minnow:['✨','Shimmering Minnow'], pearl:['⚪','River Pearl'], grub:['🐛','Deep Lake Grub'], eye:['👁️','Abyssal Eye'],
+};
+const CRAFT_GRADED = ['oil','scales','bones','roe'];
+
+async function loadCraft() {
+  const r = await api('web_craft_bench');
+  state.craft = r.success ? r : null;
+  state.craftError = r.success ? '' : (r.error || 'Could not load crafting.');
+  if (r.success) {
+    // Anything used up falls out of its slot; fish that are gone are unticked.
+    for (const [s] of CRAFT_SLOTS) { const i = craftHeld(state.craftMix[s]); if (!i || i.have < i.need) delete state.craftMix[s]; }
+    const ids = new Set(r.fish.map(f => f.id));
+    state.craftPick = state.craftPick.filter(id => ids.has(id));
+  }
+  render();
+}
+// Stand up elsewhere, or gather something meanwhile: the page keeps up.
+setInterval(async () => {
+  if (!state.loggedIn || state.page !== 'craft' || state.craftBusy || !state.craft) return;
+  const r = await api('web_craft_bench');
+  if (state.page !== 'craft' || state.craftBusy || !r.success || JSON.stringify(r) === JSON.stringify(state.craft)) return;
+  loadCraft();
+}, 15000);
+
+const craftCode = i => i.key + (i.grade ? ':' + i.grade : '');
+function craftHeld(code) { return code && state.craft ? state.craft.items.find(i => craftCode(i) === code) : null; }
+function craftGradeTag(g) { return g ? h('span',{class:'cr-grade cr-g'+g}, CRAFT_GRADES[g]) : null; }
+function craftNote(...t) { return h('div',{class:'cr-note'}, ...t); }
+
+// One request at a time: a double tap must not use parts twice.
+async function craftDo(action, params) {
+  if (state.craftBusy) return;
+  state.craftBusy = true; render();
+  const r = await api(action, params);
+  state.craftBusy = false;
+  state.craftLast = r.success ? r : { error: r.error || 'That did not work' };
+  if (r.success && action === 'web_craft_chop') state.craftPick = [];
+  await loadCraft();
+}
+
+// What the known recipes say the slots will make: undefined = not a recipe you know.
+function craftPreview() {
+  const mix = CRAFT_SLOTS.map(([s]) => craftHeld(state.craftMix[s]));
+  if (mix.some(i => !i)) return null;
+  const r = state.craft.recipes.find(r => r.mix.every((k, n) => k === mix[n].key));
+  if (!r) return undefined;
+  const grades = mix.map(i => i.grade).filter(Boolean);
+  return { result: r.results[grades.length ? Math.min(...grades) : 1] };
+}
+function craftResultText(r) { return (r.qty > 1 ? r.qty + ' ' : '') + r.name; }
+const craftBaseName = r => r.name.replace(/^(Plain|Prime|Small) /, '');
+
+// The slots' worth of parts for a recipe at a grade, or null if something is missing.
+function craftFill(recipe, grade) {
+  const mix = {};
+  for (let n = 0; n < 3; n++) {
+    const fits = state.craft.items.filter(i => i.key === recipe.mix[n] && i.have >= i.need && (!i.grade || i.grade >= grade))
+      .sort((a, b) => a.grade - b.grade);
+    if (!fits.length) return null;
+    mix[CRAFT_SLOTS[n][0]] = craftCode(fits[0]);
+  }
+  return mix;
+}
+
+function craftBench(c) {
+  const slot = ([s, label]) => {
+    const i = craftHeld(state.craftMix[s]);
+    return h('button',{class:'cr-slot'+(i?' full':''),'aria-label':i?`Take ${i.name} out`:`${label}: empty`,
+      onClick:()=>{ if (i) { delete state.craftMix[s]; state.craftLast = null; render(); } }},
+      h('span',{class:'cr-slot-label'}, label),
+      i ? [h('span',{class:'cr-icon'}, CRAFT_ITEMS[i.key][0]), h('span',{class:'cr-slot-name'}, (i.need > 1 ? i.need + ' ' : '') + i.name), craftGradeTag(i.grade)]
+        : h('span',{class:'cr-icon',style:{opacity:'.25'}}, '+'));
+  };
+  const column = ([s]) => {
+    const items = c.items.filter(i => i.slot === s);
+    return h('div',{class:'cr-col'}, ...items.map(i => h('button',{
+      class:'cr-part'+(state.craftMix[s]===craftCode(i)?' on':''), disabled:i.have<i.need,
+      onClick:()=>{ state.craftMix[s] = craftCode(i); state.craftLast = null; render(); }},
+      h('span',null, CRAFT_ITEMS[i.key][0]),
+      h('span',{class:'cr-part-name'}, i.name, i.grade ? h('div',null,craftGradeTag(i.grade)) : null),
+      h('span',{class:'cr-count'}, i.have < i.need ? `${i.have}/${i.need}` : String(i.have)))),
+      items.length ? null : craftNote('Nothing for this slot yet.'));
+  };
+  const p = craftPreview(), last = state.craftLast, full = p !== null;
+  let line;
+  if (state.craftBusy) line = 'Working...';
+  else if (last && last.error) line = last.error;
+  else if (last && last.made) line = [h('strong',{style:{color:last.worked?'var(--success)':'var(--warning)'}}, last.message), last.clue ? ' ' + last.clue : ''];
+  else if (!full) line = 'Tap parts below to fill the slots.';
+  else if (p === undefined) line = 'You don\'t know what this makes. A wrong mix uses up the parts.';
+  else if (!p.result) line = 'This needs better parts.';
+  else line = [h('strong',null, 'Makes ' + craftResultText(p.result)), h('div',{class:'cr-note'}, p.result.about + (p.result.mins ? ` Lasts ${p.result.mins} min.` : ''))];
+  return h('div',null,
+    h('div',{class:'cr-bench'},
+      h('div',{class:'cr-grid'}, ...CRAFT_SLOTS.map(slot)),
+      h('div',{class:'cr-makerow'},
+        h('div',{class:'cr-line',role:'status'}, line),
+        h('button',{class:'btn btn-primary',disabled:!c.at_table||!full||state.craftBusy||(p&&!p.result),
+          onClick:()=>craftDo('web_craft_make',{...state.craftMix})}, last && last.made ? 'Make again' : 'Make'))),
+    h('div',{class:'cr-grid',style:{marginTop:'12px'}}, ...CRAFT_SLOTS.map(column)));
+}
+
+function craftChop(c) {
+  const pick = state.craftPick, last = state.craftLast;
+  const set = ids => { state.craftPick = ids.slice(0, 50); state.craftLast = null; render(); };
+  const rarities = [...new Set(c.fish.map(f => f.rarity))];
+  if (!c.fish.length) return h('div',null, craftLastChop(last), craftNote('You have no fish. Go catch some!'));
+  return h('div',null,
+    h('div',{class:'cr-bench'},
+      h('div',{class:'cr-makerow'},
+        h('div',{class:'cr-line',role:'status'}, state.craftBusy ? 'Chopping...' : (craftLastChop(last) || 'Tap the fish to chop. There\'s no undo.')),
+        h('button',{class:'btn btn-primary',disabled:!c.at_table||!pick.length||state.craftBusy,
+          onClick:()=>craftDo('web_craft_chop',{fish_ids:pick.join(',')})}, pick.length ? `Chop ${pick.length}` : 'Chop')),
+      h('div',{class:'cr-quick'},
+        // Epics and legendaries are picked one by one: there's no undo.
+        ...rarities.filter(r => r !== 'epic' && r !== 'legendary').map(r => h('button',{class:'cr-chip',onClick:()=>set([...new Set([...pick, ...c.fish.filter(f=>f.rarity===r).map(f=>f.id)])])}, 'All ' + r)),
+        pick.length ? h('button',{class:'cr-chip',onClick:()=>set([])}, 'None') : null)),
+    h('div',{style:{marginTop:'12px'}}, ...c.fish.map(f => {
+      const on = pick.includes(f.id);
+      return h('button',{class:'cr-fish'+(on?' on':''),'aria-pressed':String(on),onClick:()=>set(on ? pick.filter(i=>i!==f.id) : [...pick, f.id])},
+        h('span',{class:'cr-tick'}, on ? '✓' : ''),
+        h('span',{style:{flex:'1',minWidth:0}},
+          h('div',{style:{fontWeight:700,color:`var(--rarity-${f.rarity})`}}, `${f.name} ${f.weight} lb`, f.big ? ' · big one' : ''),
+          h('div',{class:'cr-note'}, `${f.chunks} Fish Chunks`, f.part ? [` + ${f.part_qty} `, craftGradeTag(f.grade), ' ' + f.part] : '')));
+    })));
+}
+function craftLastChop(last) {
+  if (!last) return null;
+  if (last.error) return last.error;
+  if (!last.got) return null;
+  return h('div',null, h('strong',{style:{color:'var(--success)'}}, last.message + ': '),
+    last.got.map((g, n) => [n ? ', ' : '', g.special ? h('strong',{style:{color:'var(--accent)'}}, `${g.qty} ${g.name}!`) : [`${g.qty} `, g.grade ? CRAFT_GRADES[g.grade] + ' ' : '', g.name]]));
+}
+
+function craftRecipes(c) {
+  const card = r => {
+    const fixed = !r.mix.some(k => CRAFT_GRADED.includes(k));
+    const rows = (fixed ? [1] : [1, 2, 3]).filter(g => r.results[g]);
+    const first = r.results[rows[0]];
+    return h('div',{class:'card'}, h('div',{class:'card-body'},
+      h('div',{class:'cr-title'}, craftBaseName(first)),
+      h('div',null, r.mix.map((k, n) => [n ? ' + ' : '', CRAFT_ITEMS[k][0] + ' ' + CRAFT_ITEMS[k][1]])),
+      h('div',{class:'cr-note',style:{margin:'4px 0 8px'}}, first.about),
+      ...rows.map(g => {
+        const mix = craftFill(r, g), res = r.results[g];
+        return h('div',{class:'cr-makerow',style:{marginTop:'6px'}},
+          h('div',{class:'cr-line'}, fixed ? null : craftGradeTag(g), ' ', res.mins ? `lasts ${res.mins} min` : `makes ${res.qty}`),
+          h('button',{class:'cr-chip',disabled:!mix,onClick:()=>{ state.craftMix = mix; state.craftTab = 'bench'; state.craftLast = null; render(); }}, mix ? 'Put parts in' : 'Missing parts'));
+      })));
+  };
+  return h('div',null,
+    craftNote(c.hidden ? `${c.hidden} more to discover. Mix parts at the bench to find them.` : 'You have found every recipe!'),
+    h('div',{style:{marginTop:'12px'}}, ...c.recipes.map(card)));
+}
+
+function craftParts(c) {
+  return h('div',null,
+    craftNote('Every fish gives Fish Chunks and one part. Rarer fish give better parts, and a big one for its kind gives one grade better. The weakest fish part in a mix sets how good the result is.'),
+    h('div',{style:{marginTop:'12px'}}, ...c.parts.map(p => {
+      const held = c.items.filter(i => i.key === p.pkey);
+      return h('div',{class:'cr-fish',style:{cursor:'default'}},
+        h('span',{class:'cr-icon'}, CRAFT_ITEMS[p.pkey] ? CRAFT_ITEMS[p.pkey][0] : ''),
+        h('span',{style:{flex:'1',minWidth:0}}, h('div',{style:{fontWeight:700}}, p.name), h('div',{class:'cr-note'}, p.description)),
+        h('span',{style:{textAlign:'right'}}, held.length ? held.map(i => h('div',null, craftGradeTag(i.grade), ' ', h('strong',null, String(i.have)))) : h('span',{class:'cr-note'}, '0')));
+    })));
+}
+
+function renderCraft() {
+  const c = state.craft, tab = state.craftTab;
+  const top = h('div',{class:'section-header'}, h('h2',{class:'section-title'}, 'Prep Table'));
+  if (!c) return h('div',{class:'fade-in'}, top, state.craftError ? craftNote(state.craftError) : loadingMsg());
+  const body = { bench:craftBench, chop:craftChop, recipes:craftRecipes, parts:craftParts }[tab](c);
+  return h('div',{class:'cr'},
+    state.popup ? null : top,
+    h('div',{class:'tab-bar'}, ...[['bench','Bench'],['chop','Chop fish'],['recipes','Recipes'],['parts','Parts']].map(([k,l]) =>
+      h('button',{class:'tab-btn'+(tab===k?' active':''),onClick:()=>{state.craftTab=k;state.craftLast=null;render();}}, l))),
+    c.at_table ? null : h('div',{class:'cr-away'}, 'Sit at a prep table in-world to chop and make things. Here you can see what you have.'),
+    body);
+}
+
+// ═══════════════════════════════════════════════
 // PAGE: MARKET (docs/MARKET.md)
 // state.marketId = 0: my market / browse. Otherwise: visiting that market;
 // the HUD opens it there when you touch a market in-world.
 // ═══════════════════════════════════════════════
-const MARKET_CATS = [['fish','Fish'],['bait','Bait'],['crafting','Crafting bits'],['buff','Buffs']];
+const MARKET_CATS = [['fish','Fish'],['bait','Bait'],['crafting','Parts'],['buff','Buffs']];
 const MARKET_MODS = [[-10,'−10%'],[0,'Normal'],[10,'+10%']];
 const marketMuted = { fontSize:'var(--mk-note)', color:'var(--text-muted)' };
 
@@ -2247,7 +2477,14 @@ function renderHelp() {
     ),
 
     // ── BUTCHERING ──
-    section('🔪', 'Butchering & Crafting',
+    state.craftingOn ? section('🔪', 'Prep Table',
+      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Sit at a prep table with your HUD on to chop fish into parts and mix parts into baits and buffs.'),
+      tip('Every fish gives Fish Chunks and one part: oil, scales, bones or roe'),
+      tip('Parts are Plain, Fine or Prime. Rarer fish give better ones, and a big fish for its kind gives one grade better'),
+      tip('Other parts turn up while you fish and gather bait'),
+      tip('Put one part in each slot and press Make. A mix you got right stays in your recipes; a wrong one turns into Mush'),
+      tip('Fish parts can\'t be sold, but fish can. Need Prime Fish Oil? Buy the right fish')
+    ) : section('🔪', 'Butchering & Crafting',
       h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Sit at a Butchering Table to break down your catch into useful materials.'),
       tip('Butchering fish produces Fish Chunks — great bait for predator fish'),
       tip('Rare fish occasionally yield special baits: Shimmering Minnow, River Pearl, Deep Lake Grub, or Abyssal Eye — each attracts legendary fish of that water type'),
@@ -2709,7 +2946,7 @@ function renderTrophy() {
 // ═══════════════════════════════════════════════
 // MAIN RENDER
 // ═══════════════════════════════════════════════
-const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
+const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
 
 function renderInventory(inner) {
   return h('div',null,
@@ -2734,6 +2971,7 @@ function render() {
       ...[ ['dashboard','Home'], ['inventory','Inventory'],
            ['quests','Quests'], ['shop','Shop'],
            ...(state.marketsOn ? [['market','Market']] : []),
+           ...(state.craftingOn ? [['craft','Prep Table']] : []),
            ['leaderboards','Ranks'], ['map','Map'], ['journal','Journal'],
            ['log','Log'], ['help','Help'], ['settings','Settings']
       ].map(([k,l]) => h('button',{
@@ -2798,7 +3036,7 @@ function render() {
       if (r.success) {
         state.loggedIn = true;
         state.player = r.player;
-        state.marketsOn = !!r.markets;
+        state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
         state.loading = false;
         const pageParam = params.get('page');
         if (pageParam) state.page = normPage(pageParam);
@@ -2838,7 +3076,7 @@ function render() {
   if (params.get('recovery') === '1') state.recoveryMode = true;
   const pageParam = params.get('page');
   if (pageParam) {
-    const validPages = ['dashboard','inventory','fish','tackle','rods','trophy','myspots','quests','shop','leaderboards','map','journal','log','help','settings','changelog','spot','market'];
+    const validPages = ['dashboard','inventory','fish','tackle','rods','trophy','myspots','quests','shop','leaderboards','map','journal','log','help','settings','changelog','spot','market','craft'];
     if (validPages.includes(pageParam)) {
       state.page = normPage(pageParam);
       if (isInvPage(state.page)) state.invTab = state.page;
@@ -2856,7 +3094,7 @@ render();
   if (state.loggedIn || state.loading) return;
   const r = await api('web_dashboard');
   if (r.success && !state.loggedIn) {
-    state.loggedIn = true; state.profile = r; state.player = r.player; state.marketsOn = !!r.markets;
+    state.loggedIn = true; state.profile = r; state.player = r.player; state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
     render();
     loadPageData(state.page);
     loadChangelogUnseen();
