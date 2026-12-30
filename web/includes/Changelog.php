@@ -25,7 +25,7 @@ class Changelog
         ['id' => '2026-12-30-hud-text-position', 'date' => '2026-12-30', 'type' => 'fixed',
          'text' => 'If your HUD restarted while its panel was open, its messages stayed off to the left of the bar. They now go back above it. (Needs the updated HUD.)'],
         ['id' => '2026-12-30-fishing-sounds', 'date' => '2026-12-30', 'type' => 'new',
-         'text' => 'Fishing has sound: casting, the splash of the bobber, nibbles, a bell when a fish bites, the reel, the fish running and jumping, the line straining or snapping, and a chime when you land one. (Needs the updated HUD.)'],
+         'text' => 'Fishing has sound: casting, the splash of the bobber, nibbles, a bell when a fish bites, the reel, the fish running and jumping, the line straining or snapping, and a chime when you land one. People near you hear it too. (Needs the updated HUD.)'],
         ['id' => '2026-12-30-hud-name-version', 'date' => '2026-12-30', 'type' => 'changed',
          'text' => 'Your HUD now shows its version in its name, so you can tell at a glance which one you are wearing. (Needs the updated HUD.)'],
         ['id' => '2026-12-30-fishing-view-address', 'date' => '2026-12-30', 'type' => 'fixed',

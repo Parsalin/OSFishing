@@ -32,7 +32,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.04";
+string  HUD_VERSION = "2026.12.30.05";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -996,23 +996,53 @@ safeStopAnim(string animName) {
     }
 }
 
-// ── Safe sound helper — silently skips if not in inventory ──
+// ── Safe sound helpers — silently skip if not in inventory ──
+// Everything uses llTriggerSound, never llPlaySound / llLoopSound: from a
+// HUD those reach only the wearer, and a prim holds one of them at a time,
+// so the fish's swoosh used to cut off the reel. Triggered sounds are heard
+// by everyone nearby and overlap, but can't be stopped once started. So a
+// loop is a LOOP_LEN clip triggered again by the timer (loopTick) until
+// safeStopSound; it runs on for at most one clip.
+float   LOOP_LEN     = 1.0;    // length of reel_loop and cast_charge_loop
+string  gLoopSound   = "";     // loop wanted now; "" = none
+float   gLoopVolume  = 0.0;
+string  gLoopPlaying = "";     // clip last triggered, sounding until gLoopNext
+float   gLoopNext    = 0.0;
+
 safePlaySound(string soundName, float volume) {
     if (soundName == "") return;
     if (llGetInventoryType(soundName) == INVENTORY_SOUND) {
-        llPlaySound(soundName, volume);
+        llTriggerSound(soundName, volume);
     }
 }
 
 safeLoopSound(string soundName, float volume) {
     if (soundName == "") return;
     if (llGetInventoryType(soundName) == INVENTORY_SOUND) {
-        llLoopSound(soundName, volume);
+        gLoopSound = soundName;
+        gLoopVolume = volume;
+        // Quick taps: the last clip is still sounding, so let it finish and
+        // let the timer carry on from there instead of stacking another.
+        if (gLoopPlaying != soundName || llGetTime() >= gLoopNext) triggerLoop();
     }
 }
 
+triggerLoop() {
+    llTriggerSound(gLoopSound, gLoopVolume);
+    gLoopPlaying = gLoopSound;
+    gLoopNext = llGetTime() + LOOP_LEN;
+}
+
+// Called from the timer: repeat the loop on the tick nearest its end.
+loopTick() {
+    if (gLoopSound == "") return;
+    float early = 0.05;
+    if (gState == STATE_FIGHT) early = gFightTick / 2.0;
+    if (llGetTime() >= gLoopNext - early) triggerLoop();
+}
+
 safeStopSound() {
-    llStopSound();
+    gLoopSound = "";
 }
 
 // Every looping fishing animation and sound off. Every way out of a cast or
@@ -1031,7 +1061,7 @@ stopFishingAnims() {
     safeStopAnim("fishing_yank");
     safeStopAnim("fishing_nibble");
     safeStopAnim("fishing_disappointed");
-    llStopSound();
+    safeStopSound();
 }
 
 // The fight is over (landed, waiting on confirm_catch): stop the reel and
@@ -1044,7 +1074,7 @@ stopReeling() {
     safeStopAnim("fishing_fight_lean_left");
     safeStopAnim("fishing_fight_lean_right");
     safeStopAnim("fishing_fight_strain");
-    llStopSound();
+    safeStopSound();
 }
 
 // ── HUD Display Updates ──
@@ -1635,6 +1665,7 @@ default {
         string hudName = "OsFishing V" + HUD_VERSION;
         if (llGetObjectName() != hudName) llSetObjectName(hudName);
 
+        llStopSound();   // a loop left on the prim by an older script
         scanLinks();
         placeOnScreen();
         // A page left on the (now hidden) media face from before the reset
@@ -1893,6 +1924,8 @@ default {
                     gState = STATE_CAST;
                 } else {
                     gCharging = FALSE;
+                    safeStopSound();
+                    safeStopAnim("fishing_charge");
                     gCastPower = 0.0;
                     showPowerBar(0.0);
                 }
@@ -2012,6 +2045,7 @@ default {
     timer() {
         // Check info text fade
         checkInfoFade();
+        loopTick();
 
         // Pairing poll
         if (gPairing) {
@@ -2913,7 +2947,7 @@ default {
             integer pts   = jsonGetInt(body, "points_value");
 
             // STOP ALL SOUNDS (kills reel loop etc.)
-            llStopSound();
+            safeStopSound();
 
             string levelUp = jsonGet(body, "new_level");
             if (levelUp != "" && levelUp != "0" && levelUp != "null") {

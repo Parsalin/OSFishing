@@ -91,16 +91,16 @@ def click(rng, freqs, gain=1.0, sec=0.03):
 # ── The sounds ──────────────────────────────────────────────
 def cast_charge_loop(rng):
     """Rod loading up: a low breathing whoosh with a faint creak."""
-    sec = 2.0
+    sec = 1.0                                            # = LOOP_LEN in the HUD
     out = silence(sec)
     air = bandpass(noise(sec, rng), 420, 1.2, loop=True)
     hiss = bandpass(noise(sec, rng), 1500, 1.5, loop=True)
     for i in range(len(out)):
         t = i / SR
-        throb = 0.6 + 0.4 * math.sin(TAU * 3 * t)       # whole cycles in 2 s
+        throb = 0.6 + 0.4 * math.sin(TAU * 3 * t)       # whole cycles in 1 s
         out[i] = air[i] * throb + 0.35 * hiss[i] * throb ** 2 + 0.06 * math.sin(TAU * 110 * t) * throb
-    for k in range(14):
-        mix(out, click(rng, (620, 1350), 0.10), (k + rng.uniform(-.25, .25)) * sec / 14, wrap=True)
+    for k in range(7):
+        mix(out, click(rng, (620, 1350), 0.10), (k + rng.uniform(-.25, .25)) * sec / 7, wrap=True)
     return out
 
 def cast_release(rng):
@@ -171,7 +171,7 @@ def hook_set(rng):
 
 def reel_loop(rng):
     """Steady cranking: 20 ratchet clicks a second over gear whirr."""
-    sec, clicks = 2.0, 40
+    sec, clicks = 1.0, 20                                # sec = LOOP_LEN in the HUD
     out = silence(sec)
     gears = bandpass(noise(sec, rng), 1150, 2.5, loop=True)
     fine = bandpass(noise(sec, rng), 3600, 3, loop=True)

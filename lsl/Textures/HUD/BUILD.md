@@ -83,7 +83,7 @@ When the panel is open during a cast it shows a live view of the water, bobber, 
 
 ## Sounds
 
-Upload the 13 WAVs in [`lsl/Sounds/`](../../Sounds/) and put them in the **root** prim, named exactly like the files without `.wav`. The script skips any that are missing. They are made by `make_sounds.py` in that folder; to swap one for a real recording, keep the name (mono, 16-bit, 44.1 kHz, under 10 s) and take it out of `SOUNDS` in the script. `reel_loop` and `cast_charge_loop` loop, so their end must run into their start.
+Upload the 13 WAVs in [`lsl/Sounds/`](../../Sounds/) and put them in the **root** prim, named exactly like the files without `.wav`. The script skips any that are missing. They are made by `make_sounds.py` in that folder; to swap one for a real recording, keep the name (mono, 16-bit, 44.1 kHz, under 10 s) and take it out of `SOUNDS` in the script. `reel_loop` and `cast_charge_loop` repeat, so their end must run into their start, and both must be exactly 1 second long (`LOOP_LEN` in the script). All sounds are triggered (`llTriggerSound`), so everyone nearby hears them; a parcel that blocks avatar sounds silences them.
 
 ## Linkset data
 
