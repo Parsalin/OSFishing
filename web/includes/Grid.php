@@ -346,6 +346,16 @@ class Grid
         return self::withHost($url, $map[$host]);
     }
 
+    /**
+     * The address a player's viewer can open a HUD's own page at (the live
+     * fishing view): the grid's public host swapped in like for pushes, or ''
+     * when the sim only gave a private address and no public host is known.
+     */
+    public static function viewerUrl(string $url): string {
+        $url = self::rewritePushUrl($url);
+        return self::isPrivateHost((string)parse_url($url, PHP_URL_HOST)) ? '' : $url;
+    }
+
     public static function isPrivateHost(string $host): bool {
         $host = strtolower(trim($host, '[]'));
         if ($host === '' || $host === 'localhost') return true;

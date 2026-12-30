@@ -32,7 +32,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.11.22.08";
+string  HUD_VERSION = "2026.12.30.01";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -46,6 +46,8 @@ integer gLinksetDataAvailable = TRUE;  // Auto-detected on first use
 
 // ── Callback URL (server push) ──
 string  gCallbackUrl  = "";        // Our HTTPS (or HTTP) URL for server pushes
+string  gViewUrl      = "";        // Same URL as the wearer's viewer can reach it (from the server); "" = no fishing view
+key     gRegisterReq  = NULL_KEY;  // register_callback request; its reply carries gViewUrl
 key     gUrlRequest   = NULL_KEY;  // Request key from llRequestSecureURL
 integer gTriedPlainUrl = FALSE;  // Fell back from llRequestSecureURL to llRequestURL
 
@@ -201,6 +203,7 @@ requestCallbackUrl() {
         llReleaseURL(gCallbackUrl);
         gCallbackUrl = "";
     }
+    gViewUrl = "";
     gTriedPlainUrl = FALSE;   // fresh attempt: allow the plain-HTTP fallback again
     gUrlRequest = llRequestSecureURL();
     // If llRequestSecureURL isn't supported, the http_request event
@@ -210,7 +213,11 @@ requestCallbackUrl() {
 // ── Register callback URL with the server ──
 registerCallbackUrl() {
     if (gCallbackUrl == "" || gToken == "") return;
-    apiCall("register_callback", "callback_url=" + llEscapeURL(gCallbackUrl));
+    // Its reply is matched by its own key, so don't take over gHttpAction:
+    // another request (tutorial state) may still be waiting on it.
+    string pendingAction = gHttpAction;
+    gRegisterReq = apiCall("register_callback", "callback_url=" + llEscapeURL(gCallbackUrl));
+    gHttpAction = pendingAction;
 }
 
 // ── Communication Channels ──
@@ -1170,8 +1177,9 @@ hideFightDisplay() {
 // ══ Media panel ══
 // Two views: the website (portal embed, any page) and the live fishing view,
 // which this script serves itself from its HTTP-in URL (see http_request).
-// The fishing view needs that URL, so on a grid that denies HTTP-in the
-// panel only has the website and the fight stays on the bar.
+// The fishing view needs that URL to be one the viewer can open, so on a
+// grid that denies HTTP-in, or only gives a private address, the panel only
+// has the website and the fight stays on the bar.
 
 string portalBase() {
     string u = gApiUrl;
@@ -1195,14 +1203,16 @@ string portalEmbedUrl(string page) {
            "&ts=" + ts;
 }
 
+// Not gCallbackUrl: a sim behind a router reports its private address there,
+// which the wearer's viewer can't open.
 string fishViewUrl() {
-    string u = gCallbackUrl;
+    string u = gViewUrl;
     if (llGetSubString(u, -1, -1) != "/") u += "/";
     return u + "fish";
 }
 
 integer canFishView() {
-    return (gCallbackUrl != "" && LINK_PANEL_MEDIA != -1);
+    return (gViewUrl != "" && LINK_PANEL_MEDIA != -1);
 }
 
 hidePanelPrims() {
@@ -2485,10 +2495,7 @@ default {
         if (id == gUrlRequest) {
             if (method == URL_REQUEST_GRANTED) {
                 gCallbackUrl = body;
-                registerCallbackUrl();
-                // The fishing view lives at our URL, which just changed
-                if (gPanelOpen && gPanelFishView) openPanel(TRUE, "");
-                updateSwap();
+                registerCallbackUrl();   // the reply sets up the fishing view
             }
             else if (method == URL_REQUEST_DENIED) {
                 if (!gTriedPlainUrl) {
@@ -2542,6 +2549,18 @@ default {
 
     // ── HTTP Response ──
     http_response(key req, integer status, list meta, string body) {
+        if (req == gRegisterReq) {
+            gRegisterReq = NULL_KEY;
+            gViewUrl = "";
+            if (status == 200) gViewUrl = jsonGet(body, "view_url");
+            // The fishing view lives at our URL, which just changed
+            if (gPanelOpen && gPanelFishView) {
+                if (canFishView()) openPanel(TRUE, "");
+                else closePanel();
+            }
+            updateSwap();
+            return;
+        }
         if (req != gHttpReq) return;
 
         if (status != 200) {

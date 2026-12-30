@@ -1499,7 +1499,8 @@ class PairingAuth {
 
         if ($playerId) PushQueue::later(static fn() => PushQueue::flushPlayer($playerId, $callbackUrl));
 
-        return ['message' => 'Callback registered'];
+        // view_url: where the wearer's viewer can load the HUD's fishing view
+        return ['message' => 'Callback registered', 'view_url' => Grid::viewerUrl($callbackUrl)];
     }
 
     /**

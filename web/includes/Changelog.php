@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-30-fishing-view-address', 'date' => '2026-12-30', 'type' => 'fixed',
+         'text' => 'On some grids the live fishing view in your HUD\'s panel stayed blank. It now loads there, and where a grid can\'t show it, the fight stays on the bar instead. (Needs the updated HUD.)'],
         ['id' => '2026-11-22-reel-anim-stuck', 'date' => '2026-11-22', 'type' => 'fixed',
          'text' => 'Your avatar could keep cranking the reel after the fight was over (after landing a fish or snapping the line) until you fished again. It now stops when the fight ends. (Needs the updated HUD.)'],
         ['id' => '2026-11-21-change-log-page', 'date' => '2026-11-21', 'type' => 'changed',
