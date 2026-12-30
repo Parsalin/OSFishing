@@ -34,7 +34,7 @@ Every prim is a box, flat on X (0.01 m). Layer 0 is at the back; each layer is 0
 
 | Link name | W × H | Offset Y, Z | Layer | Texture | Notes |
 |---|---|---|---|---|---|
-| root | 380 × 64 | — | 0 | `hud_bar` | Any name (it's the object name) |
+| root | 380 × 64 | — | 0 | `hud_bar` | The script names it `OsFishing V<HUD_VERSION>` each time it starts |
 | `HUD_Logo` | 156 × 78 | 0, 10 | 1 | logo sheet | Tap: open / close the panel |
 | `HUD_Bait` | 104 × 52 | 134, 0 | 1 | buttons cell 3 | Bait name and count float above it. Tap: Tackle page |
 | `HUD_Cast` | 104 × 52 | −134, 0 | 1 | buttons cell 0 | FISH / STOP |

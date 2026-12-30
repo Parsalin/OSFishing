@@ -32,7 +32,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.01";
+string  HUD_VERSION = "2026.12.30.02";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1629,6 +1629,10 @@ default {
         gOwner = llGetOwner();
         gOwnerName = llKey2Name(gOwner);
         gState = STATE_IDLE;
+
+        // The object carries its version in its name (script is in the root)
+        string hudName = "OsFishing V" + HUD_VERSION;
+        if (llGetObjectName() != hudName) llSetObjectName(hudName);
 
         scanLinks();
         placeOnScreen();
