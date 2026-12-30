@@ -12,7 +12,7 @@
 //
 // WHERE THE AVATAR STANDS (done the AVsitter way: the seated avatar is a link,
 // and is put at an exact position and rotation once the pose is playing).
-// Until it's set, a guess from the table's size: on the floor behind it.
+// Until it's set, a guess from the table's size: on the floor at its +X side.
 // To set it: the owner sits down, HOLDS a click on the table for a second, and
 // moves themselves with the menu. Every step is saved, survives resets and
 // goes with copies. The feet are what's saved, so any height stands right.
@@ -74,13 +74,13 @@ openPage() {
     llRegionSay(CH_HUD, "TABLE_OPEN|" + (string)gSitter);
 }
 
-// First guess: on the floor behind the table, facing it (+X of the root).
+// First guess: on the floor at the table's +X side, facing it.
 guessSeat() {
     list bb = llGetBoundingBox(llGetKey());
     vector lo = llList2Vector(bb, 0);
     vector hi = llList2Vector(bb, 1);
-    gStand = <lo.x - 0.25, (lo.y + hi.y) * 0.5, lo.z>;
-    gTurn = 0.0;
+    gStand = <hi.x + 0.25, (lo.y + hi.y) * 0.5, lo.z>;
+    gTurn = 180.0;
 }
 
 // Where to stand, saved or guessed, and a sit target close to it (minus the
