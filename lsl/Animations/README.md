@@ -69,6 +69,7 @@ animation that's missing.
 | `fishing_fight_lean_right` | FishingHUD | 4 | yes | Mirror of lean left |
 | `fishing_fight_strain` | FishingHUD | 4 | yes | Heavy lean back, deep knees, shaking |
 | `gather_search` | BaitGatherPoint | 4 | yes | Kneeling, digging in the dirt with alternating hands (Blender: DigForWorms) |
+| `prep_idle` | PrepTable | 4 | yes | Ready to craft: standing over the board, hands low above it, breathing, small glances. Plays the whole time someone is at the table |
 | `prep_chop` | PrepTable | 4 | no | Standing at the table, left hand on the fish, right hand chopping |
 | `prep_done` | PrepTable | 4 | no | Holds the result up and nods (follows `prep_chop`, which is stopped first) |
 | `fishing_cast` | FishingHUD | 5 | no | Forward snap to release, then settle into the hold (over `fishing_wait`) |
@@ -119,4 +120,7 @@ at priority 5; `gather_search.anim` is that file with the priority set to 4
 in the header and every joint, so `gather_found` plays over it.
 
 PrepTable used to borrow `gather_search` / `gather_found`, which would have put
-the avatar in a squat at the table. It now uses `prep_chop` / `prep_done`.
+the avatar in a squat at the table. It now uses `prep_idle` / `prep_chop` /
+`prep_done`. All three are priority 4, so the script starts the next one and
+then stops the last one, which also keeps the avatar from dropping back into a
+sit in between.

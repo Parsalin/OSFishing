@@ -538,6 +538,23 @@ def anim_reel():
     return pts
 
 
+def anim_prep_idle():
+    # Ready to craft: over the board, hands low above it, breathing, with a
+    # glance to each side and a slight shift of weight. 6 s loop.
+    b = pose(STAND, abdomen=(0, 8, 0), chest=(0, 6, 0), neck=(0, 4, 0), head=(0, 14, 0),
+             lArm=((0.12, -0.8, 0.5), (-0.25, -0.15, 0.95)),
+             rArm=((-0.2, -0.8, 0.5), (0.2, -0.1, 0.95)),
+             lHand=(0, 0, 0), rHand=(0, 0, 0))
+    def f(i, b):   # i = 0 and 6 are the same pose, so the loop joins
+        a = i * math.pi / 3
+        s, breath = math.sin(a), math.sin(2 * a)
+        return pose(b, hip_pos=(0.5 * s, 0, 0), chest=(1.5 * s, 6 + 1.2 * breath, 0),
+                    head=(7 * s, 14 + breath, 0),
+                    lArm=((0.12, -0.8, 0.5), (-0.25, -0.15 + 0.03 * breath, 0.95)),
+                    rArm=((-0.2, -0.8, 0.5), (0.2, -0.1 + 0.05 * s, 0.95)))
+    return wobble(b, 0, 6.0, 1.0, f)
+
+
 def anim_prep_chop():
     b = pose(STAND, abdomen=(0, 10, 0), chest=(0, 8, 0), head=(0, 20, 0),
              lArm=((0.1, -0.7, 0.7), (-0.3, -0.3, 0.9)),
@@ -571,6 +588,7 @@ ANIMS = {
     "fishing_landed":           (anim_landed, None),
     "fishing_disappointed":     (anim_disappointed, None),
     "cheer":                    (anim_cheer, None),
+    "prep_idle":                (anim_prep_idle, None),
     "prep_chop":                (anim_prep_chop, None),
     "prep_done":                (anim_prep_done, None),
 }
@@ -600,6 +618,7 @@ SETTINGS = {
     "fishing_fight_lean_left":  (4, True,  0.0,  0.3, 0.3, HAND_FIST),
     "fishing_fight_lean_right": (4, True,  0.0,  0.3, 0.3, HAND_FIST),
     "fishing_fight_strain":     (4, True,  0.0,  0.3, 0.3, HAND_FIST),
+    "prep_idle":                (4, True,  0.0,  0.4, 0.3, HAND_RELAXED),
     "prep_chop":                (4, False, 0.0,  0.2, 0.2, HAND_FIST),
     "prep_done":                (4, False, 0.0,  0.2, 0.4, HAND_RELAXED),
     "fishing_cast":             (5, False, 0.0,  0.1, 0.4, HAND_FIST),
