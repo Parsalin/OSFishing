@@ -163,19 +163,26 @@ border:3px solid rgba(255,255,255,0.9);overflow:hidden">
 # ---- media panel ---------------------------------------------------------------------------
 
 def panel_back():
-    return page(880, 1080, f'''<div style="position:absolute;inset:4px;box-sizing:border-box;border-radius:40px;
+    return page(880, 1080, f'''<div style="position:absolute;inset:4px;box-sizing:border-box;border-radius:40px 40px 20px 20px;
 background:linear-gradient(180deg,{BLUE} 0,{DEEP} 88px,{NAVY} 100%);border:5px solid rgba(255,255,255,0.92);overflow:hidden">
 <div style="height:84px;box-sizing:border-box;padding-left:26px;display:flex;align-items:center;gap:10px;border-bottom:3px solid rgba(255,255,255,0.35)">
 {logo_mark(60, WHITE, SKY)}<span style="font-size:42px;font-weight:700;letter-spacing:-0.5px"><span style="color:{SKY}">OS</span><span style="color:{WHITE}">Fishing</span></span></div></div>''')
 
 
-def popup_back():
-    awning = ''.join(f'<div style="flex:1;background:{WHITE if i % 2 else CORAL};border-radius:0 0 16px 16px"></div>' for i in range(15))
-    return page(960, 900, f'''<div style="position:absolute;inset:4px;box-sizing:border-box;border-radius:36px;
+# Bottom corners are tighter than the top ones: the media prim is square and
+# sits 8 layout px in, so a bigger curve would cut under its corners.
+def popup_back(title, strip):
+    return page(960, 900, f'''<div style="position:absolute;inset:4px;box-sizing:border-box;border-radius:36px 36px 20px 20px;
 background:linear-gradient(180deg,{BLUE} 0,{DEEP} 96px,{NAVY} 100%);border:5px solid rgba(255,255,255,0.95);overflow:hidden">
-<div style="position:absolute;left:0;right:0;top:0;height:30px;display:flex">{awning}</div>
+<div style="position:absolute;left:0;right:0;top:0;height:30px;display:flex">{strip}</div>
 <div style="position:absolute;left:26px;top:30px;height:60px;display:flex;align-items:center;gap:10px">
-{logo_mark(50, WHITE, SKY)}<span style="font-size:40px;font-weight:700;color:{WHITE}">Market</span></div></div>''')
+{logo_mark(50, WHITE, SKY)}<span style="font-size:40px;font-weight:700;color:{WHITE}">{title}</span></div></div>''')
+
+
+AWNING = ''.join(f'<div style="flex:1;background:{WHITE if i % 2 else CORAL};border-radius:0 0 16px 16px"></div>' for i in range(15))
+# A cutting board's edge: planks
+BOARD = ''.join(f'<div style="flex:{f};background:{c};border-right:2px solid #8A5A2B;border-bottom:4px solid #8A5A2B"></div>'
+                for f, c in ((3, '#D9A066'), (2, '#C98F55'), (4, '#E0AC74'), (2, '#D09A60'), (3, '#C98F55'), (4, '#D9A066')))
 
 
 def media_page(title, lines):
@@ -194,7 +201,8 @@ TEXTURES = {
     'hud_icons': (512, 256, icons()),
     'hud_track': (512, 64, track()),
     'hud_panel_back': (880, 1080, panel_back()),
-    'hud_popup_back': (960, 900, popup_back()),
+    'hud_popup_back': (960, 900, popup_back('Market', AWNING)),
+    'hud_popup_prep': (960, 900, popup_back('Prep Table', BOARD)),
     'hud_media_loading': (640, 724, media_page('Loading…', ['One moment while the panel connects.'])),
     'hud_media_unavailable': (640, 724, media_page('Panel unavailable', [
         'Media is turned off in your viewer, or blocked on this region.',

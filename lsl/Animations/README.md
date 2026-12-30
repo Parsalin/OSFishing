@@ -89,7 +89,9 @@ animation that's missing.
 `gather_search` / `gather_found` kneel, knees on the ground, and the prep
 animations stand. BaitGatherPoint stops the default sit and places the
 sitter's feet on the object's bottom for their height (the third description
-field fine-tunes it); PrepTable uses a fixed sit target Z (0.6).
+field fine-tunes it); PrepTable
+measures itself and puts their feet on the floor behind it (its description
+adjusts gap, height and side; see the script).
 
 ## Gather animations (Blender)
 

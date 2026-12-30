@@ -10,6 +10,13 @@
 //   animations: prep_idle, prep_chop, prep_done   (lsl/Animations)
 //   sounds:     knife_chop, craft_success, craft_fail   (lsl/Sounds)
 //
+// Goes in the ROOT prim. The avatar stands on the floor behind the table,
+// facing it: the table is measured, so any size works. To adjust, put
+// "gap,height,turn" in the description and touch the empty table:
+//   gap    metres between the table's edge and the middle of the avatar (0.25)
+//   height metres up (or down, negative) from the table's bottom (0)
+//   turn   degrees: 180 = the other side, 90 / -90 = the ends (0)
+//
 // CHANNEL -7710005 (shared with fishing spots and markets):
 //   out: TABLE_OPEN|<sitter>    region-wide, for the sitter's HUD
 //        TABLE_CLOSE|<sitter>   they got up
@@ -25,9 +32,11 @@ float   ACK_WAIT = 5.0;     // seconds for the HUD to answer
 float   CHOP_SEC = 1.1;     // prep_chop.anim is 1 s; knife_chop has its two strikes
 float   DONE_SEC = 1.5;
 vector  COLOR    = <0.85, 0.55, 0.3>;
+float   HALF_HEIGHT = 0.9;  // typical avatar, until fitSitter measures
 
 key     gSitter = NULL_KEY;
 integer gListen = 0;
+vector  gStand   = ZERO_VECTOR;   // where the feet go, relative to the root; zero = not measured
 string  gAnim    = "";      // animation playing now
 string  gResult  = "";      // result of what is being acted out
 string  gWaiting = "";      // what the timer is for: "ack", "chop", "done" or nothing
@@ -60,6 +69,46 @@ openPage() {
     llRegionSay(CH_HUD, "TABLE_OPEN|" + (string)gSitter);
 }
 
+// Work out where to stand. Only while nobody sits: a seated avatar counts
+// toward the bounding box.
+setSeat() {
+    float gap = 0.25;
+    float height = 0.0;
+    float turn = 0.0;
+    list d = llParseStringKeepNulls(llGetObjectDesc(), [","], []);
+    if (llGetListLength(d) == 3) {
+        gap    = (float)llList2String(d, 0);
+        height = (float)llList2String(d, 1);
+        turn   = (float)llList2String(d, 2);
+    }
+    list bb = llGetBoundingBox(llGetKey());
+    vector lo = llList2Vector(bb, 0);
+    vector hi = llList2Vector(bb, 1);
+    vector mid = (lo + hi) * 0.5;
+    vector half = (hi - lo) * 0.5;
+    rotation facing = llEuler2Rot(<0.0, 0.0, turn * DEG_TO_RAD>);
+    vector fwd = <1.0, 0.0, 0.0> * facing;
+    float back = llFabs(fwd.x) * half.x + llFabs(fwd.y) * half.y + gap;
+    gStand = <mid.x, mid.y, lo.z + height> - fwd * back;
+    // As BaitGatherPoint: minus the viewer's 0.4 m offset, plus 0.05 up
+    llSitTarget(gStand + <0.0, 0.0, HALF_HEIGHT - 0.35>, facing);
+}
+
+// Feet on the floor whatever their height. Measured and corrected, because
+// grids offset sit targets differently. An avatar's position is its middle.
+fitSitter() {
+    if (gSitter == NULL_KEY || gStand == ZERO_VECTOR) return;
+    integer link = llGetNumberOfPrims();
+    while (link > 1 && llGetLinkKey(link) != gSitter) --link;
+    vector size = llGetAgentSize(gSitter);
+    vector now = llList2Vector(llGetObjectDetails(gSitter, [OBJECT_POS]), 0);
+    if (link < 2 || size == ZERO_VECTOR || now == ZERO_VECTOR) return;
+    vector off = llGetRootPosition() + gStand * llGetRootRotation() + <0.0, 0.0, size.z * 0.5> - now;
+    if (llVecMag(off) < 0.01) return;
+    vector local = llList2Vector(llGetLinkPrimitiveParams(link, [PRIM_POS_LOCAL]), 0);
+    llSetLinkPrimitiveParamsFast(link, [PRIM_POS_LOCAL, local + off / llGetRootRotation()]);
+}
+
 // Someone sat down or got up.
 checkSeat() {
     key sitter = llAvatarOnSitTarget();
@@ -87,7 +136,7 @@ checkSeat() {
 
 default {
     state_entry() {
-        llSitTarget(<0.0, 0.0, 0.6>, ZERO_ROTATION);
+        if (llAvatarOnSitTarget() == NULL_KEY) setSeat();
         llSetText("Prep Table\nSit to chop fish and make things", COLOR, 1.0);
         checkSeat();   // script replaced or reset while someone is at the table
     }
@@ -97,12 +146,14 @@ default {
     changed(integer change) {
         if (change & CHANGED_OWNER) llResetScript();
         if (change & CHANGED_LINK) checkSeat();
+        if ((change & (CHANGED_LINK | CHANGED_SCALE)) && gSitter == NULL_KEY) setSeat();
     }
 
     run_time_permissions(integer perm) {
         if (!(perm & PERMISSION_TRIGGER_ANIMATION) || gSitter == NULL_KEY) return;
         if (llGetInventoryType("prep_idle") == INVENTORY_ANIMATION) llStopAnimation("sit");
         playAnim("prep_idle");
+        fitSitter();   // the sit has settled by now
     }
 
     touch_start(integer n) {
@@ -112,13 +163,17 @@ default {
             openPage();
         }
         else if (gSitter != NULL_KEY) llRegionSayTo(who, 0, "Someone is using this table.");
-        else llRegionSayTo(who, 0, "Sit down to use the table.");
+        else {
+            if (who == llGetOwner()) setSeat();   // the description may have changed
+            llRegionSayTo(who, 0, "Sit down to use the table.");
+        }
     }
 
     listen(integer ch, string name, key id, string msg) {
         if (llGetOwnerKey(id) != gSitter) return;   // only the sitter's own HUD
         if (msg == "TABLE_ACK") {
             if (gWaiting == "ack") waitFor("", 0.0);
+            fitSitter();   // again, in case the sit settled late
         }
         else if (llSubStringIndex(msg, "PREP_DONE") == 0) {
             gResult = llList2String(llParseString2List(msg, ["|"], []), 1);

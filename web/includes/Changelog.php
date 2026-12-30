@@ -23,7 +23,7 @@ class Changelog
 {
     const ENTRIES = [
         ['id' => '2026-12-30-prep-table-idle', 'date' => '2026-12-30', 'type' => 'new',
-         'text' => 'At a prep table you now stand ready at the board, hands over your work, instead of just sitting there between chops. (Needs the updated prep table.)'],
+         'text' => 'At a prep table you now stand behind it, ready at the board, instead of sitting on top of it. Its window says Prep Table instead of Market too. (Needs the updated HUD and prep table.)'],
         ['id' => '2026-12-30-prep-table-sounds', 'date' => '2026-12-30', 'type' => 'new',
          'text' => 'The prep table has sound: the knife on the board, a chime when what you mixed works, and a sad splat when it turns to Mush. People near you hear it too. (Needs the updated HUD and prep table.)'],
         ['id' => '2026-12-30-prep-table-crafting', 'date' => '2026-12-30', 'type' => 'new',

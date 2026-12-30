@@ -63,7 +63,7 @@ list PRIMS = [
 integer STRIDE = 8;
 
 // Textures not placed above that the HUD script swaps to later.
-list EXTRA_TEXTURES = ["hud_media_unavailable"];
+list EXTRA_TEXTURES = ["hud_media_unavailable", "hud_popup_prep"];
 
 // Names the HUD script stores built sizes/positions under (cleared on rebuild).
 list REMEMBERED = ["HUD_Track", "HUD_Meter", "HUD_Fish", "HUD_Text", "PanelBack", "PanelMedia",

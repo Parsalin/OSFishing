@@ -24,6 +24,7 @@ The builder's `SCALE` (default 1.0) multiplies every size and offset. At 1.0, 1 
 | `hud_track.png` | 512×64 | `HUD_Track` (fight strip background) |
 | `hud_panel_back.png` | 880×1080 | `PanelBack` (frame + OSFishing header) |
 | `hud_popup_back.png` | 960×900 | `PopupBack` (frame + Market header) |
+| `hud_popup_prep.png` | 960×900 | `PopupBack` while a prep table is open (the HUD script swaps it) |
 | `hud_media_loading.png` | 640×724 | `PanelMedia` / `PopupMedia` before the page loads |
 | `hud_media_unavailable.png` | 640×724 | `PanelMedia` if the viewer/region won't show media |
 
@@ -48,7 +49,7 @@ Every prim is a box, flat on X (0.01 m). Layer 0 is at the back; each layer is 0
 | `PanelClose` | 32 × 32 | −198, 574 | 2 | icons cell 8 | Close the panel |
 | `PanelOpen` | 32 × 32 | −160, 574 | 2 | icons cell 9 | Open the current page in the web browser |
 | `PanelSwap` | 72 × 36 | −100, 574 | 2 | buttons cell 6/7 | Switch fishing view ↔ website. Only shown when the fishing view is available |
-| `PopupBack` | 480 × 450 | 0, 330 | 4 | `hud_popup_back` | The market popup, in front of the panel. Opens when you touch a market, closes when you leave its region or start fishing |
+| `PopupBack` | 480 × 450 | 0, 330 | 4 | `hud_popup_back` | The market / prep table popup, in front of the panel. Opens when you touch a market or sit at a prep table, closes when you leave or start fishing. The HUD script swaps the frame: `hud_popup_back` or `hud_popup_prep` |
 | `PopupMedia` | 464 × 392 | 0, 309 | 5 | `hud_media_loading` | The market and nothing else, 700×592 px |
 | `PopupClose` | 32 × 32 | −212, 522 | 6 | icons cell 8 | Close the popup |
 | `TutorialText` | 10 × 10 | −300, 10 | 1 | transparent | Tutorial hover text, right of the bar |

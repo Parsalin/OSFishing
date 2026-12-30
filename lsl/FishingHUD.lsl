@@ -35,7 +35,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.38";
+string  HUD_VERSION = "2026.12.30.39";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1541,6 +1541,10 @@ openPopup(string page) {
             showPrim(LINK_POPUP_CLOSE, "PopupClose");
             moveText(TRUE);
         }
+        // Each page has its own frame: the title is part of the picture
+        string frame = "hud_popup_back";
+        if (page == "craft") frame = "hud_popup_prep";
+        setCell(LINK_POPUP_BACK, frame, 1, 1, 0);
         safeLDWrite("hud_popup_on", "1");
         setMedia(LINK_POPUP_MEDIA, portalEmbedUrl(page) + "&popup=1", POPUP_W_PX, POPUP_H_PX);
     }
