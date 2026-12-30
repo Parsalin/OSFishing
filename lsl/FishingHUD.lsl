@@ -32,7 +32,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.02";
+string  HUD_VERSION = "2026.12.30.03";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1909,7 +1909,7 @@ default {
                 gReelInDist = llVecMag(toAnchor);
                 gState = STATE_REELING;
                 hudInfo("Reeling in...");
-                safePlaySound("reel_loop", 0.6);
+                safeLoopSound("reel_loop", 0.6);
                 return;
             }
         }

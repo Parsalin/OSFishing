@@ -81,6 +81,10 @@ When the panel is open during a cast it shows a live view of the water, bobber, 
 - A website page in the panel would cover the strip, so on cast start or a bite the HUD switches the panel to the fishing view, or closes it on a grid that denies HTTP-in (no URL, no fishing view, no PanelSwap).
 - Every media change pauses the script about a second, so the HUD only changes the URL on those moments, never per fight tick.
 
+## Sounds
+
+Upload the 13 WAVs in [`lsl/Sounds/`](../../Sounds/) and put them in the **root** prim, named exactly like the files without `.wav`. The script skips any that are missing. They are made by `make_sounds.py` in that folder; to swap one for a real recording, keep the name (mono, 16-bit, 44.1 kHz, under 10 s) and take it out of `SOUNDS` in the script. `reel_loop` and `cast_charge_loop` loop, so their end must run into their start.
+
 ## Linkset data
 
 `fishing_token*` (pairing), `hud_cache_*` (display cache), `hud_size_<name>` / `hud_pos_<name>` (built layout), `hud_placed` (on-screen placement done), `hud_media_on` (a page may still be on the media face; cleared on the next start).

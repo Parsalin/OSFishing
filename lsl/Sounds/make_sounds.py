@@ -1,0 +1,321 @@
+"""Make the 13 FishingHUD sounds as upload-ready WAVs (mono, 16-bit, 44.1 kHz).
+
+    python make_sounds.py              all of them, then check every file
+    python make_sounds.py reel_loop    just the named ones
+
+Plain Python, no packages. Same seed = same file. To replace a sound with a
+real recording, keep the file name and take it out of SOUNDS here, or the next
+full run overwrites it.
+"""
+import math, os, random, struct, sys, wave
+
+SR = 44100
+HERE = os.path.dirname(os.path.abspath(__file__))
+TAU = 2 * math.pi
+
+
+# ── Building blocks ─────────────────────────────────────────
+def silence(sec):
+    return [0.0] * int(sec * SR)
+
+def noise(sec, rng):
+    return [rng.uniform(-1, 1) for _ in range(int(sec * SR))]
+
+def bandpass(x, freq, q, loop=False):
+    """State-variable band-pass; freq is a number or a function of seconds.
+    loop: run over the clip twice and keep the second pass, so the filter is
+    already settled at the start and the end meets it."""
+    out, lo, bp, k = [], 0.0, 0.0, 1.0 / q
+    fixed = None if callable(freq) else math.tan(math.pi * freq / SR)
+    for _pass in range(2 if loop else 1):
+        out = []
+        for i, v in enumerate(x):
+            g = fixed if fixed is not None else math.tan(math.pi * min(freq(i / SR), 18000) / SR)
+            hp = (v - (k + g) * bp - lo) / (1 + g * (g + k))
+            b = g * hp + bp
+            bp = g * hp + b
+            l = g * b + lo
+            lo = g * b + l
+            out.append(b * k)
+    return out
+
+def shape(x, env):
+    return [v * env(i / SR) for i, v in enumerate(x)]
+
+def mix(dst, src, at=0.0, gain=1.0, wrap=False):
+    n, o = len(dst), int(at * SR)
+    for i, v in enumerate(src):
+        j = o + i
+        if wrap: dst[j % n] += v * gain
+        elif 0 <= j < n: dst[j] += v * gain
+    return dst
+
+def hump(peak, rise, fall):
+    """Envelope: swells to 1 at `peak` seconds, then dies away."""
+    return lambda t: math.exp(-((t - peak) / (rise if t < peak else fall)) ** 2)
+
+def decay(tau, attack=0.002):
+    return lambda t: min(1.0, t / attack) * math.exp(-t / tau)
+
+def ring(partials, sec):
+    """Struck object: partials = [(Hz, gain, decay seconds)]."""
+    out = silence(sec)
+    for f, g, tau in partials:
+        for i in range(len(out)):
+            t = i / SR
+            out[i] += g * math.sin(TAU * f * t) * math.exp(-t / tau) * min(1.0, t / 0.0004)
+    return out
+
+def bubble(f, tau, rise):
+    """One air bubble in water: a short tone that slides up as it surfaces."""
+    out, ph = silence(tau * 6), 0.0
+    for i in range(len(out)):
+        t = i / SR
+        ph += TAU * f * (1 + rise * t / tau) / SR
+        out[i] = math.sin(ph) * math.exp(-t / tau) * min(1.0, t / 0.001)
+    return out
+
+def bubbles(dst, rng, count, start, spread, lo, hi, gain):
+    for _ in range(count):
+        f = lo * (hi / lo) ** rng.random()
+        mix(dst, bubble(f, 0.004 + 9.0 / f, rng.uniform(0.02, 0.12)),
+            start + rng.expovariate(1 / spread), gain * rng.uniform(0.3, 1) * (lo / f) ** 0.4)
+
+def click(rng, freqs, gain=1.0, sec=0.03):
+    """A small hard tick: a grain of noise plus a few quick resonances."""
+    out = ring([(f * rng.uniform(0.985, 1.015), 0.5, 0.0035) for f in freqs], sec)
+    mix(out, shape(noise(0.006, rng), decay(0.0009, 0.0002)), 0, 0.8)
+    return [v * gain for v in out]
+
+
+# ── The sounds ──────────────────────────────────────────────
+def cast_charge_loop(rng):
+    """Rod loading up: a low breathing whoosh with a faint creak."""
+    sec = 2.0
+    out = silence(sec)
+    air = bandpass(noise(sec, rng), 420, 1.2, loop=True)
+    hiss = bandpass(noise(sec, rng), 1500, 1.5, loop=True)
+    for i in range(len(out)):
+        t = i / SR
+        throb = 0.6 + 0.4 * math.sin(TAU * 3 * t)       # whole cycles in 2 s
+        out[i] = air[i] * throb + 0.35 * hiss[i] * throb ** 2 + 0.06 * math.sin(TAU * 110 * t) * throb
+    for k in range(14):
+        mix(out, click(rng, (620, 1350), 0.10), (k + rng.uniform(-.25, .25)) * sec / 14, wrap=True)
+    return out
+
+def cast_release(rng):
+    """Whip of the rod, then line hissing off the spool."""
+    out = silence(1.3)
+    whip = bandpass(noise(0.5, rng), lambda t: 500 + 2600 * math.exp(-((t - .13) / .08) ** 2), 2.5)
+    mix(out, shape(whip, hump(.13, .055, .09)), 0, 1.6)
+    line = bandpass(noise(1.1, rng), lambda t: 5200 - 2600 * t, 3)
+    mix(out, shape(line, lambda t: min(1, t / .06) * math.exp(-t / .33)), .16, .55)
+    t, gap = .18, .012
+    while t < 1.15:                                      # spool slowing down
+        mix(out, click(rng, (2900, 4700), .16 * math.exp(-(t - .18) / .4)), t)
+        t += gap; gap *= 1.035
+    return out
+
+def bobber_splash(rng):
+    """Small float hitting the water: a light 'plip' and a few bubbles."""
+    out = silence(0.9)
+    mix(out, shape(bandpass(noise(.35, rng), 2600, .8), decay(.045)), 0, .55)
+    mix(out, bubble(430, .045, .55), .015, 1.0)
+    mix(out, bubble(690, .030, .45), .085, .5)
+    bubbles(out, rng, 26, .05, .13, 700, 2600, .22)
+    return out
+
+def nibble_subtle(rng):
+    """Two soft taps on the float."""
+    out = silence(0.45)
+    for at, f, g in ((0.0, 520, .8), (.14, 610, 1.0)):
+        mix(out, bubble(f, .022, .35), at, g)
+        mix(out, shape(bandpass(noise(.06, rng), 1800, 1), decay(.010)), at, .3)
+    return out
+
+def bell(f, sec, tau):
+    return ring([(f, 1, tau), (f * 2.0, .35, tau * .6), (f * 3.01, .16, tau * .35), (f * 5.4, .07, tau * .15)], sec)
+
+def bite_alert(rng):
+    """Rod-tip bell rung twice, over a plunge. Has to be noticed."""
+    out = silence(1.2)
+    mix(out, bubble(240, .06, .5), 0, .8)
+    mix(out, shape(bandpass(noise(.3, rng), 1500, .8), decay(.05)), 0, .5)
+    for at in (.05, .16, .27, .55, .66, .77):
+        mix(out, bell(1568, .4, .10), at, .55)
+        mix(out, bell(2093, .4, .08), at + .055, .45)
+    return out
+
+def bite_miss(rng):
+    """Two falling notes and a slack plop: it got away."""
+    out = silence(1.0)
+    for at, f0, f1, sec in ((0, 392, 370, .24), (.24, 311, 233, .55)):
+        ph, note = 0.0, silence(sec)
+        for i in range(len(note)):
+            u = i / len(note)
+            ph += TAU * (f0 + (f1 - f0) * u) / SR
+            env = min(1, u * sec / .015) * (1 - u) ** 1.3
+            note[i] = env * (math.sin(ph) + .3 * math.sin(2 * ph) + .15 * math.sin(3 * ph))
+        mix(out, note, at, .7)
+    mix(out, bubble(300, .04, .3), .62, .45)
+    return out
+
+def hook_set(rng):
+    """Sharp yank: line zips tight, then a solid thunk."""
+    out = silence(0.55)
+    zip_ = bandpass(noise(.14, rng), lambda t: 900 + 30000 * t, 4)
+    mix(out, shape(zip_, lambda t: (t / .12) ** 1.5 if t < .12 else math.exp(-(t - .12) / .005)), 0, 1.2)
+    mix(out, ring([(105, 1, .07), (172, .6, .05), (410, .35, .03), (930, .2, .015)], .4), .12, 1.0)
+    mix(out, click(rng, (1900, 3300), .7), .12)
+    return out
+
+def reel_loop(rng):
+    """Steady cranking: 20 ratchet clicks a second over gear whirr."""
+    sec, clicks = 2.0, 40
+    out = silence(sec)
+    gears = bandpass(noise(sec, rng), 1150, 2.5, loop=True)
+    fine = bandpass(noise(sec, rng), 3600, 3, loop=True)
+    for i in range(len(out)):
+        turn = .7 + .3 * math.sin(TAU * 2 * i / SR)      # two handle turns a second
+        mesh = .6 + .4 * math.sin(TAU * 60 * i / SR)
+        out[i] = (.24 * gears[i] + .12 * fine[i]) * turn * mesh
+    for k in range(clicks):
+        turn = .75 + .25 * math.sin(TAU * 2 * k * sec / clicks)
+        alt = (1750, 2900, 5100) if k % 2 else (1600, 2700, 4700)
+        mix(out, click(rng, alt, .75 * turn * rng.uniform(.85, 1)),
+            k * sec / clicks + rng.uniform(0, .0025), wrap=True)
+    return out
+
+def fish_run_swoosh(rng):
+    """Fish surging off under water, with a wake behind it."""
+    out = silence(1.1)
+    low = bandpass(noise(1.1, rng), lambda t: 240 + 750 * math.exp(-((t - .32) / .17) ** 2), 1.4)
+    mix(out, shape(low, hump(.32, .15, .26)), 0, 1.5)
+    wake = bandpass(noise(1.1, rng), lambda t: 1700 + 900 * math.exp(-((t - .36) / .2) ** 2), 1.0)
+    mix(out, shape(wake, hump(.38, .13, .24)), 0, .4)
+    bubbles(out, rng, 34, .25, .16, 380, 1500, .16)
+    return out
+
+def fish_jump_splash(rng):
+    """Big thrash: heavy slap, spray, and water falling back."""
+    out = silence(1.8)
+    mix(out, ring([(82, 1, .09), (135, .7, .07), (225, .4, .04)], .5), 0, .75)
+    mix(out, shape(bandpass(noise(1.0, rng), lambda t: 700 + 1100 * math.exp(-t / .2), .7), decay(.17, .004)), 0, 1.3)
+    mix(out, shape(bandpass(noise(1.5, rng), 4300, .8), lambda t: min(1, t / .05) * math.exp(-t / .30)), .03, .5)
+    mix(out, shape(bandpass(noise(.6, rng), 1300, .8), decay(.10, .01)), .42, .6)   # falls back in
+    bubbles(out, rng, 90, .06, .30, 320, 3200, .20)
+    return out
+
+def line_strain(rng):
+    """Line and rod creaking near breaking point: stick-slip, rising."""
+    out = silence(1.1)
+    t = .01
+    while t < .95:
+        u = t / .95
+        g = math.sin(math.pi * min(1, u * 1.05)) ** .6
+        f = 560 + 520 * u
+        mix(out, ring([(f, .6, .010), (f * 2.3, .4, .006), (f * 4.1, .2, .003)], .05), t, g * rng.uniform(.6, 1))
+        t += (1 / (55 + 95 * u)) * rng.uniform(.8, 1.2)
+    ph = 0.0
+    for i in range(len(out)):                            # taut line singing
+        s = i / SR
+        ph += TAU * (880 + 260 * s / 1.1 + 9 * math.sin(TAU * 6 * s)) / SR
+        out[i] += .16 * math.sin(ph) * math.sin(math.pi * s / 1.1) ** 2
+    return out
+
+def line_snap(rng):
+    """Crack, a twang, and the loose end whipping past."""
+    out = silence(0.8)
+    mix(out, shape(noise(.05, rng), decay(.004, .0002)), 0, 1.0)
+    mix(out, click(rng, (2300, 3900, 6100), .8), .001)
+    ph, twang = 0.0, silence(.5)
+    for i in range(len(twang)):
+        s = i / SR
+        ph += TAU * (240 + 420 * math.exp(-s / .05)) / SR
+        twang[i] = math.exp(-s / .09) * (math.sin(ph) + .5 * math.sin(2 * ph) + .3 * math.sin(3 * ph))
+    mix(out, twang, .004, .45)
+    whip = bandpass(noise(.45, rng), lambda t: 900 + 3600 * math.exp(-t / .12), 2.5)
+    mix(out, shape(whip, hump(.10, .05, .10)), .04, .8)
+    return out
+
+def catch_success(rng):
+    """Bright rising chime over a little splash."""
+    out = silence(1.9)
+    mix(out, shape(bandpass(noise(.4, rng), 2200, .8), decay(.07)), 0, .3)
+    for at, f, g in ((0, 523.25, .6), (.11, 659.25, .6), (.22, 783.99, .65), (.36, 1046.5, .9)):
+        mix(out, bell(f, 1.5, .30 if f < 1000 else .42), at, g)
+    mix(out, bell(1318.5, 1.4, .35), .37, .35)
+    return out
+
+
+# Soft compression for sounds that are all spike and no body (higher = fuller)
+DRIVE = {"reel_loop": 2.5, "fish_jump_splash": 3.0, "cast_release": 2.5, "line_snap": 2.5}
+
+# name: (function, peak level, loops?)   levels suit the HUD's own volumes
+SOUNDS = {
+    "cast_charge_loop": (cast_charge_loop, .50, True),
+    "cast_release":     (cast_release,     .80, False),
+    "bobber_splash":    (bobber_splash,    .75, False),
+    "nibble_subtle":    (nibble_subtle,    .60, False),
+    "bite_alert":       (bite_alert,       .85, False),
+    "bite_miss":        (bite_miss,        .65, False),
+    "hook_set":         (hook_set,         .85, False),
+    "reel_loop":        (reel_loop,        .60, True),
+    "fish_run_swoosh":  (fish_run_swoosh,  .80, False),
+    "fish_jump_splash": (fish_jump_splash, .85, False),
+    "line_strain":      (line_strain,      .75, False),
+    "line_snap":        (line_snap,        .90, False),
+    "catch_success":    (catch_success,    .80, False),
+}
+
+
+def write(name):
+    fn, level, loop = SOUNDS[name]
+    x = fn(random.Random(name))
+    dc = sum(x) / len(x)
+    x = [v - dc for v in x]
+    if name in DRIVE:
+        d = DRIVE[name] / max(abs(v) for v in x)
+        x = [math.tanh(v * d) for v in x]
+    if not loop:                                         # no click at either end
+        a, z = int(.001 * SR), int(.03 * SR)
+        for i in range(a): x[i] *= i / a
+        for i in range(z): x[-1 - i] *= i / z
+    k = level * 32767 / max(abs(v) for v in x)
+    with wave.open(os.path.join(HERE, name + ".wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(struct.pack("<%dh" % len(x), *(int(round(v * k)) for v in x)))
+
+
+def check(name):
+    """Read the file back. Returns a report line and whether it's fine."""
+    _, level, loop = SOUNDS[name]
+    with wave.open(os.path.join(HERE, name + ".wav"), "rb") as w:
+        fmt = (w.getnchannels(), w.getsampwidth(), w.getframerate())
+        n = w.getnframes()
+        x = struct.unpack("<%dh" % n, w.readframes(n))
+    peak = max(map(abs, x)) / 32767
+    rms = math.sqrt(sum(v * v for v in x) / n) / 32767
+    steps = sorted(abs(x[i] - x[i - 1]) for i in range(1, n))
+    seam = abs(x[0] - x[-1])
+    bad = []
+    if fmt != (1, 2, SR): bad.append("format %s" % (fmt,))
+    if n / SR >= 10: bad.append("too long")
+    if abs(peak - level) > .01: bad.append("peak")
+    if rms < .02: bad.append("nearly silent")
+    if loop and seam > steps[int(n * .99)]: bad.append("loop seam clicks")
+    if not loop and max(abs(x[0]), abs(x[-1])) > 60: bad.append("clicks at an end")
+    zc = sum(1 for i in range(1, n) if (x[i] < 0) != (x[i - 1] < 0)) / 2 / (n / SR)
+    return "%-18s %.2fs peak %.2f rms %.3f ~%5dHz %s %s" % (
+        name, n / SR, peak, rms, zc, "loop" if loop else "    ", "BAD: " + ", ".join(bad) if bad else "ok"), not bad
+
+
+if __name__ == "__main__":
+    names = sys.argv[1:] or list(SOUNDS)
+    fine = True
+    for nm in names:
+        write(nm)
+        line, good = check(nm)
+        print(line, flush=True)
+        fine = fine and good
+    sys.exit(0 if fine else 1)
