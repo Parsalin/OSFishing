@@ -1,0 +1,84 @@
+# Markets — design and prices
+
+Player shops, replacing the drawn BaitVendor / ShopRegister. **Status: prices
+only** (migration `2026_12_30_01_market_prices.php`). Nothing reads them yet.
+
+## Rules
+
+- One market per player, stocked from their inventory on the website, sorted
+  into categories. Listed items leave the inventory.
+- Sellable: what players catch, gather or make (fish, bait, crafting bits,
+  buffs, later lore items). Never rods, lines, trophies, Magnets, or the
+  admin-only buffs (Double Hook, Golden Hour).
+- Prices are set here. The owner only picks −10%, normal or +10%.
+- A bought fish is tagged for good: never a trophy, never a quest turn-in.
+- The in-world prim registers its location and shows the market. It never
+  trades. A touch opens the market in the toucher's own logged-in HUD panel.
+- The system shop is the last resort: Earthworms and Bread Dough at market
+  price, other bait plus Calm Waters and Bait Saver at **+50%, labelled as such**.
+  Otherwise it sells upgrades.
+- The system buys fish at **half** their value. The full value stays recorded
+  and is the market price.
+
+## Fish
+
+Market price = `FishInventory::calculatePointValue` (base points + 0.5 per lb
+over the minimum), which already rises with water type and rarity:
+
+| Water (level) | Common | Uncommon | Rare | Epic | Legendary |
+|---|---|---|---|---|---|
+| Pond (1) | 3–6 | 15–18 | 45 | – | 400 |
+| River (3) | 4–8 | 18–20 | 40–60 | 150 | 450 |
+| Lake (5) | 5–6 | 14–22 | 40–55 | 180 | 500 |
+| Ocean (10) | 7–10 | 20–25 | 65–75 | 200–250 | 350–600 |
+
+(Base points; weight adds to these.)
+
+## Everything else
+
+Cheap bait sells in lots, because ±10% of a 1-point item rounds away.
+
+| Item | Lot | Market | System shop |
+|---|---|---|---|
+| Earthworms, Bread Dough | 20 | 10 | 10 (starter) |
+| Corn Kernels | 20 | 10 | 15 |
+| Crickets, Grasshoppers | 10 | 10 | 15 |
+| Minnows | 10 | 12 | 18 |
+| Shrimp | 10 | 14 | 21 |
+| Leeches, Cut Bait | 10 | 16 | 24 * |
+| Fish Chunks | 10 | 10 | – |
+| Glow Grubs | 1 | 25 | – |
+| Shimmering Minnow (pond) | 1 | 60 | – |
+| River Pearl (river) | 1 | 80 | – |
+| Deep Lake Grub (lake) | 1 | 110 | – |
+| Abyssal Eye (ocean) | 1 | 150 | – |
+| Treasure Scent | 1 | 60 | – |
+| Bait Saver | 1 | 80 | 120 |
+| Calm Waters | 1 | 100 | 150 |
+| Growth Tonic, Angler's Blessing | 1 | 100 | – |
+| Chum Bucket | 1 | 120 | – |
+| Lucky Lure Oil | 1 | 450 | – |
+
+\* Better bait that should become market-only once it can be gathered or made.
+
+New recipes to add: Bait Saver = 3 uncommon fish, Calm Waters = 4 uncommon fish.
+
+## Why there is no money loop
+
+1. Trades only move points between players. Points are created only by quests
+   and by the system buying fish, and fish only come from casting.
+2. The system pays 50% for a fish; the cheapest market price is 90%.
+3. The system never buys bait, parts or buffs. Its marked-up goods cost 150%;
+   the highest market price is 110%.
+4. Bought fish can't be turned in for quest rewards.
+5. Cutting up a fish bought at −10% and selling the parts at +10% always
+   loses. Checked for every fish, water and weight; the closest is a 30 lb
+   Carp at 88%.
+
+Re-check 5 when changing Fish Chunks, a gut bait's price, or its drop chance.
+
+## Ship together
+
+Halving fish payouts, the +50% shop prices, the recipes and the market itself
+go live in one release, so players don't lose income before they can sell to
+each other. That release needs a changelog entry.
