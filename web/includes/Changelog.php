@@ -23,7 +23,7 @@ class Changelog
 {
     const ENTRIES = [
         ['id' => '2026-12-30-panel-blue', 'date' => '2026-12-30', 'type' => 'changed',
-         'text' => 'The menu panel on your HUD is now blue too, matching its frame. The light and dark themes are still there on the website.'],
+         'text' => 'The menu panel on your HUD is now blue too, matching its frame. Buttons you can\'t use yet are easy to read there. The light and dark themes are still there on the website.'],
         ['id' => '2026-12-30-popup-blue', 'date' => '2026-12-30', 'type' => 'changed',
          'text' => 'The prep table and market window on your HUD is now blue all the way through, matching its frame.'],
         ['id' => '2026-12-30-prep-table-idle', 'date' => '2026-12-30', 'type' => 'new',
