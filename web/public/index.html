@@ -266,6 +266,8 @@ html.embed p{font-size:26.4px}
 html.embed .card{border-radius:14px;margin-bottom:16px}
 html.embed .card-body{padding:20px 22px}
 html.embed .card-grid{grid-template-columns:1fr 1fr!important;gap:14px}
+:root{--mk-note:13.2px;--mk-name:16.5px;--mk-price:19.8px}
+html.embed{--mk-note:22px;--mk-name:26.4px;--mk-price:30.8px}
 html.embed .stat-grid{grid-template-columns:1fr 1fr!important;gap:12px}
 html.embed .stat-value{font-size:39.6px}
 html.embed .stat-label{font-size:19.8px}
@@ -311,6 +313,8 @@ const state = {
   spotId: 0, spotDetail: null, spotError: '', spotNameDraft: null, spotDeleteArmed: false,
   myLines: [], rodGallery: [], buffInventory: [], trophyFish: [], pairAttempts: [],
   faqs: [], questionSent: false,
+  marketsOn: false, marketId: 0, marketTab: 'mine', marketCat: 'fish', marketMine: null, marketView: null, marketDir: null,
+  marketQty: {}, marketName: null, marketError: '', marketBusy: false,
 };
 
 // ═══════════════════════════════════════════════
@@ -386,6 +390,7 @@ const INV_TABS = [['fish','Fish'],['tackle','Tackle'],['rods','Rods'],['trophy',
 const isInvPage = p => INV_TABS.some(([k]) => k === p);
 function normPage(p) { return p === 'inventory' ? (state.invTab || 'fish') : p; }
 function setPage(page) {
+  if (page === 'market' && state.page === 'market' && state.marketId && state.marketView) state.marketId = 0;   // Market again = back to mine
   page = normPage(page);
   if (isInvPage(page)) state.invTab = page;
   state.page = page; state.mobileOpen = false; render(); loadPageData(page);
@@ -417,7 +422,7 @@ async function api(action, params = {}) {
 async function loadDashboard() {
   const r = await api('web_dashboard');
   if (r.success) {
-    state.profile = r; state.player = r.player;
+    state.profile = r; state.player = r.player; state.marketsOn = !!r.markets;
     // Pop pair flash messages if session was restored from cookie
     if (sessionStorage.getItem('flashPaired') === '1') {
       sessionStorage.removeItem('flashPaired');
@@ -718,7 +723,7 @@ async function restartTutorial() {
 }
 
 function loadPageData(page) {
-  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
+  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
   if (loaders[page]) loaders[page]();
 }
 
@@ -935,7 +940,9 @@ function renderSidebar(mobile) {
     {key:'dashboard',label:'Dashboard',icon:icons.dashboard},
     {key:'inventory',label:'Inventory',icon:'🎒'},
     {key:'quests',label:'Quests',icon:icons.quest},
-    {key:'shop',label:'Shop',icon:icons.shop},{key:'leaderboards',label:'Leaderboards',icon:icons.trophy},
+    {key:'shop',label:'Shop',icon:icons.shop},
+    ...(state.marketsOn ? [{key:'market',label:'Market',icon:'🏪'}] : []),
+    {key:'leaderboards',label:'Leaderboards',icon:icons.trophy},
     {key:'map',label:'Grid Map',icon:'🗺️'},
     {key:'journal',label:'Journal',icon:icons.journal},{key:'log',label:'Catch Log',icon:icons.log},
     {key:'help',label:'Help',icon:icons.quest},
@@ -1055,7 +1062,7 @@ function renderFishInventory() {
   let fish = (state.fishInventory||[]).filter(f => filter === 'all' || f.rarity_name === filter);
   if (sort === 'weight') fish.sort((a,b) => b.weight - a.weight);
   else if (sort === 'value') fish.sort((a,b) => (b.point_value||0) - (a.point_value||0));
-  const totalValue = fish.reduce((s,f) => s + (f.point_value||0), 0);
+  const totalValue = fish.reduce((s,f) => s + (f.system_price||0), 0);
 
   if (state.fishInventory.length === 0 && !state.loading) return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Fish Inventory')),emptyMsg('No fish in your inventory'));
 
@@ -1068,11 +1075,11 @@ function renderFishInventory() {
     h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
       h('thead',null,h('tr',null,...['Species','Weight','Rarity','Spot','Bait','Value','Actions'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...fish.map(f=>h('tr',null,
-        h('td',{style:{fontWeight:600}},f.species_name),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
+        h('td',{style:{fontWeight:600}},f.species_name, f.traded==1 ? h('span',{style:{fontSize:'11px',color:'var(--text-muted)',marginLeft:'6px'}},'bought') : null),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
         h('td',{style:{color:'var(--text-secondary)'}},f.spot_name||'—'),h('td',{style:{color:'var(--text-secondary)'}},f.bait_name||'—'),
-        h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},(f.point_value||0)+' pts')),
+        h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},(f.system_price||0)+' pts'), f.system_price < f.point_value ? h('div',{style:{fontSize:'11px',color:'var(--text-muted)'}},'Market: '+f.point_value) : null),
         h('td',null,h('button',{class:'btn btn-ghost btn-sm',onClick:()=>sellFish([f.id])},'Sell'),
-          h('button',{class:'btn btn-ghost btn-sm',style:{color:'#ffd700'},onClick:()=>saveFish(f.id)},'🏆')
+          f.traded==1 ? null : h('button',{class:'btn btn-ghost btn-sm',style:{color:'#ffd700'},onClick:()=>saveFish(f.id)},'🏆')
         )
       )))
     ))),
@@ -1388,6 +1395,179 @@ function renderShop() {
     ))) : emptyMsg('No transactions yet.');
   }
   return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Shop'),h('span',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--accent)'}},`${pts.toLocaleString()} pts`)),tabBar,content);
+}
+
+// ═══════════════════════════════════════════════
+// PAGE: MARKET (docs/MARKET.md)
+// state.marketId = 0: my market / browse. Otherwise: visiting that market;
+// the HUD opens it there when you touch a market in-world.
+// ═══════════════════════════════════════════════
+const MARKET_CATS = [['fish','Fish'],['bait','Bait'],['crafting','Crafting bits'],['buff','Buffs']];
+const MARKET_MODS = [[-10,'−10%'],[0,'Normal'],[10,'+10%']];
+const marketMuted = { fontSize:'var(--mk-note)', color:'var(--text-muted)' };
+
+async function loadMarket() {
+  if (state.marketId) {
+    const r = await api('web_market_view', { market_id: String(state.marketId) });
+    state.marketView = r.success ? r : null;
+    state.marketError = r.success ? '' : (r.error || 'Could not load this market.');
+  } else if (state.marketTab === 'browse') {
+    const r = await api('web_market_directory');
+    state.marketDir = r.success ? r.markets : [];
+    state.marketError = r.success ? '' : (r.error || 'Could not load markets.');
+  } else {
+    const r = await api('web_market_mine');
+    state.marketMine = r.success ? r : null;
+    state.marketError = r.success ? '' : (r.error || 'Could not load your market.');
+  }
+  render();
+}
+function openMarket(id) { state.marketId = parseInt(id, 10) || 0; state.marketView = null; state.marketError = ''; state.marketQty = {}; setPage('market'); }
+function marketTabTo(tab) { state.marketTab = tab; state.marketId = 0; state.marketError = ''; render(); loadMarket(); }
+
+// One change at a time: a double tap must not add or buy twice.
+async function marketDo(action, params) {
+  if (state.marketBusy) return;
+  state.marketBusy = true;
+  const r = await api(action, params);
+  state.marketBusy = false;
+  if (r.success) { state.marketQty = {}; showToast(r.message); }
+  else showToast(r.error || 'That did not work', true);
+  await loadMarket();
+  return r.success;
+}
+function marketLots(key, max) { return Math.max(1, Math.min(max, 100, parseInt(state.marketQty[key], 10) || 1)); }
+function marketStepper(key, max) {
+  const n = marketLots(key, max), top = Math.min(max, 100);
+  const set = v => { state.marketQty[key] = Math.max(1, Math.min(top, v)); render(); };
+  return h('div',{style:{display:'flex',alignItems:'center',gap:'6px'}},
+    h('button',{class:'btn btn-secondary btn-sm','aria-label':'Fewer',disabled:n<=1,onClick:()=>set(n-1)},'−'),
+    h('span',{style:{minWidth:'28px',textAlign:'center',fontWeight:700}},String(n)),
+    h('button',{class:'btn btn-secondary btn-sm','aria-label':'More',disabled:n>=top,onClick:()=>set(n+1)},'+'),
+    top > 1 ? h('button',{class:'btn btn-ghost btn-sm',onClick:()=>set(top)},'All') : null);
+}
+function marketName(i) {
+  return h('div',{style:{display:'flex',alignItems:'center',gap:'8px',flexWrap:'wrap'}},
+    h('span',{style:{fontSize:'var(--mk-name)',fontWeight:700}}, (i.lot > 1 ? i.lot + ' ' : '') + i.name),
+    i.rarity ? rarityBadge(i.rarity) : null,
+    i.weight != null ? h('span',{style:marketMuted}, i.weight.toFixed(2) + ' lb') : null);
+}
+function marketByCategory(items, card, empty) {
+  const present = MARKET_CATS.filter(([k]) => items.some(i => i.category === k));
+  if (!present.length) return h('div',{style:marketMuted}, empty);
+  const cur = present.some(([k]) => k === state.marketCat) ? state.marketCat : present[0][0];
+  return h('div',null,
+    h('div',{class:'tab-bar',style:{flexWrap:'wrap'}}, ...present.map(([k,l]) =>
+      h('button',{class:'tab-btn'+(cur===k?' active':''),onClick:()=>{state.marketCat=k;render();}}, l + ' (' + items.filter(i=>i.category===k).length + ')'))),
+    h('div',{class:'card-grid'}, ...items.filter(i => i.category === cur).map(card)));
+}
+function marketPlaces(locs) {
+  if (!locs || !locs.length) return h('div',{style:marketMuted},'Not placed in-world yet.');
+  return h('div',null, ...locs.map(l => {
+    const where = `${l.region_name} (${l.grid})`;
+    return h('div',{style:marketMuted}, '📍 ', l.hop_gateway
+      ? h('a',{href:`hop://${l.hop_gateway}/${encodeURIComponent(l.region_name)}/${l.x}/${l.y}/${l.z}`,style:{color:'var(--accent)'}}, where) : where);
+  }));
+}
+
+function renderMarket() {
+  const pts = p => h('span',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--accent)'}}, Number(p||0).toLocaleString() + ' pts');
+  const tabs = h('div',{class:'tab-bar'}, ...[['mine','My Market'],['browse','Browse']].map(([k,l]) =>
+    h('button',{class:'tab-btn'+(!state.marketId && state.marketTab===k?' active':''),onClick:()=>marketTabTo(k)},l)));
+  const page = (title, right, ...body) => h('div',{class:'fade-in'},
+    h('div',{class:'section-header'}, h('h2',{class:'section-title'}, title), right), tabs, ...body);
+
+  if (state.marketError) return page('Market', null, spotCard('Market', h('div',{style:marketMuted}, state.marketError)));
+
+  // ── Visiting a market ──
+  if (state.marketId) {
+    const v = state.marketView;
+    if (!v) return page('Market', null, loadingMsg());
+    const card = i => {
+      const n = marketLots('l'+i.id, i.lots), total = i.price * n;
+      return h('div',{class:'card'}, h('div',{class:'card-body'},
+        marketName(i),
+        i.description ? h('div',{style:Object.assign({marginTop:'4px'},marketMuted)}, i.description) : null,
+        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'10px 0'}},
+          h('span',{style:{fontSize:'var(--mk-price)',fontWeight:800,color:'var(--accent)'}}, i.price + ' pts'),
+          i.price_mod < 0 ? spotBadge('Sale −10%','var(--success)','var(--success-soft)') : null,
+          i.category !== 'fish' ? h('span',{style:marketMuted}, i.lots + ' left') : null),
+        v.blocked ? null : h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',flexWrap:'wrap'}},
+          i.lots > 1 ? marketStepper('l'+i.id, i.lots) : h('span'),
+          h('button',{class:'btn btn-primary btn-sm',disabled:v.points < total,
+            onClick:()=>marketDo('web_market_buy',{listing_id:String(i.id),lots:String(n),total:String(total)})},
+            v.points < total ? `Need ${total} pts` : `Buy for ${total}`))));
+    };
+    return page(v.market.name, pts(v.points),
+      h('div',{style:marketMuted}, 'Run by ' + v.market.owner_name), marketPlaces(v.locations),
+      v.blocked ? h('div',{class:'card',style:{margin:'12px 0'}}, h('div',{class:'card-body',style:{fontWeight:600}}, v.blocked)) : null,
+      h('div',{style:{marginTop:'14px'}}, marketByCategory(v.listings, card, 'Nothing for sale right now.')),
+      h('div',{style:Object.assign({marginTop:'14px'},marketMuted)}, 'Bought fish can be sold, cut up or crafted with, but they can\'t be trophies.'));
+  }
+
+  // ── Browse ──
+  if (state.marketTab === 'browse') {
+    const dir = state.marketDir;
+    if (!dir) return page('Market', null, loadingMsg());
+    return page('Markets', null, dir.length ? h('div',{class:'card-grid'}, ...dir.map(m => h('div',{class:'card'}, h('div',{class:'card-body'},
+      h('div',{style:{fontSize:'16.5px',fontWeight:700}}, m.name),
+      h('div',{style:marketMuted}, `${m.owner_name} · ${m.listing_count} listing${m.listing_count == 1 ? '' : 's'}`),
+      marketPlaces(m.locations),
+      h('button',{class:'btn btn-primary btn-sm',style:{marginTop:'10px'},onClick:()=>openMarket(m.id)},'Look around')))))
+      : spotCard('No markets yet', h('div',{style:marketMuted},'Nobody has anything for sale right now.')));
+  }
+
+  // ── My market ──
+  const d = state.marketMine;
+  if (!d) return page('My Market', null, loadingMsg());
+  const m = d.market;
+  const nameVal = state.marketName != null ? state.marketName : (m ? m.name : '');
+  const nameRow = (label) => h('div',{style:{display:'flex',gap:'6px'}},
+    h('input',{class:'input',style:{flex:'1'},maxlength:'64','aria-label':'Market name',placeholder:'Market name',value:nameVal,onInput:e=>{state.marketName=e.target.value;}}),
+    h('button',{class:'btn btn-primary btn-sm',onClick:async()=>{
+      const n = (state.marketName != null ? state.marketName : nameVal).trim();
+      if (!n || (m && n === m.name)) return;
+      if (await marketDo('web_market_save',{name:n})) { state.marketName = null; render(); }
+    }}, label));
+  if (!m) return page('My Market', pts(d.points), spotCard('Open your market',
+    h('div',{style:Object.assign({marginBottom:'12px'},marketMuted)}, 'Sell what you catch, gather and make to other players. Give your market a name to start.'),
+    nameRow('Open')));
+
+  const open = m.is_open == 1;
+  const listed = i => h('div',{class:'card'}, h('div',{class:'card-body'},
+    marketName(i),
+    h('div',{style:{display:'flex',justifyContent:'space-between',margin:'8px 0'}},
+      h('span',{style:{fontSize:'var(--mk-price)',fontWeight:800,color:'var(--accent)'}}, i.price + ' pts'),
+      i.category !== 'fish' ? h('span',{style:marketMuted}, i.lots + ' left') : null),
+    h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},
+      ...MARKET_MODS.map(([v,l]) => h('button',{class:'btn btn-sm '+(i.price_mod===v?'btn-primary':'btn-secondary'),
+        onClick:()=>{ if (i.price_mod !== v) marketDo('web_market_price',{listing_id:String(i.id),price_mod:String(v)}); }}, l)),
+      h('button',{class:'btn btn-ghost btn-sm',onClick:()=>marketDo('web_market_remove',{listing_id:String(i.id)})},'Take back'))));
+  const mine = i => {
+    const key = i.type + i.item_id, n = marketLots(key, i.lots);
+    return h('div',{class:'card'}, h('div',{class:'card-body'},
+      marketName(i),
+      h('div',{style:Object.assign({margin:'6px 0 10px'},marketMuted)}, i.price + ' pts' + (i.type === 'fish' ? '' : ` · you have ${i.have}`)),
+      i.lots < 1 ? h('div',{style:marketMuted}, `Sold in lots of ${i.lot}`)
+        : h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',flexWrap:'wrap'}},
+            i.lots > 1 ? marketStepper(key, i.lots) : h('span'),
+            h('button',{class:'btn btn-primary btn-sm',onClick:()=>marketDo('web_market_add',{item_type:i.type,item_id:String(i.item_id),lots:String(n)})},'Add'))));
+  };
+  return page('My Market', pts(d.points),
+    spotCard(m.name, nameRow('Rename'),
+      h('div',{style:{display:'flex',gap:'6px',margin:'12px 0',flexWrap:'wrap'}},
+        spotBadge(open?'OPEN':'CLOSED', open?'var(--success)':'var(--danger)', open?'var(--success-soft)':'var(--danger-soft)'),
+        h('button',{class:'btn btn-secondary btn-sm',onClick:()=>marketDo('web_market_save',{is_open:open?'0':'1'})}, open?'Close for now':'Open'),
+        h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openMarket(m.id)},'See it as a visitor')),
+      marketPlaces(d.locations)),
+    spotCard('On sale', marketByCategory(d.listings, listed, 'Nothing yet. Add something from your inventory below.')),
+    spotCard('Add from your inventory', marketByCategory(d.inventory, mine, 'You have nothing to sell yet. Go fishing!')),
+    d.sales.length ? spotCard('Recent trades', h('div',{class:'table-wrap'}, h('table',null,
+      h('thead',null,h('tr',null,...['When','Item','','Player','Points'].map(x=>h('th',null,x)))),
+      h('tbody',null,...d.sales.map(s=>h('tr',null,
+        h('td',{style:marketMuted},fmtTime(s.sold_at)), h('td',{style:{fontWeight:600}}, (s.quantity > 1 ? s.quantity + ' ' : '') + s.item_name),
+        h('td',null, s.sold == 1 ? 'Sold to' : 'Bought from'), h('td',null, s.other_name || '—'),
+        h('td',{style:{fontWeight:700,color:s.sold==1?'var(--success)':'var(--danger)'}}, (s.sold==1?'+':'−') + s.points))))))) : null);
 }
 
 // ═══════════════════════════════════════════════
@@ -2521,7 +2701,7 @@ function renderTrophy() {
 // ═══════════════════════════════════════════════
 // MAIN RENDER
 // ═══════════════════════════════════════════════
-const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
+const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
 
 function renderInventory(inner) {
   return h('div',null,
@@ -2545,6 +2725,7 @@ function render() {
     const embedNav = h('div',{class:'nav-embed'},
       ...[ ['dashboard','Home'], ['inventory','Inventory'],
            ['quests','Quests'], ['shop','Shop'],
+           ...(state.marketsOn ? [['market','Market']] : []),
            ['leaderboards','Ranks'], ['map','Map'], ['journal','Journal'],
            ['log','Log'], ['help','Help'], ['settings','Settings']
       ].map(([k,l]) => h('button',{
@@ -2608,11 +2789,13 @@ function render() {
       if (r.success) {
         state.loggedIn = true;
         state.player = r.player;
+        state.marketsOn = !!r.markets;
         state.loading = false;
         const pageParam = params.get('page');
         if (pageParam) state.page = normPage(pageParam);
         if (isInvPage(state.page)) state.invTab = state.page;
         if (params.get('spot_id')) state.spotId = parseInt(params.get('spot_id'), 10) || 0;
+        if (params.get('market_id')) state.marketId = parseInt(params.get('market_id'), 10) || 0;
         render();
         loadPageData(state.page);
       } else {
@@ -2646,12 +2829,13 @@ function render() {
   if (params.get('recovery') === '1') state.recoveryMode = true;
   const pageParam = params.get('page');
   if (pageParam) {
-    const validPages = ['dashboard','inventory','fish','tackle','rods','trophy','myspots','quests','shop','leaderboards','map','journal','log','help','settings','changelog','spot'];
+    const validPages = ['dashboard','inventory','fish','tackle','rods','trophy','myspots','quests','shop','leaderboards','map','journal','log','help','settings','changelog','spot','market'];
     if (validPages.includes(pageParam)) {
       state.page = normPage(pageParam);
       if (isInvPage(state.page)) state.invTab = state.page;
     }
     if (params.get('spot_id')) state.spotId = parseInt(params.get('spot_id'), 10) || 0;
+    if (params.get('market_id')) state.marketId = parseInt(params.get('market_id'), 10) || 0;
     history.replaceState({}, '', window.location.pathname);
   }
 })();
@@ -2663,7 +2847,7 @@ render();
   if (state.loggedIn || state.loading) return;
   const r = await api('web_dashboard');
   if (r.success && !state.loggedIn) {
-    state.loggedIn = true; state.profile = r; state.player = r.player;
+    state.loggedIn = true; state.profile = r; state.player = r.player; state.marketsOn = !!r.markets;
     render();
     loadPageData(state.page);
     loadChangelogUnseen();

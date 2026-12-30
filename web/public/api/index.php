@@ -33,6 +33,7 @@ require_once __DIR__ . '/../../includes/Butcher.php';
 require_once __DIR__ . '/../../includes/Grid.php';
 require_once __DIR__ . '/../../includes/Buff.php';
 require_once __DIR__ . '/../../includes/ShopSystem.php';
+require_once __DIR__ . '/../../includes/Market.php';
 require_once __DIR__ . '/../../includes/Trophy.php';
 require_once __DIR__ . '/../../includes/PrimCallback.php';
 require_once __DIR__ . '/../../includes/PushQueue.php';
@@ -256,6 +257,7 @@ try {
             ]);
             json_success([
                 'player' => Auth::publicPlayerData($row),
+                'markets' => Market::availableTo($row),
                 'message' => 'Auto-logged in from HUD',
             ]);
 
@@ -775,7 +777,7 @@ try {
         // ── Web: dashboard ──
         case 'web_dashboard':
             $player = AuthEmbed::requireWeb();
-            json_success(Player::getProfile((int)$player['id']));
+            json_success(Player::getProfile((int)$player['id']) + ['markets' => Market::availableTo($player)]);
 
         // ── Web: full fish inventory (paginated) ──
         case 'web_fish_inventory':
@@ -1418,6 +1420,55 @@ try {
             $p = $stmt->fetch();
             if (!$p) json_error('Player not found');
             json_success(Trophy::getForPlaque((int)$p['id']));
+
+        // ── Player Markets (includes/Market.php, docs/MARKET.md) ──
+        case 'market_register':
+            $gridName = require_param('grid_name');
+            SimOrigin::allow($action, (string)($_SERVER['HTTP_X_SECONDLIFE_OWNER_KEY'] ?? ''), $gridName);
+            Grid::requireApproved($gridName);
+            json_success(Market::registerPrim($gridName, $_POST));
+
+        case 'market_visit':
+            $player = PairingAuth::requireHUD($action);
+            $gridName = require_param('grid_name');
+            SimOrigin::allow($action, (string)$player['uuid'], $gridName);
+            json_success(Market::visit($player, (int)require_param('market_id'), $gridName));
+
+        case 'web_market_mine':
+        case 'web_market_save':
+        case 'web_market_add':
+        case 'web_market_price':
+        case 'web_market_remove':
+        case 'web_market_directory':
+        case 'web_market_view':
+        case 'web_market_buy':
+            $player = AuthEmbed::requireWeb();
+            Market::requireAccess($player);
+            if ($action === 'web_market_mine') json_success(Market::mine($player));
+            if ($action === 'web_market_save') {
+                $open = optional_param('is_open');
+                json_success(Market::save($player, optional_param('name'), $open === null ? null : $open === '1'));
+            }
+            if ($action === 'web_market_add') {
+                $type = require_param('item_type');
+                $res = Market::addListing($player, $type, (int)require_param('item_id'),
+                    (int)optional_param('lots', 1), (int)optional_param('price_mod', 0));
+                if ($type === 'bait') PairingAuth::pushEquipUpdate((int)$player['id']);
+                json_success($res);
+            }
+            if ($action === 'web_market_price') {
+                json_success(Market::setPriceMod($player, (int)require_param('listing_id'), (int)require_param('price_mod')));
+            }
+            if ($action === 'web_market_remove') {
+                $res = Market::removeListing($player, (int)require_param('listing_id'));
+                PairingAuth::pushEquipUpdate((int)$player['id']);
+                json_success($res);
+            }
+            if ($action === 'web_market_directory') json_success(Market::directory());
+            if ($action === 'web_market_view') json_success(Market::view($player, (int)require_param('market_id')));
+            $res = Market::buy($player, (int)require_param('listing_id'), (int)optional_param('lots', 1), (int)require_param('total'));
+            PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
 
         // ── Physical Shops ──
         case 'shop_register':

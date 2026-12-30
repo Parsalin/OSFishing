@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/Market.php';
 
 class FishInventory {
 
@@ -37,7 +38,8 @@ class FishInventory {
 
         // Calculate point value for each fish
         foreach ($fish as &$f) {
-            $f['point_value'] = self::calculatePointValue($f);
+            $f['point_value'] = self::calculatePointValue($f);               // market value
+            $f['system_price'] = Market::systemFishPrice($f['point_value']);   // what selling it here pays
         }
 
         // Get total count
@@ -103,7 +105,7 @@ class FishInventory {
 
                 if (!$fish) continue;
 
-                $points = self::calculatePointValue($fish);
+                $points = Market::systemFishPrice(self::calculatePointValue($fish));
 
                 // Mark as sold
                 $stmt = $pdo->prepare('
@@ -226,7 +228,8 @@ class FishInventory {
     }
 
     /**
-     * Calculate point value for a fish.
+     * What a fish is worth: its market price. The system may pay less
+     * (Market::systemFishPrice).
      */
     public static function calculatePointValue(array $fish): int {
         $base = (int)$fish['base_points'];

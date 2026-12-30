@@ -20,10 +20,12 @@ class Trophy
         $stmt->execute([':id' => $playerFishId, ':pid' => $playerId]);
         $fish = $stmt->fetch();
         if (!$fish) json_error('Fish not found or not in your inventory');
+        if ((int)$fish['traded']) json_error("You bought this fish, so it can't be a trophy. Trophies are for fish you caught.");
 
-        // Mark as saved
-        $pdo->prepare('UPDATE player_fish SET status = \'saved\' WHERE id = :id')
-            ->execute([':id' => $playerFishId]);
+        // Mark as saved (guarded: it may have just been sold or listed)
+        $stmt = $pdo->prepare('UPDATE player_fish SET status = \'saved\' WHERE id = :id AND player_id = :pid AND status = \'held\' AND traded = 0');
+        $stmt->execute([':id' => $playerFishId, ':pid' => $playerId]);
+        if ($stmt->rowCount() !== 1) json_error('Fish not found or not in your inventory');
 
         // Create trophy entry
         $pdo->prepare('

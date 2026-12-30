@@ -516,6 +516,7 @@ class Quest {
                 $fish = $stmt->fetch();
 
                 if (!$fish) continue;
+                if ((int)$fish['traded']) continue;   // bought fish never count
 
                 // Check species match
                 if ($req['fish_species_id'] && (int)$fish['fish_species_id'] !== (int)$req['fish_species_id']) continue;

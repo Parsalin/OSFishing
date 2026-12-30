@@ -1,7 +1,16 @@
 # Markets — design and prices
 
-Player shops, replacing the drawn BaitVendor / ShopRegister. **Status: prices
-only** (migration `2026_12_30_01_market_prices.php`). Nothing reads them yet.
+Player shops, replacing the drawn BaitVendor / ShopRegister. **Status: built,
+switched off.** While `Market::LIVE` is false only admins see the Market page,
+fish still sell for full value, and admins may buy without visiting.
+
+Server: `web/includes/Market.php`, `web_market_*` / `market_*` actions, tables
+from migration `2026_12_30_02_markets.php`. Portal page: `market`.
+
+- A buyer must have touched the market in the last 15 minutes: their HUD sends
+  a signed `market_visit`, checked against the sim's region header and grid.
+- Trades don't add to `total_points_earned`, so players can't raise it by
+  trading back and forth.
 
 ## Rules
 
@@ -76,6 +85,10 @@ New recipes to add: Bait Saver = 3 uncommon fish, Calm Waters = 4 uncommon fish.
    Carp at 88%.
 
 Re-check 5 when changing Fish Chunks, a gut bait's price, or its drop chance.
+
+**Before wiring up Cut Bait:** `Bait::cutFishIntoBait` gives 1.5 per lb, worth
+far more than the fish at the Cut Bait price (a 30 lb Carp worth 27 gives 45,
+worth 72). No current script or page calls it. Lower the yield first.
 
 ## Ship together
 
