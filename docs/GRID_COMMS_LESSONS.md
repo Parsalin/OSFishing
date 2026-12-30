@@ -46,7 +46,7 @@ scripts:
 - `lsl/FishingHUD.lsl:531` — in the `pair_request` path, so pairing fails on such
   a grid.
 - `lsl/FishingSpot.lsl` — 6 call sites
-- `lsl/BaitVendor.lsl:232`, `lsl/ShopRegister.lsl:59`
+- `lsl/To Be Fixed/BaitVendor.lsl:232`, `lsl/To Be Fixed/ShopRegister.lsl:59`
 
 `osGetGridName()` is usually lower-threat than `osGetGridLoginURI()`, so it may well
 be permitted everywhere you currently operate. The risk is the grid you haven't

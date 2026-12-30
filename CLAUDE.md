@@ -347,6 +347,7 @@ OSFishing/
 │   ├── deploy.sh        — run on the server; pulls a branch, rsyncs, migrates, reloads
 │   └── nginx/           — vhost + routing snippet (install as root)
 ├── lsl/                 — all in-world LSL scripts (*.lsl)
+│   └── To Be Fixed/     — scripts not yet brought up to date; move back to lsl/ once fixed
 └── web/
     ├── config.php       — DB credentials + HUD_SECRET (gitignored, server-only)
     ├── bin/             — CLI: migrate.php, find_account.php (not web-served)
@@ -402,7 +403,7 @@ The ones that bite hardest:
 
 ## Conventions
 
-- LSL scripts: `lsl/*.lsl`
+- LSL scripts: `lsl/*.lsl`; ones still to be updated are in `lsl/To Be Fixed/`
 - PHP classes: `web/includes/*.php`
 - API router: `web/public/api/index.php`
 - Web-servable files: `web/public/` only
