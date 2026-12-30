@@ -15,6 +15,8 @@
 //   "HUD_Track", "HUD_Meter", "HUD_Fish" — fight strip above the bar
 //      (meter = cast power, then line tension; fish = what the fish is doing)
 //   "PanelBack", "PanelMedia", "PanelClose", "PanelOpen", "PanelSwap"
+//   "PopupBack", "PopupMedia", "PopupClose" — the market popup, in front of
+//      the panel (optional: without them a market opens in the panel)
 //      — the media panel. PanelSwap switches between the live fishing view
 //        (served by this script from its own URL) and the website menu.
 //   "TutorialText", "TutorialPointer" — the tutorial
@@ -24,7 +26,7 @@
 //   -7710002 : Rod -> HUD
 //   -7710003 : HUD -> Bobber
 //   -7710004 : Bobber -> HUD
-//   -7710005 : Fishing Spot -> HUD
+//   -7710005 : Fishing Spot / Market -> HUD (and MARKET_ACK back)
 // ============================================================
 
 // ── Configuration (HARDCODED - no notecard) ──
@@ -32,7 +34,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.05";
+string  HUD_VERSION = "2026.12.30.36";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -241,6 +243,9 @@ integer LINK_FISH        = -1;
 integer LINK_PANEL_BACK  = -1;
 integer LINK_PANEL_MEDIA = -1;
 integer LINK_PANEL_CLOSE = -1;
+integer LINK_POPUP_BACK  = -1;
+integer LINK_POPUP_MEDIA = -1;
+integer LINK_POPUP_CLOSE = -1;
 integer LINK_PANEL_OPEN  = -1;
 integer LINK_PANEL_SWAP  = -1;
 
@@ -281,6 +286,15 @@ integer gPanelOpen      = FALSE;
 integer gPanelFishView  = FALSE;    // TRUE = live fishing view, FALSE = website
 string  gPanelPage      = "dashboard";
 integer gPanelSpotId    = 0;        // spot shown by the "spot" page
+integer gPopupOpen      = FALSE;    // the market popup
+integer POPUP_W_PX      = 700;
+integer POPUP_H_PX      = 592;
+integer gPanelMarketId  = 0;        // market shown by the "market" page
+key     gMarketReq      = NULL_KEY; // market_visit in flight
+integer gMarketAsked    = 0;        // the market it is about
+integer gMarketRenewal  = FALSE;    // it only says "still here"
+integer gMarketRenewAt  = 0;        // when to say so again
+integer MARKET_RENEW    = 30;       // the server forgets a visit after 90 s
 // ── Text state (one hover text: message on top, status under it) ──
 string  gStatusText     = "";
 vector  gStatusColor    = <1.0, 1.0, 1.0>;
@@ -446,7 +460,9 @@ integer gDialogHandle = 0;
 // Scan all prims in the link set and match names to variables.
 // Called on state_entry and on CHANGED_LINK events.
 scanLinks() {
-    if (gPanelOpen) closePanel();   // with the old link numbers, before they reset
+    if (gPopupOpen) closePopup();   // with the old link numbers, before they reset
+    if (gPanelOpen) closePanel();
+    LINK_POPUP_BACK = LINK_POPUP_MEDIA = LINK_POPUP_CLOSE = -1;
     LINK_ROOT = LINK_LOGO = LINK_BAIT = LINK_CAST = LINK_TEXT = -1;
     LINK_TRACK = LINK_METER = LINK_FISH = -1;
     LINK_PANEL_BACK = LINK_PANEL_MEDIA = LINK_PANEL_CLOSE = LINK_PANEL_OPEN = LINK_PANEL_SWAP = -1;
@@ -471,6 +487,9 @@ scanLinks() {
         else if (name == "PanelClose")     LINK_PANEL_CLOSE = i;
         else if (name == "PanelOpen")      LINK_PANEL_OPEN = i;
         else if (name == "PanelSwap")      LINK_PANEL_SWAP = i;
+        else if (name == "PopupBack")      LINK_POPUP_BACK = i;
+        else if (name == "PopupMedia")     LINK_POPUP_MEDIA = i;
+        else if (name == "PopupClose")     LINK_POPUP_CLOSE = i;
     }
 
     list missing = [];
@@ -505,7 +524,9 @@ scanLinks() {
                      LINK_TEXT, "HUD_Text",
                      LINK_PANEL_BACK, "PanelBack", LINK_PANEL_MEDIA, "PanelMedia",
                      LINK_PANEL_CLOSE, "PanelClose", LINK_PANEL_OPEN, "PanelOpen",
-                     LINK_PANEL_SWAP, "PanelSwap"];
+                     LINK_PANEL_SWAP, "PanelSwap",
+                     LINK_POPUP_BACK, "PopupBack", LINK_POPUP_MEDIA, "PopupMedia",
+                     LINK_POPUP_CLOSE, "PopupClose"];
     for (i = 0; i < llGetListLength(remember); i += 2) {
         integer lk = llList2Integer(remember, i);
         string nm = llList2String(remember, i + 1);
@@ -524,6 +545,7 @@ scanLinks() {
     findTutorialPrims();
     if (!gTutorialActive) hidePrim(TUT_LINK_POINTER);
     hidePanelPrims();
+    hidePopupPrims();
     moveText(FALSE);   // a reset with the panel open left it beside the bar
     updateStrip();
     updateCastButton();
@@ -1222,6 +1244,7 @@ string portalBase() {
 // Extra query for a page: the spot page needs to know which spot.
 string pageQuery(string page) {
     if (page == "spot") return "&spot_id=" + (string)gPanelSpotId;
+    if (page == "market" && gPanelMarketId > 0) return "&market_id=" + (string)gPanelMarketId;
     return "";
 }
 
@@ -1244,6 +1267,12 @@ string fishViewUrl() {
 
 integer canFishView() {
     return (gViewUrl != "" && LINK_PANEL_MEDIA != -1);
+}
+
+hidePopupPrims() {
+    hidePrim(LINK_POPUP_BACK);
+    hidePrim(LINK_POPUP_MEDIA);
+    hidePrim(LINK_POPUP_CLOSE);
 }
 
 hidePanelPrims() {
@@ -1281,25 +1310,29 @@ moveText(integer panelOpen) {
 // Load a URL on the media face (pauses the script ~1s, like every media call).
 setPanelMedia(string url) {
     if (LINK_PANEL_MEDIA == -1) return;
-    if (llGetInventoryType(TEX_MEDIA_LOADING) == INVENTORY_TEXTURE)
-        llSetLinkPrimitiveParamsFast(LINK_PANEL_MEDIA, [PRIM_TEXTURE, MEDIA_FACE, TEX_MEDIA_LOADING,
-            <1.0, 1.0, 0.0>, ZERO_VECTOR, 0.0]);
     safeLDWrite("hud_media_on", "1");
-    integer status = llSetLinkMedia(LINK_PANEL_MEDIA, MEDIA_FACE, [
+    setMedia(LINK_PANEL_MEDIA, url, MEDIA_W_PX, MEDIA_H_PX);
+}
+
+setMedia(integer link, string url, integer wPx, integer hPx) {
+    if (llGetInventoryType(TEX_MEDIA_LOADING) == INVENTORY_TEXTURE)
+        llSetLinkPrimitiveParamsFast(link, [PRIM_TEXTURE, MEDIA_FACE, TEX_MEDIA_LOADING,
+            <1.0, 1.0, 0.0>, ZERO_VECTOR, 0.0]);
+    integer status = llSetLinkMedia(link, MEDIA_FACE, [
         PRIM_MEDIA_CURRENT_URL,          url,
         PRIM_MEDIA_HOME_URL,             url,
         PRIM_MEDIA_AUTO_PLAY,            TRUE,
         PRIM_MEDIA_FIRST_CLICK_INTERACT, TRUE,
         PRIM_MEDIA_AUTO_SCALE,           TRUE,
         PRIM_MEDIA_AUTO_ZOOM,            FALSE,
-        PRIM_MEDIA_WIDTH_PIXELS,         MEDIA_W_PX,
-        PRIM_MEDIA_HEIGHT_PIXELS,        MEDIA_H_PX,
+        PRIM_MEDIA_WIDTH_PIXELS,         wPx,
+        PRIM_MEDIA_HEIGHT_PIXELS,        hPx,
         PRIM_MEDIA_PERMS_INTERACT,       PRIM_MEDIA_PERM_OWNER,
         PRIM_MEDIA_PERMS_CONTROL,        PRIM_MEDIA_PERM_NONE
     ]);
     if (status != 0) {   // 0 = OK (OpenSim doesn't define STATUS_OK)
         if (llGetInventoryType(TEX_MEDIA_UNAVAILABLE) == INVENTORY_TEXTURE)
-            llSetLinkPrimitiveParamsFast(LINK_PANEL_MEDIA, [PRIM_TEXTURE, MEDIA_FACE, TEX_MEDIA_UNAVAILABLE,
+            llSetLinkPrimitiveParamsFast(link, [PRIM_TEXTURE, MEDIA_FACE, TEX_MEDIA_UNAVAILABLE,
                 <1.0, 1.0, 0.0>, ZERO_VECTOR, 0.0]);
         llOwnerSay("The panel couldn't load (media error " + (string)status + ").");
     }
@@ -1336,11 +1369,13 @@ closePanel() {
     if (!gPanelOpen) return;
     gPanelOpen = FALSE;
     gPanelFishView = FALSE;
+    // A market opens by touching it, never by reopening the panel
+    if (gPanelPage == "market") { gPanelPage = "dashboard"; gPanelMarketId = 0; }
     if (LINK_PANEL_MEDIA != -1) llClearLinkMedia(LINK_PANEL_MEDIA, MEDIA_FACE);
     safeLDDelete("hud_media_on");
     hidePanelPrims();
     setLogo(FALSE);
-    moveText(FALSE);
+    moveText(gPopupOpen);
     updateStrip();
     // The strip is back on the bar: redraw it for the current state
     if (gState == STATE_FIGHT) updateFightDisplay();
@@ -1362,6 +1397,7 @@ toggleMediaPanel(string page) {
 // the fight. A website page would hide the strip, so show the fishing view
 // instead, or close the panel if this grid can't serve it.
 panelForFishing() {
+    if (gPopupOpen) closePopup();
     if (!gPanelOpen || gPanelFishView) return;
     if (canFishView()) openPanel(TRUE, "");
     else closePanel();
@@ -1475,7 +1511,58 @@ restoreTimer() {
     else if (gState == STATE_BITE && gBiteActive) rate = untilDeadline(gBiteDeadline);
     else if (gState == STATE_VICTORY)    rate = untilDeadline(gVictoryDeadline);
     else if (gInfoVisible)               rate = 2.0;   // just the notice fade
+    else if (marketOpen())               rate = (float)MARKET_RENEW;
     llSetTimerEvent(rate);
+}
+
+// ── Markets: shopping only works while we're in the market's region ──
+// The market has its own popup in front of the panel, so whatever the panel
+// was showing is still there afterwards.
+openMarket(integer marketId) {
+    gPanelMarketId = marketId;
+    if (LINK_POPUP_MEDIA == -1) openPanel(FALSE, "market");   // HUD built before the popup
+    else {
+        if (!gPopupOpen) {
+            gPopupOpen = TRUE;
+            showPrim(LINK_POPUP_BACK, "PopupBack");
+            showPrim(LINK_POPUP_MEDIA, "PopupMedia");
+            showPrim(LINK_POPUP_CLOSE, "PopupClose");
+            moveText(TRUE);
+        }
+        safeLDWrite("hud_popup_on", "1");
+        setMedia(LINK_POPUP_MEDIA, portalEmbedUrl("market") + "&popup=1", POPUP_W_PX, POPUP_H_PX);
+    }
+    restoreTimer();   // starts the "still here" renewals
+}
+
+closePopup() {
+    if (!gPopupOpen) return;
+    gPopupOpen = FALSE;
+    gPanelMarketId = 0;
+    if (LINK_POPUP_MEDIA != -1) llClearLinkMedia(LINK_POPUP_MEDIA, MEDIA_FACE);
+    safeLDDelete("hud_popup_on");
+    hidePopupPrims();
+    moveText(gPanelOpen);
+}
+
+integer marketOpen() {
+    if (gPopupOpen) return TRUE;
+    return (gPanelOpen && !gPanelFishView && gPanelPage == "market" && gPanelMarketId > 0);
+}
+
+// Tell the server we're at this market. Signed; the server reads our region
+// from the sim's own headers, so it can't be claimed from somewhere else.
+visitMarket(integer marketId, integer renewal) {
+    gMarketAsked   = marketId;
+    gMarketRenewal = renewal;
+    gMarketRenewAt = llGetUnixTime() + MARKET_RENEW;
+    string pendingAction = gHttpAction;   // another request may still be waiting on it
+    gMarketReq = apiCall("market_visit", "market_id=" + (string)marketId + "&grid_name=" + llEscapeURL(detectGrid()));
+    gHttpAction = pendingAction;
+}
+
+marketTick() {
+    if (marketOpen() && llGetUnixTime() >= gMarketRenewAt - 1) visitMarket(gPanelMarketId, TRUE);
 }
 
 // ── Dialog Helper ──
@@ -1670,6 +1757,10 @@ default {
         placeOnScreen();
         // A page left on the (now hidden) media face from before the reset
         // would keep loading in the viewer.
+        if (LINK_POPUP_MEDIA != -1 && safeLDRead("hud_popup_on") != "") {
+            llClearLinkMedia(LINK_POPUP_MEDIA, MEDIA_FACE);
+            safeLDDelete("hud_popup_on");
+        }
         if (LINK_PANEL_MEDIA != -1 && safeLDRead("hud_media_on") != "") {
             llClearLinkMedia(LINK_PANEL_MEDIA, MEDIA_FACE);
             safeLDDelete("hud_media_on");
@@ -1699,6 +1790,9 @@ default {
         if (change & CHANGED_OWNER) llResetScript();
         if (change & (CHANGED_REGION | CHANGED_TELEPORT)) {
             if (gToken != "") requestCallbackUrl();
+            // Left the market's region? The server says so, and the reply
+            // closes the page. A teleport inside the region changes nothing.
+            if (gToken != "" && marketOpen()) visitMarket(gPanelMarketId, TRUE);
         }
     }
 
@@ -1815,6 +1909,9 @@ default {
                 return;
             }
             toggleMediaPanel("tackle");
+        }
+        else if (link == LINK_POPUP_CLOSE) {
+            closePopup();
         }
         else if (link == LINK_PANEL_CLOSE) {
             closePanel();
@@ -2046,6 +2143,7 @@ default {
         // Check info text fade
         checkInfoFade();
         loopTick();
+        marketTick();
 
         // Pairing poll
         if (gPairing) {
@@ -2600,6 +2698,31 @@ default {
             updateSwap();
             return;
         }
+        // Touched a market: the server agreed we're there, so open its page.
+        // Handled apart from gHttpReq: a refusal here (403) must not be
+        // taken for a dead pairing.
+        if (req == gMarketReq) {
+            gMarketReq = NULL_KEY;
+            if (gMarketRenewal) {
+                // 403 = no longer at the market. Anything else is a hiccup:
+                // the next renewal sorts it out.
+                if (status == 403 && marketOpen()) {
+                    if (gPopupOpen) closePopup();
+                    else closePanel();
+                    hudInfo("You left the market, so it closed.");
+                }
+                return;
+            }
+            if (status != 200) {
+                string why = jsonGet(body, "error");
+                if (why == "") why = "The market didn't answer. Try again in a moment.";
+                hudInfo(why);
+                return;
+            }
+            if (fightBusy()) { hudInfo("Finish this cast first, then touch the market again."); return; }
+            openMarket(gMarketAsked);
+            return;
+        }
         if (req != gHttpReq) return;
 
         if (status != 200) {
@@ -3128,6 +3251,19 @@ default {
                 if (fightBusy()) { hudInfo("Finish this cast first, then click the spot again."); return; }
                 gPanelSpotId = openId;
                 openPanel(FALSE, "spot");
+            }
+            else if (llList2String(parts, 0) == "MARKET_OPEN") {
+                // Someone touched a market: MARKET_OPEN|<market id>|<toucher>.
+                // Answer so it knows this avatar wears a HUD, then tell the
+                // server we're here (signed; it checks our region itself).
+                // Its reply opens the page (http_response).
+                if ((key)llList2String(parts, 2) != gOwner) return;
+                integer marketId = (integer)llList2String(parts, 1);
+                if (marketId <= 0) return;
+                llRegionSay(CH_SPOT_TO_HUD, "MARKET_ACK|" + (string)marketId);
+                if (gToken == "") { llOwnerSay("Pair your HUD first, then touch the market again."); return; }
+                if (fightBusy()) { hudInfo("Finish this cast first, then touch the market again."); return; }
+                visitMarket(marketId, FALSE);
             }
             else if (llList2String(parts, 0) == "UNSPOT") {
                 integer unspotId = (integer)llList2String(parts, 1);

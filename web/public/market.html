@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OSFishing Market</title>
+<!-- The screen of an in-world market (lsl/MarketDisplay.lsl). Display only: it
+     turns its own pages, because the page can't know which avatar is looking.
+     Built for 1024x576; scales to whatever size the prim gives it. -->
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#082A66}
+body{font-family:Fredoka,system-ui,sans-serif;color:#fff}
+#stage{position:absolute;left:0;top:0;width:1024px;height:576px;transform-origin:0 0;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#1F6FE0 0,#0B3D91 96px,#082A66 100%)}
+header{height:92px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex:none}
+#name{font-size:42px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+#owner{font-size:22px;font-weight:500;color:#CFE6FF;white-space:nowrap}
+#cats{height:44px;padding:0 32px;display:flex;gap:10px;flex:none}
+.cat{padding:0 20px;height:42px;line-height:42px;border-radius:21px;font-size:22px;font-weight:600;color:#CFE6FF;background:rgba(255,255,255,.12)}
+.cat.on{background:#fff;color:#0B3D91}
+#grid{flex:1;padding:16px 32px 10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:12px}
+.item{background:#fff;color:#082A66;border-radius:16px;padding:10px 16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+  border-left:10px solid #7CC4FF}
+.item b{font-size:25px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.item .sub{font-size:18px;color:#3F5F92}
+.item .row{display:flex;justify-content:space-between;align-items:baseline}
+.item .price{font-size:27px;font-weight:700;color:#1452B8}
+.item .sale{font-size:18px;font-weight:700;color:#fff;background:#C93A37;border-radius:8px;padding:2px 9px}
+.uncommon{border-color:#2FAE5E}.rare{border-color:#1F6FE0}.epic{border-color:#9A45E0}.legendary{border-color:#F08A1C}.common{border-color:#9DB0C8}
+#msg{flex:1;display:none;align-items:center;justify-content:center;text-align:center;font-size:40px;font-weight:600;padding:0 80px}
+footer{height:58px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-size:24px;font-weight:600;background:rgba(0,0,0,.22)}
+#pg{color:#CFE6FF;font-size:20px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header><div id="name">OSFishing Market</div><div id="owner"></div></header>
+  <div id="cats"></div>
+  <div id="grid"></div>
+  <div id="msg"></div>
+  <footer><span>Touch the market to shop on your OSFishing HUD</span><span id="pg"></span></footer>
+</div>
+<script>
+var CATS = [['fish','Fish'],['bait','Bait'],['crafting','Crafting bits'],['buff','Buffs']];
+var PER_PAGE = 9, PAGE_MS = 9000, REFRESH_MS = 60000;
+var id = parseInt(new URLSearchParams(location.search).get('m'), 10) || 0;
+var key = new URLSearchParams(location.search).get('k') || '';
+var data = null, pages = [], at = 0;
+var $ = function (x) { return document.getElementById(x); };
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function fit() {
+  var s = Math.min(innerWidth / 1024, innerHeight / 576), st = $('stage').style;
+  st.transform = 'translate(' + (innerWidth - 1024 * s) / 2 + 'px,' + (innerHeight - 576 * s) / 2 + 'px) scale(' + s + ')';
+}
+function message(t) {
+  $('grid').style.display = 'none'; $('msg').style.display = 'flex'; $('msg').textContent = t;
+  $('cats').textContent = ''; $('pg').textContent = '';
+}
+function show() {
+  if (!pages.length) return;
+  at = at % pages.length;
+  var p = pages[at], cats = $('cats'), grid = $('grid');
+  $('msg').style.display = 'none'; grid.style.display = 'grid';
+  cats.textContent = ''; grid.textContent = '';
+  CATS.forEach(function (c) {
+    if (pages.some(function (q) { return q.cat === c[0]; })) cats.appendChild(el('div', 'cat' + (c[0] === p.cat ? ' on' : ''), c[1]));
+  });
+  p.items.forEach(function (i) {
+    var card = el('div', 'item ' + (i.rarity || ''));
+    card.appendChild(el('b', '', (i.lot > 1 ? i.lot + ' ' : '') + i.name));
+    card.appendChild(el('div', 'sub', i.category === 'fish'
+      ? i.rarity.charAt(0).toUpperCase() + i.rarity.slice(1) + ' · ' + i.weight.toFixed(2) + ' lb' : i.lots + ' left'));
+    var row = el('div', 'row');
+    row.appendChild(el('span', 'price', i.price + ' pts'));
+    if (i.price_mod < 0) row.appendChild(el('span', 'sale', 'SALE'));
+    card.appendChild(row); grid.appendChild(card);
+  });
+  $('pg').textContent = pages.length > 1 ? (at + 1) + ' / ' + pages.length : '';
+}
+function build() {
+  $('name').textContent = data.name; $('owner').textContent = 'Run by ' + data.owner_name;
+  pages = [];
+  CATS.forEach(function (c) {
+    var items = data.listings.filter(function (i) { return i.category === c[0]; });
+    for (var n = 0; n < items.length; n += PER_PAGE) pages.push({ cat: c[0], items: items.slice(n, n + PER_PAGE) });
+  });
+  if (!data.is_open) message('Closed right now. Come back soon!');
+  else if (!pages.length) message('Nothing for sale right now. Come back soon!');
+  else show();
+}
+function load() {
+  fetch('/api/', { method: 'POST', body: new URLSearchParams({ action: 'market_shopfront', market_id: id, key: key }) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (r.success) { data = r; build(); }
+      else { data = null; pages = []; message('Visit this market in-world to see what\'s for sale.'); }
+    })
+    .catch(function () { if (!data) message('Can\'t reach OSFishing. Trying again shortly.'); });   // keep showing the last list
+}
+addEventListener('resize', fit); fit(); load();
+setInterval(load, REFRESH_MS);
+setInterval(function () { if (pages.length > 1) { at++; show(); } }, PAGE_MS);
+</script>
+</body>
+</html>

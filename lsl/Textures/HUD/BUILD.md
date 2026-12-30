@@ -6,7 +6,7 @@ The textures in this folder are made by `make_textures.py` (HTML/SVG screenshott
 
 ## Quick build
 
-1. Rez **15 cubes** and link them (root + 14). The root becomes the bar.
+1. Rez **18 cubes** and link them (root + 17). To add the market popup to an older 15-prim HUD, link three more cubes to it and run the builder again. The root becomes the bar.
 2. Put every `hud_*.png` texture and `FishingHUD.lsl` in the **root** prim.
 3. Drop [`lsl/Extra Tools/FishingHUD_Builder.lsl`](../../Extra%20Tools/FishingHUD_Builder.lsl) into the root. It names, sizes, places and textures every prim, resets the HUD script and removes itself (drop in a fresh copy to rebuild).
 4. Wear it on **HUD Bottom**. On the first wear after a build (or for a new owner) the script puts the bar at bottom centre, ~32px above the screen edge. After that you can move it.
@@ -23,7 +23,8 @@ The builder's `SCALE` (default 1.0) multiplies every size and offset. At 1.0, 1 
 | `hud_icons.png` | 512×256 | `HUD_Fish`, `PanelClose`, `PanelOpen`, `TutorialPointer`. 8 × 4 sheet |
 | `hud_track.png` | 512×64 | `HUD_Track` (fight strip background) |
 | `hud_panel_back.png` | 880×1080 | `PanelBack` (frame + OSFishing header) |
-| `hud_media_loading.png` | 640×724 | `PanelMedia` before the page loads |
+| `hud_popup_back.png` | 960×900 | `PopupBack` (frame + Market header) |
+| `hud_media_loading.png` | 640×724 | `PanelMedia` / `PopupMedia` before the page loads |
 | `hud_media_unavailable.png` | 640×724 | `PanelMedia` if the viewer/region won't show media |
 
 Everything except the two media placeholders has a transparent background. The builder sets **full bright** on every face. Sizes that aren't powers of two get resampled on upload; that's fine.
@@ -47,6 +48,9 @@ Every prim is a box, flat on X (0.01 m). Layer 0 is at the back; each layer is 0
 | `PanelClose` | 32 × 32 | −198, 574 | 2 | icons cell 8 | Close the panel |
 | `PanelOpen` | 32 × 32 | −160, 574 | 2 | icons cell 9 | Open the current page in the web browser |
 | `PanelSwap` | 72 × 36 | −100, 574 | 2 | buttons cell 6/7 | Switch fishing view ↔ website. Only shown when the fishing view is available |
+| `PopupBack` | 480 × 450 | 0, 330 | 4 | `hud_popup_back` | The market popup, in front of the panel. Opens when you touch a market, closes when you leave its region or start fishing |
+| `PopupMedia` | 464 × 392 | 0, 309 | 5 | `hud_media_loading` | The market and nothing else, 700×592 px |
+| `PopupClose` | 32 × 32 | −212, 522 | 6 | icons cell 8 | Close the popup |
 | `TutorialText` | 10 × 10 | −300, 10 | 1 | transparent | Tutorial hover text, right of the bar |
 | `TutorialPointer` | 60 × 60 | moves | 3 | icons cell 10 | Yellow ring the script sizes and puts over the button to press |
 
@@ -87,4 +91,4 @@ Upload the 13 WAVs in [`lsl/Sounds/`](../../Sounds/) and put them in the **root*
 
 ## Linkset data
 
-`fishing_token*` (pairing), `hud_cache_*` (display cache), `hud_size_<name>` / `hud_pos_<name>` (built layout), `hud_placed` (on-screen placement done), `hud_media_on` (a page may still be on the media face; cleared on the next start).
+`fishing_token*` (pairing), `hud_cache_*` (display cache), `hud_size_<name>` / `hud_pos_<name>` (built layout), `hud_placed` (on-screen placement done), `hud_media_on` / `hud_popup_on` (a page may still be on that media face; cleared on the next start).

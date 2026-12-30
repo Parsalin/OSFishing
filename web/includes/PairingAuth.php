@@ -12,6 +12,7 @@
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/Grid.php';
+require_once __DIR__ . '/Market.php';
 
 class PairingAuth {
 
@@ -459,6 +460,8 @@ class PairingAuth {
                               grid_identity = COALESCE(grid_identity, :gi)
                         WHERE uuid = :u')
             ->execute([':u' => $tokenAvatar, ':gi' => !empty($row['grid_name']) ? Grid::identityOf($row['grid_name']) : null]);
+
+        Market::endVisitElsewhere($playerId);   // left the region of the market they were in
 
         // Return the player record. 'uuid' is the avatar making this request
         // (an account can have several); 'account_uuid' is its primary one.

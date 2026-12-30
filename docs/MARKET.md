@@ -1,14 +1,20 @@
 # Markets — design and prices
 
 Player shops, replacing the drawn BaitVendor / ShopRegister. **Status: built,
-switched off.** While `Market::LIVE` is false only admins see the Market page,
-fish still sell for full value, and admins may buy without visiting.
+switched off.** While `Market::LIVE` is false only admins see the Market page
+and fish still sell for full value.
 
 Server: `web/includes/Market.php`, `web_market_*` / `market_*` actions, tables
 from migration `2026_12_30_02_markets.php`. Portal page: `market`.
 
-- A buyer must have touched the market in the last 15 minutes: their HUD sends
-  a signed `market_visit`, checked against the sim's region header and grid.
+- **You must be there.** The shopper's HUD and the market must be in the same
+  region of the same grid. Touching the market makes the HUD send a signed
+  `market_visit` (checked against the sim's region header and the grid). It
+  renews every 30 s while the market page is open. The visit ends at once when
+  the HUD reports from another region, or after 90 s of silence. Without one, a
+  market link shows no stock and can't buy.
+- The screen's address has a key that changes at every check-in (30 min), so a
+  copied one stops working within about an hour.
 - Trades don't add to `total_points_earned`, so players can't raise it by
   trading back and forth.
 
@@ -22,7 +28,8 @@ from migration `2026_12_30_02_markets.php`. Portal page: `market`.
 - Prices are set here. The owner only picks −10%, normal or +10%.
 - A bought fish is tagged for good: never a trophy, never a quest turn-in.
 - The in-world prim registers its location and shows the market. It never
-  trades. A touch opens the market in the toucher's own logged-in HUD panel.
+  trades. A touch opens the market in a popup on the toucher's own logged-in
+  HUD, in front of the normal panel. The owner gets their management page there.
 - The system shop is the last resort: Earthworms and Bread Dough at market
   price, other bait plus Calm Waters and Bait Saver at **+50%, labelled as such**.
   Otherwise it sells upgrades.

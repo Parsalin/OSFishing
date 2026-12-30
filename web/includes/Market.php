@@ -28,7 +28,8 @@ class Market
     const MAX_LISTINGS = 100;
     const MAX_LOTS     = 100;   // per listing change or purchase
     const MAX_PRIMS    = 10;    // in-world locations per market
-    const VISIT_MIN    = 15;    // minutes a visit lets you buy
+    const VISIT_SEC    = 90;    // a visit lasts this long unless the HUD renews it (every 30 s)
+    const PRIM_SEEN_MIN = 70;   // prims check in every 30 min; silent this long = gone
     const STALE_DAYS   = 7;     // a prim silent this long is not shown
 
     // Bait that comes out of fish: listed as crafting bits, not bait.
@@ -209,12 +210,13 @@ class Market
         if (!$m || (int)$m['is_banned']) json_error('Market not found.', 404);
         $blocked = $mine ? 'This is your own market.'
             : (!(int)$m['is_open'] ? 'This market is closed right now.'
-            : (!self::isVisiting($player, $marketId) ? 'Visit this market in-world and touch it to buy.' : ''));
+            : (!self::isVisiting($player, $marketId) ? 'You\'re not at this market. Go there and touch it to shop.' : ''));
         return [
             'market'    => ['id' => (int)$m['id'], 'name' => $m['name'], 'owner_name' => $m['owner_name'], 'is_open' => (int)$m['is_open']],
             'mine'      => $mine,
             'blocked'   => $blocked,
-            'listings'  => $mine || (int)$m['is_open'] ? self::listings($marketId) : [],
+            // A copied link shows no stock to someone who isn't there.
+            'listings'  => $mine || $blocked === '' ? self::listings($marketId) : [],
             'locations' => self::locations($marketId),
             'points'    => (int)$player['fishing_points'],
         ];
@@ -236,7 +238,7 @@ class Market
             if ($seller === $pid) self::fail($pdo, "You can't buy from your own market.");
             if (!(int)$l['is_open']) self::fail($pdo, 'This market is closed right now.');
             if (!self::isVisiting($player, (int)$l['market_id'])) {
-                self::fail($pdo, 'Visit this market in-world and touch it to buy.', 403);
+                self::fail($pdo, 'You\'re not at this market. Go there and touch it to shop.', 403);
             }
 
             $item = self::item($pdo, $type, $itemId);
@@ -291,6 +293,32 @@ class Market
     // ═══════════════════════════════════════
 
     /**
+     * What the in-world screen (public/market.html) shows. No login: a media
+     * prim is one address for everyone looking at it, so it only displays.
+     * $key comes from the prim's last check-in and is replaced at every one,
+     * so an address copied off the screen stops working soon after.
+     */
+    public static function shopfront(int $marketId, string $key): array {
+        if (!preg_match('/^[0-9a-f]{32}$/', $key)) json_error('Visit this market in-world.', 403);
+        $s = db()->prepare('
+            SELECT m.name, m.is_open, p.display_name AS owner_name, p.is_admin, p.is_banned
+            FROM markets m JOIN players p ON p.id = m.player_id
+            WHERE m.id = :id AND EXISTS (
+                SELECT 1 FROM market_locations l
+                WHERE l.market_id = m.id AND :k IN (l.screen_key, l.screen_prev)
+                  AND l.last_seen > UTC_TIMESTAMP() - INTERVAL ' . self::PRIM_SEEN_MIN . ' MINUTE)
+        ');
+        $s->execute([':id' => $marketId, ':k' => $key]);
+        $m = $s->fetch();
+        // Before launch only admins' markets are shown.
+        if (!$m || (int)$m['is_banned'] || !self::availableTo($m)) json_error('Market not found.', 404);
+        return [
+            'name' => $m['name'], 'owner_name' => $m['owner_name'], 'is_open' => (int)$m['is_open'],
+            'listings' => (int)$m['is_open'] ? self::listings($marketId) : [],
+        ];
+    }
+
+    /**
      * The market prim says where it is, on rez and as a heartbeat. The sim's
      * own headers name the prim, its owner and its region; the body doesn't.
      */
@@ -312,20 +340,28 @@ class Market
         $s->execute([':m' => $market['id'], ':p' => $prim]);
         if ((int)$s->fetchColumn() >= self::MAX_PRIMS) json_error('You already have ' . self::MAX_PRIMS . ' markets placed. Remove one first.');
 
+        $key = bin2hex(random_bytes(16));
         db()->prepare('
-            INSERT INTO market_locations (market_id, prim_uuid, region_name, grid_name, region_x, region_y, pos_x, pos_y, pos_z)
-            VALUES (:m, :p, :r, :g, :rx, :ry, :x, :y, :z)
+            INSERT INTO market_locations (market_id, prim_uuid, region_name, grid_name, region_x, region_y, pos_x, pos_y, pos_z, screen_key)
+            VALUES (:m, :p, :r, :g, :rx, :ry, :x, :y, :z, :k)
             ON DUPLICATE KEY UPDATE market_id = VALUES(market_id), region_name = VALUES(region_name), grid_name = VALUES(grid_name),
                 region_x = VALUES(region_x), region_y = VALUES(region_y),
-                pos_x = VALUES(pos_x), pos_y = VALUES(pos_y), pos_z = VALUES(pos_z), last_seen = UTC_TIMESTAMP()
+                pos_x = VALUES(pos_x), pos_y = VALUES(pos_y), pos_z = VALUES(pos_z), last_seen = UTC_TIMESTAMP(),
+                screen_prev = screen_key, screen_key = VALUES(screen_key)
         ')->execute([
-            ':m' => $market['id'], ':p' => $prim, ':r' => $region, ':g' => $gridName,
+            ':m' => $market['id'], ':p' => $prim, ':r' => $region, ':g' => $gridName, ':k' => $key,
             ':rx' => isset($data['region_x']) ? (int)$data['region_x'] : null,
             ':ry' => isset($data['region_y']) ? (int)$data['region_y'] : null,
             ':x' => (float)($data['pos_x'] ?? 0), ':y' => (float)($data['pos_y'] ?? 0), ':z' => (float)($data['pos_z'] ?? 0),
         ]);
-        return ['market_id' => (int)$market['id'], 'name' => $market['name'], 'is_open' => (int)$market['is_open']];
+        return ['market_id' => (int)$market['id'], 'name' => $market['name'], 'screen_key' => $key];
     }
+
+    // ── Presence ──
+    // The shopper's HUD and the market must be in the same region of the same
+    // grid. A visit starts with a touch, the HUD renews it while the market
+    // page is open, and it ends when the HUD reports from anywhere else, or
+    // on its own after VISIT_SEC of silence (HUD taken off, logged out).
 
     /**
      * A player touched a market: their HUD (signed request) says so, and the
@@ -335,17 +371,29 @@ class Market
      */
     public static function visit(array $player, int $marketId, string $gridName): array {
         self::requireAccess($player);
+        $region = self::headerRegion();
         $s = db()->prepare('
             SELECT 1 FROM market_locations
-            WHERE market_id = :m AND region_name = :r AND ' . Grid::sameGridSql('grid_name', ':gi') . ' LIMIT 1
+            WHERE market_id = :m AND region_name = :r AND ' . Grid::sameGridSql('grid_name', ':gi') . '
+              AND last_seen > UTC_TIMESTAMP() - INTERVAL ' . self::PRIM_SEEN_MIN . ' MINUTE
+            LIMIT 1
         ');
-        $s->execute([':m' => $marketId, ':r' => self::headerRegion(), ':gi' => Grid::identityOf($gridName)]);
-        if (!$s->fetchColumn()) json_error('That market is not in this region.', 403);
+        $s->execute([':m' => $marketId, ':r' => $region, ':gi' => Grid::identityOf($gridName)]);
+        if (!$s->fetchColumn()) {
+            db()->prepare('DELETE FROM market_visits WHERE player_id = :p')->execute([':p' => $player['id']]);
+            json_error('You left the market.', 403);
+        }
         db()->prepare('
-            INSERT INTO market_visits (player_id, market_id) VALUES (:p, :m)
-            ON DUPLICATE KEY UPDATE market_id = VALUES(market_id), visited_at = UTC_TIMESTAMP()
-        ')->execute([':p' => $player['id'], ':m' => $marketId]);
+            INSERT INTO market_visits (player_id, market_id, region_name) VALUES (:p, :m, :r)
+            ON DUPLICATE KEY UPDATE market_id = VALUES(market_id), region_name = VALUES(region_name), visited_at = UTC_TIMESTAMP()
+        ')->execute([':p' => $player['id'], ':m' => $marketId, ':r' => $region]);
         return ['market_id' => $marketId];
+    }
+
+    /** Every signed HUD request passes here: one from another region ends a visit. */
+    public static function endVisitElsewhere(int $playerId): void {
+        db()->prepare('DELETE FROM market_visits WHERE player_id = :p AND region_name <> :r')
+            ->execute([':p' => $playerId, ':r' => self::headerRegion()]);
     }
 
     // ═══════════════════════════════════════
@@ -359,11 +407,9 @@ class Market
     }
 
     private static function isVisiting(array $player, int $marketId): bool {
-        // Until launch there is no prim to touch, so admins can test without one.
-        if (!self::live() && (int)$player['is_admin'] === 1) return true;
         $s = db()->prepare('
             SELECT 1 FROM market_visits
-            WHERE player_id = :p AND market_id = :m AND visited_at > UTC_TIMESTAMP() - INTERVAL ' . self::VISIT_MIN . ' MINUTE
+            WHERE player_id = :p AND market_id = :m AND visited_at > UTC_TIMESTAMP() - INTERVAL ' . self::VISIT_SEC . ' SECOND
         ');
         $s->execute([':p' => $player['id'], ':m' => $marketId]);
         return (bool)$s->fetchColumn();

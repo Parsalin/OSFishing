@@ -1428,6 +1428,9 @@ try {
             Grid::requireApproved($gridName);
             json_success(Market::registerPrim($gridName, $_POST));
 
+        case 'market_shopfront':
+            json_success(Market::shopfront((int)require_param('market_id'), require_param('key')));
+
         case 'market_visit':
             $player = PairingAuth::requireHUD($action);
             $gridName = require_param('grid_name');

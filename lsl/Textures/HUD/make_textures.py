@@ -169,6 +169,15 @@ background:linear-gradient(180deg,{BLUE} 0,{DEEP} 88px,{NAVY} 100%);border:5px s
 {logo_mark(60, WHITE, SKY)}<span style="font-size:42px;font-weight:700;letter-spacing:-0.5px"><span style="color:{SKY}">OS</span><span style="color:{WHITE}">Fishing</span></span></div></div>''')
 
 
+def popup_back():
+    awning = ''.join(f'<div style="flex:1;background:{WHITE if i % 2 else CORAL};border-radius:0 0 16px 16px"></div>' for i in range(15))
+    return page(960, 900, f'''<div style="position:absolute;inset:4px;box-sizing:border-box;border-radius:36px;
+background:linear-gradient(180deg,{BLUE} 0,{DEEP} 96px,{NAVY} 100%);border:5px solid rgba(255,255,255,0.95);overflow:hidden">
+<div style="position:absolute;left:0;right:0;top:0;height:30px;display:flex">{awning}</div>
+<div style="position:absolute;left:26px;top:30px;height:60px;display:flex;align-items:center;gap:10px">
+{logo_mark(50, WHITE, SKY)}<span style="font-size:40px;font-weight:700;color:{WHITE}">Market</span></div></div>''')
+
+
 def media_page(title, lines):
     sub = ''.join(f'<p style="margin:0;font-size:30px;line-height:1.35;color:rgba(255,255,255,0.82);text-align:center">{t}</p>' for t in lines)
     return page(640, 724, f'''<div style="position:absolute;inset:0;background:linear-gradient(180deg,{BLUE},{NAVY});display:flex;flex-direction:column;
@@ -185,6 +194,7 @@ TEXTURES = {
     'hud_icons': (512, 256, icons()),
     'hud_track': (512, 64, track()),
     'hud_panel_back': (880, 1080, panel_back()),
+    'hud_popup_back': (960, 900, popup_back()),
     'hud_media_loading': (640, 724, media_page('Loading…', ['One moment while the panel connects.'])),
     'hud_media_unavailable': (640, 724, media_page('Panel unavailable', [
         'Media is turned off in your viewer, or blocked on this region.',

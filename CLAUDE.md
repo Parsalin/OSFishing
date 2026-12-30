@@ -153,6 +153,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - **FishingSpot** — placed in regions where fish are. Has a setup wizard (water type, name, public/private), maintains state in LinksetData, registers callback URL with server for buff push notifications.
   **Click** = target (`SPOT|…` to the toucher, the HUD fishes there). **Long press (1 s+, anyone)** = `llRegionSay(-7710005, "SPOT_OPEN|<spot id>|<toucher>")`; the toucher's HUD opens the portal `spot` page (`web_spot_detail`) in its panel: location + hop link, level/XP, buffs (use one via `web_buff_activate`), stats, recent catches, junk, and "you have caught these fish here" (every species of the water type, `??` until the viewer has caught it there — names stripped server-side); owner/admin also get settings (`web_spot_settings`, level up, remove junk, delete; Add junk = `web_spot_junk_prompt`, a live-only `junk_prompt` push so the prim asks for an object from its inventory). Every web change pushes `spot_refresh` (or `spot_removed`) to the prim, which re-reads `spot_status`. Owner chat **`/spot menu`** near the spot = the old in-prim menu (no-HUD fallback). Spot pushes are `{"type": …, "buff_label": …}`.
 - **BaitGatherPoint** — interactable in-world object that produces bait per gather attempt.
+- **MarketDisplay** — a player's market stall (`docs/MARKET.md`; built with `lsl/Extra Tools/MarketDisplay_Builder.lsl`, guide in `lsl/Textures/Market/BUILD.md`). Registers where it stands (`market_register`, every 30 min) and shows `web/public/market.html` on its screen with a key that changes at each check-in. It never trades: a touch opens the market in the toucher's **HUD popup** (`PopupBack/Media/Close`, in front of the panel, `&popup=1` = the market with no site menu). Shopping needs the HUD in the stall's region and grid: the HUD renews its signed `market_visit` every 30 s, the server forgets it after 90 s, and any signed HUD request from another region ends it. **Markets are off for everyone but admins until `Market::LIVE` is true.**
 - **LeaderboardDisplay** — shows top 10 by category, rotates every few seconds.
 - **TournamentBoard** — shows a tournament's standings (schema fixed 2026-11-19, migration 10).
 - **PrepTable** — sit-to-use, prep fish for parts and craft special baits.
@@ -168,7 +169,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 ### Channels
 - HUD↔Rod: -7710001/-7710002
 - HUD↔Bobber: -7710003/-7710004
-- Spot→HUD: -7710005
+- Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`
 - Gather/Butcher: -7710006
 - Tournament: -7710007
 - Trophy: Fish→Plaque -7720001 (FISH_READY), Plaque→Fish -7720002 (FISH_SCALE)
@@ -201,6 +202,10 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - Archive instead of delete: `archived=1, archived_at=UTC_TIMESTAMP(), is_active=0` — preserves catch_log/leaderboard references
 - Restoration: rezzing a fresh prim in same region offers archive recovery dialog
 - Spot_limit_override per player allows admins to grant extra slots
+
+### Markets
+- `markets` (one per account), `market_listings`, `market_sales`, `market_locations` (placed stalls, screen keys), `market_visits` (who is shopping where, right now)
+- `player_fish.traded` = bought from a player: can't be a trophy or go to a quest
 
 ### Multi-grid
 - `grids` — one row per SIM HOST: grid_name (host:port as scripts report it), grid_identity (base domain — the grid), status (pending/approved/denied), nickname, hop_gateway (e.g., "playground.darkheartsos.com:8002"), notes, no_http_in, public_host, push_problem, push_checked_at
@@ -358,6 +363,7 @@ OSFishing/
         ├── index.html   — web portal SPA
         ├── api/index.php— single-entry API router
         ├── admin/       — admin panel
+        ├── market.html  — the page on a market stall's screen (needs the stall's key)
         ├── hud/         — fishview.js (HUD media panel's live fishing view)
         ├── pair.php     — auto-pair / link-avatar landing page
         ├── recover.php  — one-time recovery login link

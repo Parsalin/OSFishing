@@ -315,6 +315,7 @@ const state = {
   faqs: [], questionSent: false,
   marketsOn: false, marketId: 0, marketTab: 'mine', marketCat: 'fish', marketMine: null, marketView: null, marketDir: null,
   marketQty: {}, marketName: null, marketError: '', marketBusy: false,
+  popup: false,   // the HUD's market popup: the market and nothing else
 };
 
 // ═══════════════════════════════════════════════
@@ -1409,6 +1410,7 @@ const marketMuted = { fontSize:'var(--mk-note)', color:'var(--text-muted)' };
 async function loadMarket() {
   if (state.marketId) {
     const r = await api('web_market_view', { market_id: String(state.marketId) });
+    if (r.success && r.mine && state.popup) { state.marketId = 0; state.marketTab = 'mine'; return loadMarket(); }   // your own market: run it from the popup
     state.marketView = r.success ? r : null;
     state.marketError = r.success ? '' : (r.error || 'Could not load this market.');
   } else if (state.marketTab === 'browse') {
@@ -1422,6 +1424,13 @@ async function loadMarket() {
   }
   render();
 }
+// While visiting, keep checking: walk out of the region and the stock goes.
+setInterval(async () => {
+  if (!state.loggedIn || state.page !== 'market' || !state.marketId || state.marketBusy) return;
+  const id = state.marketId, r = await api('web_market_view', { market_id: String(id) });
+  if (state.marketId !== id || state.marketBusy || !r.success || JSON.stringify(r) === JSON.stringify(state.marketView)) return;
+  state.marketView = r; state.marketError = ''; render();
+}, 15000);
 function openMarket(id) { state.marketId = parseInt(id, 10) || 0; state.marketView = null; state.marketError = ''; state.marketQty = {}; setPage('market'); }
 function marketTabTo(tab) { state.marketTab = tab; state.marketId = 0; state.marketError = ''; render(); loadMarket(); }
 
@@ -1472,7 +1481,7 @@ function marketPlaces(locs) {
 
 function renderMarket() {
   const pts = p => h('span',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--accent)'}}, Number(p||0).toLocaleString() + ' pts');
-  const tabs = h('div',{class:'tab-bar'}, ...[['mine','My Market'],['browse','Browse']].map(([k,l]) =>
+  const tabs = state.popup ? null : h('div',{class:'tab-bar'}, ...[['mine','My Market'],['browse','Browse']].map(([k,l]) =>
     h('button',{class:'tab-btn'+(!state.marketId && state.marketTab===k?' active':''),onClick:()=>marketTabTo(k)},l)));
   const page = (title, right, ...body) => h('div',{class:'fade-in'},
     h('div',{class:'section-header'}, h('h2',{class:'section-title'}, title), right), tabs, ...body);
@@ -1501,7 +1510,7 @@ function renderMarket() {
     return page(v.market.name, pts(v.points),
       h('div',{style:marketMuted}, 'Run by ' + v.market.owner_name), marketPlaces(v.locations),
       v.blocked ? h('div',{class:'card',style:{margin:'12px 0'}}, h('div',{class:'card-body',style:{fontWeight:600}}, v.blocked)) : null,
-      h('div',{style:{marginTop:'14px'}}, marketByCategory(v.listings, card, 'Nothing for sale right now.')),
+      v.blocked && !v.mine ? null : h('div',{style:{marginTop:'14px'}}, marketByCategory(v.listings, card, 'Nothing for sale right now.')),
       h('div',{style:Object.assign({marginTop:'14px'},marketMuted)}, 'Bought fish can be sold, cut up or crafted with, but they can\'t be trophies.'));
   }
 
@@ -1512,8 +1521,7 @@ function renderMarket() {
     return page('Markets', null, dir.length ? h('div',{class:'card-grid'}, ...dir.map(m => h('div',{class:'card'}, h('div',{class:'card-body'},
       h('div',{style:{fontSize:'16.5px',fontWeight:700}}, m.name),
       h('div',{style:marketMuted}, `${m.owner_name} · ${m.listing_count} listing${m.listing_count == 1 ? '' : 's'}`),
-      marketPlaces(m.locations),
-      h('button',{class:'btn btn-primary btn-sm',style:{marginTop:'10px'},onClick:()=>openMarket(m.id)},'Look around')))))
+      marketPlaces(m.locations)))))
       : spotCard('No markets yet', h('div',{style:marketMuted},'Nobody has anything for sale right now.')));
   }
 
@@ -1558,7 +1566,7 @@ function renderMarket() {
       h('div',{style:{display:'flex',gap:'6px',margin:'12px 0',flexWrap:'wrap'}},
         spotBadge(open?'OPEN':'CLOSED', open?'var(--success)':'var(--danger)', open?'var(--success-soft)':'var(--danger-soft)'),
         h('button',{class:'btn btn-secondary btn-sm',onClick:()=>marketDo('web_market_save',{is_open:open?'0':'1'})}, open?'Close for now':'Open'),
-        h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openMarket(m.id)},'See it as a visitor')),
+        state.popup ? null : h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openMarket(m.id)},'See it as a visitor')),
       marketPlaces(d.locations)),
     spotCard('On sale', marketByCategory(d.listings, listed, 'Nothing yet. Add something from your inventory below.')),
     spotCard('Add from your inventory', marketByCategory(d.inventory, mine, 'You have nothing to sell yet. Go fishing!')),
@@ -2733,7 +2741,7 @@ function render() {
         onClick:()=>setPage(k)
       },l))
     );
-    const content = h('div',{class:'main-content'}, embedNav, pageRenderer());
+    const content = h('div',{class:'main-content'}, state.popup ? null : embedNav, pageRenderer());
     app.appendChild(content);
   } else {
     // Normal desktop mode
@@ -2778,6 +2786,7 @@ function render() {
   if (tokenId && sig) {
     // Store credentials for all subsequent API calls
     embedAuth = { tokenId, sig, ts: ts || '0' };
+    state.popup = params.get('popup') === '1';
 
     // Show loading instead of login form while we auto-authenticate
     state.loading = true;

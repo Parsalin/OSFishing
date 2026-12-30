@@ -3,7 +3,7 @@
 // ============================================================
 // Lays out the minimal bar HUD described in lsl/Textures/HUD/BUILD.md.
 //
-// 1. Rez 15 cubes and link them into one object (root + 14 children).
+// 1. Rez 18 cubes and link them into one object (root + 17 children).
 //    Prims already named after a row below keep that job wherever they sit
 //    in the link order; unnamed cubes get the remaining rows.
 // 2. Put every hud_*.png texture and FishingHUD.lsl in the ROOT prim.
@@ -54,6 +54,9 @@ list PRIMS = [
     "PanelClose",        32,  32,  -198,  574, 2, "hud_icons",              8,
     "PanelOpen",         32,  32,  -160,  574, 2, "hud_icons",              9,
     "PanelSwap",         72,  36,  -100,  574, 2, "hud_buttons",            6,
+    "PopupBack",        480, 450,     0,  330, 4, "hud_popup_back",        -1,
+    "PopupMedia",       464, 392,     0,  309, 5, "hud_media_loading",     -1,
+    "PopupClose",        32,  32,  -212,  522, 6, "hud_icons",              8,
     "TutorialText",      10,  10,  -300,   10, 1, "clear",                 -1,
     "TutorialPointer",   60,  60,     0,  -60, 3, "hud_icons",             10
 ];
@@ -64,7 +67,8 @@ list EXTRA_TEXTURES = ["hud_media_unavailable"];
 
 // Names the HUD script stores built sizes/positions under (cleared on rebuild).
 list REMEMBERED = ["HUD_Track", "HUD_Meter", "HUD_Fish", "HUD_Text", "PanelBack", "PanelMedia",
-                   "PanelClose", "PanelOpen", "PanelSwap", "TutorialPointer"];
+                   "PanelClose", "PanelOpen", "PanelSwap", "PopupBack", "PopupMedia", "PopupClose",
+                   "TutorialPointer"];
 
 // ---------------------------------------------------------------------------
 
@@ -213,7 +217,7 @@ build()
 
         // Media survives everything else; clear it from the panel prims only
         // (each media call pauses the script about a second).
-        if (name == "PanelBack" || name == "PanelMedia")
+        if (name == "PanelBack" || name == "PanelMedia" || name == "PopupMedia")
         {
             integer sides = llGetLinkNumberOfSides(link);
             integer f;
