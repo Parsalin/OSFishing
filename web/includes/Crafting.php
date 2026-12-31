@@ -232,7 +232,7 @@ class Crafting
         if (!$ids) json_error('Choose a fish first.');
         if (count($ids) > self::MAX_CHOP) json_error('Chop at most ' . self::MAX_CHOP . ' fish at once.');
 
-        return self::transact(function (\PDO $pdo) use ($pid, $ids) {
+        return self::withQuests($pid, 'chop', self::transact(function (\PDO $pdo) use ($pid, $ids) {
             $in = implode(',', $ids);
             $s = $pdo->prepare("
                 SELECT pf.id, pf.weight, pf.rarity_id, fs.min_weight, fs.max_weight, fs.craft_part, sp.water_type_id
@@ -274,7 +274,7 @@ class Crafting
                 $got[] = ['name' => $name, 'qty' => $qty, 'grade' => (int)$grade, 'special' => false];
             }
             return ['got' => $got, 'message' => count($fish) === 1 ? 'Chopped 1 fish' : 'Chopped ' . count($fish) . ' fish'];
-        });
+        }), count($ids));
     }
 
     // ═══════════════════════════════════════
@@ -309,7 +309,7 @@ class Crafting
         $recipe = $recipeId ? self::RECIPES[$recipeId] : null;
         $result = $recipe ? self::result($recipe, $grade) : ['type' => 'bait', 'name' => 'Mush', 'qty' => self::MUSH_AMOUNT];
 
-        return self::transact(function (\PDO $pdo) use ($pid, $keys, $grades, $recipeId, $recipe, $result) {
+        return self::withQuests($pid, 'make', self::transact(function (\PDO $pdo) use ($pid, $keys, $grades, $recipeId, $recipe, $result) {
             // Taken first: "needs better parts" is only for someone holding them.
             foreach ($keys as $n => $key) self::take($pdo, $pid, $key, $grades[$n]);
             if (!$result) self::fail($pdo, 'These belong together, but the parts aren\'t good enough. Try better ones. Nothing was used up.', 409);
@@ -340,7 +340,16 @@ class Crafting
                 'clue' => $recipe ? '' : self::clue($pid, $keys),
                 'message' => $recipe ? ($new ? "New recipe! You made {$what}." : "Made {$what}") : "That turned into {$what}.",
             ];
-        });
+        }), $recipe ? 1 : 0);
+    }
+
+    /** Count this for quests; a finished one is told in the same message. */
+    private static function withQuests(int $pid, string $type, array $res, int $n): array {
+        if ($n < 1) return $res;
+        try {
+            foreach (Quest::trackCraft($pid, $type, $n) as $msg) $res['message'] .= '. ' . trim($msg);
+        } catch (\Throwable $e) { error_log('Quest craft error: ' . $e->getMessage()); }
+        return $res;
     }
 
     /** A hint after a wrong mix. Recipes they already know don't count: that would send them round in circles. */

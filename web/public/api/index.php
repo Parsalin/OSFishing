@@ -843,9 +843,16 @@ try {
             json_success($result);
 
         // ── Web: quest log ──
+        // The whole Quests page. 'paid' = rewards that were still waiting.
+        case 'web_quests':
+            $player = AuthEmbed::requireWeb();
+            $paid = Quest::settle((int)$player['id']);
+            json_success(Quest::overview((int)$player['id'], (int)$player['level']) + ['paid' => $paid]);
+
         case 'web_quest_active':
             $player = AuthEmbed::requireWeb();
-            json_success(['quests' => Quest::getActive((int)$player['id'])]);
+            $paid = Quest::settle((int)$player['id']);
+            json_success(['quests' => Quest::getActive((int)$player['id']), 'paid' => $paid]);
 
         case 'web_quest_available':
             $player = AuthEmbed::requireWeb();

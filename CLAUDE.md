@@ -260,10 +260,15 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
 ## Game features
 
 ### Quests
-- One-time quests (12 original)
-- 20 tiered daily quests across 4 groups (5 tiers each): daily_catch, big_fish, rare_haul, bait_collector
-- 4 weekly quests
-- Group-aware repeatables: accepting any tier of a daily blocks all other tiers in same group
+- `includes/Quest.php`, modelled on Fertility. `quests.kind`: **board** (shared,
+  `quest_board`; a taken slot rerolls, all change each UTC day, 5 at once, rests
+  3 days), **daily** (2) / **weekly** (1) picked per player from
+  `player_quests.period_key`, **chain** (`chain_id`/`chain_order`, names in
+  `Quest::CHAINS`; finishing a step starts the next)
+- Rewards are paid on finishing (`Quest::finish`); nothing is claimed. The HUD's
+  `ready_to_claim` flag now only means "show this message"
+- `quest_requirements`: `track_type` catch/gather/chop/make, `distinct_species`
+- Quest text must not name a fish the player may not know (`FishJournal::knows`)
 
 ### Buffs
 - 9 types: Chum (+25% bite), Lure Oil (+15% rarity), Growth Tonic (+20% weight), Angler's Blessing (+25% XP), Treasure Scent (+50% junk), Calm Waters (-20% fight), Bait Saver (25% save), Double Hook (30% double), Golden Hour (+10% all)
@@ -465,7 +470,7 @@ After making changes, always:
   designed in `docs/AUDIT.md` and need a decision + in-world testing.
 - Tournaments have no admin UI yet (API: `admin_tournament_create/end/delete`).
 - World events (admin-toggle double XP, rare spawns)
-- More quests (seasonal, chains, achievements)
+- More quests (seasonal, achievements)
 - Hover popup on map dots with hop links inline
 - Loot table for gather points (multiple bait types per spot)
 - Particle effects in priority order:

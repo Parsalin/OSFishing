@@ -22,6 +22,10 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-quest-board', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'Quests work in a new way. Two daily quests and one weekly are picked for you, and there is a board everyone shares: take a quest and a new one goes up in its place. The older quests are now stories, told step by step, and finishing one starts the next. Rewards are paid the moment you finish, with nothing to claim. Some quests now count bait you gather, fish you chop or things you make. Any daily or weekly you had already started has one more week.'],
+        ['id' => '2026-12-31-quest-counting', 'date' => '2026-12-31', 'type' => 'fixed',
+         'text' => 'Two quests counted the wrong thing: Worm Farmer counted fish instead of bait, and Species Sampler counted the same fish twice.'],
         ['id' => '2026-12-31-where-to-fish-grids', 'date' => '2026-12-31', 'type' => 'fixed',
          'text' => 'WonderVerse was listed twice on Where to fish. It is one entry now, with all its spots.'],
         ['id' => '2026-12-31-new-website', 'date' => '2026-12-31', 'type' => 'new',

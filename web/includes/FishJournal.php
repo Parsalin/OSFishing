@@ -196,6 +196,18 @@ class FishJournal
         return $out;
     }
 
+    /** Has this player caught, bought or always known this fish? */
+    public static function knows(int $playerId, int $fishId): bool
+    {
+        static $seen = [];
+        if (!isset($seen[$playerId])) {
+            $pdo = db();
+            $seen[$playerId] = self::caught($pdo, $playerId) + self::bought($pdo, $playerId);
+            foreach (self::species($pdo) as $id => $f) if (in_array($f['name'], self::STARTERS, true)) $seen[$playerId][$id] = true;
+        }
+        return isset($seen[$playerId][$fishId]);
+    }
+
     // ── Helpers ──
 
     private static function species(PDO $pdo): array

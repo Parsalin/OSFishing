@@ -346,10 +346,10 @@ const state = {
   restoring: false, wantLogin: false,   // checking the session cookie; came here to log in
   // Data from server
   player: null, profile: null, fishInventory: [], baitInventory: [], ownedRods: [],
-  quests: { active: [], available: [], completed: [] },
+  quests: { active: [], available: [], completed: [], page: null },
   shop: { bait: [], rods: [] }, leaderboards: {}, collection: null, catchLog: [], titles: [],
   // UI
-  fishFilter: 'all', fishSort: 'caught_at', questTab: 'active', shopTab: 'bait', leaderboardTab: 'biggest',
+  fishFilter: 'all', fishSort: 'caught_at', shopTab: 'bait', leaderboardTab: 'biggest',
   pairedDevices: [], pairingCode: '',
   mySpots: [], spotStats: { used: 0, limit: 3 }, spotLeaderboard: [],
   spotId: 0, spotDetail: null, spotError: '', spotNameDraft: null, spotDeleteArmed: false,
@@ -496,6 +496,7 @@ async function loadDashboard() {
   if (v.success) state.quests.available = v.quests || [];
   if (c.success) state.collection = c;
   state.homeReady = q.success && v.success;
+  if (q.paid && q.paid.length) showToast(q.paid.join('\n'));
   render();
 }
 async function loadFishInventory() {
@@ -509,14 +510,16 @@ async function loadBaitInventory() {
   render();
 }
 async function loadQuests() {
-  const [a, v, c] = await Promise.all([api('web_quest_active'), api('web_quest_available'), api('web_quest_completed')]);
-  if (a.success) state.quests.active = a.quests || [];
-  if (v.success) state.quests.available = v.quests || [];
+  const [r, c] = await Promise.all([api('web_quests'), api('web_quest_completed')]);
+  if (r.success) {
+    state.quests.page = r;
+    const all = [...r.taken, ...r.today, ...r.week, ...r.board, ...r.chains.flatMap(c => c.steps)];
+    state.quests.active = all.filter(q => q.status === 'active');
+    state.quests.available = all.filter(q => q.status === 'open');
+    try { localStorage.setItem('osf_quests_seen', utcDay()); } catch (e) {}
+    if (r.paid.length) showToast(r.paid.join('\n'));
+  } else if (r.error) showToast(r.error, true);
   if (c.success) state.quests.completed = c.quests || [];
-  // If user has no active quests, default to the available tab so they can pick one
-  if ((state.quests.active || []).length === 0 && state.questTab === 'active') {
-    state.questTab = 'available';
-  }
   render();
 }
 async function loadShop() {
@@ -888,20 +891,10 @@ async function acceptQuest(questId) {
   else showToast(r.error, true);
 }
 
-async function abandonQuest(playerQuestId) {
-  if (!confirm('Abandon this quest? Fish will be returned.')) return;
-  const r = await api('web_quest_abandon', { player_quest_id: String(playerQuestId) });
+async function abandonQuest(q) {
+  if (!confirm('Give up "' + q.title + '"? Its progress is lost.')) return;
+  const r = await api('web_quest_abandon', { player_quest_id: String(q.player_quest_id) });
   if (r.success) { showToast(r.message); loadQuests(); }
-  else showToast(r.error, true);
-}
-
-async function claimQuest(playerQuestId) {
-  const r = await api('web_quest_claim', { player_quest_id: String(playerQuestId) });
-  if (r.success) {
-    showToast(r.message);
-    if (r.rewards && r.rewards.length) showToast('Rewards: ' + r.rewards.join(', '));
-    loadQuests(); loadDashboard();
-  }
   else showToast(r.error, true);
 }
 
@@ -990,7 +983,7 @@ function renderTop(clear) {
   const items = member
     ? SECTIONS.map(([k, label, pages]) => [k, label, pages[0][0]])
     : [['map','Where to fish','map'],['help','Guide','help'],['changelog','Change log','changelog']];
-  const badge = k => k==='quests' && questReady() ? h('span',{class:'dot',title:'A quest is ready to claim'})
+  const badge = k => k==='quests' && questReady() ? h('span',{class:'dot',title:'New quests today'})
     : k==='community' && state.changelogUnseen > 0 ? h('span',{class:'dot',title:'New in the change log'}) : null;
   const p = state.player || {};
   return h('header',{class:'top'+(clear?' clear':'')},h('div',{class:'wrap'},
@@ -1104,7 +1097,7 @@ function renderLogin() {
 const SEARCH_PAGES = [
   ['My catch','fish','sell fish inventory points money'],['Journal','journal','fish species collection rumor study'],
   ['Where to fish','map','grid map region spot pond river lake ocean teleport hop'],['Trophies','trophy','plaque wall'],
-  ['Catch log','log','history'],['My spots','myspots','own land spot'],['Quests','quests','daily weekly reward'],
+  ['Catch log','log','history'],['My spots','myspots','own land spot'],['Quests','quests','daily weekly reward board story'],
   ['Tackle','tackle','bait line equip buffs'],['Shop','shop','buy bait line rod buff'],['Rods','rods','rod looks'],
   ['Leaderboards','leaderboards','ranks biggest most top'],['Change log','changelog','news updates'],
   ['Account settings','settings','password avatar pair hud title tutorial log out'],
@@ -1151,7 +1144,12 @@ function showHits() {
 // PAGE: HOME
 // ═══════════════════════════════════════════════
 function questDone(q) { const p = q.progress||[]; return p.length > 0 && p.every(r => Number(r.current_count) >= Number(r.required_qty)); }
-function questReady() { return (state.quests.active||[]).some(questDone); }
+function utcDay() { return new Date().toISOString().slice(0,10); }
+// New dailies since this player last looked at the Quests page.
+function questReady() {
+  let seen = ''; try { seen = localStorage.getItem('osf_quests_seen'); } catch (e) {}
+  return seen !== utcDay() && (state.quests.available||[]).some(q => q.kind === 'daily');
+}
 function questCounts(q) {
   const p = q.progress||[];
   return [p.reduce((s,r)=>s+Math.min(Number(r.current_count),Number(r.required_qty)),0), p.reduce((s,r)=>s+Number(r.required_qty),0)];
@@ -1160,8 +1158,6 @@ function questCounts(q) {
 // The one thing to do now: [heading, one line, button, action].
 function nextStep() {
   const pr = state.profile||{}, p = state.player, active = state.quests.active||[], open = state.quests.available||[];
-  const done = active.find(questDone);
-  if (done) return ['Collect your reward', `You finished ${done.title}.`, 'Claim it', () => claimQuest(done.id)];
   if (!pr.equipped_bait || Number(pr.equipped_bait.quantity) < 1)
     return ['Put some bait on', 'Nothing bites on an empty hook.', 'Choose bait', () => setPage('tackle')];
   if (!p.total_catches) return ['Catch your first fish', 'Go to a fishing spot, click it, and press FISH on your HUD.', 'Find a spot', () => setPage('map')];
@@ -1360,10 +1356,11 @@ const GUIDE = [
     'Follow the rumors. Some fish keep to certain hours or seasons.',
     'Catch the same fish a few times and you have studied it.',
     ...(state.marketsOn ? ['A bought fish shows you its name and weight. The rest you learn by catching one.'] : []))],
-  ['quests','Quests','daily weekly reward claim', () => li(
-    'Accept one on the Quests page. It counts by itself while you fish.',
-    'Claim the reward when it is done.',
-    'Daily and weekly quests come back.')],
+  ['quests','Quests','daily weekly reward board story chain', () => li(
+    'Accept one on the Quests page. It counts by itself, and pays the moment you finish.',
+    'Two daily quests and one weekly are picked just for you.',
+    'The board is shared. Take a quest and a new one goes up in its place.',
+    'Stories go step by step. Finish one and the next begins.')],
   ['prep','Prep table','craft chop mix parts mush recipe butcher', () => li(
     'Sit at a prep table with your HUD on.',
     'Chop fish into parts. Rarer and bigger fish give better ones.',
@@ -1531,120 +1528,57 @@ function renderRodGallery() {
 // ═══════════════════════════════════════════════
 // PAGE: QUESTS
 // ═══════════════════════════════════════════════
+function questCard(q) {
+  const lvl = state.player ? Number(state.player.level) : 1;
+  const foot = q.status === 'open' ? h('button',{class:'btn btn-primary btn-sm',onClick:()=>acceptQuest(q.id)},'Accept')
+    : q.status === 'active' ? h('button',{class:'link',onClick:()=>abandonQuest(q)},'Give up')
+    : h('span',{style:{color:'var(--text-secondary)'}},{
+        done: 'Done', level: `Opens at level ${q.min_level}`, later: 'After the step before it',
+        full: 'Your list is full', resting: `Back ${fmtDay(q.back_on)}` }[q.status] || '');
+  const dim = !['open','active'].includes(q.status);
+  return h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',gap:'8px',height:'100%'}},
+    h('h3',{class:'h3',style:{color:dim?'var(--text-secondary)':''}},(q.status==='done'?'✓ ':'')+q.title),
+    h('p',{style:{color:'var(--text-secondary)',flex:1}},q.description),
+    ...q.progress.map(r => h('div',null,
+      h('div',{style:{display:'flex',justifyContent:'space-between',gap:'12px'}},h('span',null,r.req_description),h('b',null,`${r.current_count}/${r.required_qty}`)),
+      progressBar(r.current_count, r.required_qty, 8, r.is_complete==1?'var(--success)':'var(--info)'))),
+    q.status === 'done' ? null : h('div',{style:{display:'flex',flexWrap:'wrap'}},...q.rewards.map(r=>h('span',{class:'reward-tag success'},r))),
+    h('div',null,foot)));
+}
+function timeLeft(s) {
+  const m = Math.max(0, Math.round((utcDate(s) - Date.now()) / 60000));
+  return m < 60 ? `${m} min left` : m < 2880 ? `${Math.round(m/60)} hours left` : `${Math.round(m/1440)} days left`;
+}
+
 function renderQuests() {
-  const tab = state.questTab;
-  const activeQuests = state.quests.active || [];
-  const availableQuests = state.quests.available || [];
-
-  // Compute indicators
-  const claimable = activeQuests.filter(q=>{
-    const p = q.progress||[];
-    return p.length > 0 && p.every(pr=>Number(pr.current_count)>=Number(pr.required_qty));
-  });
-  const hasClaimable = claimable.length > 0;
-  const hasAvailable = availableQuests.length > 0;
-
-  const tabBar = h('div',{class:'tab-bar'},
-    h('button',{class:'tab-btn'+(tab==='active'?' active':''),onClick:()=>{state.questTab='active';render();}},
-      'Active ('+activeQuests.length+')',
-      hasClaimable ? h('span',{style:{color:'var(--gold)',fontWeight:900,marginLeft:'4px'}},'!') : null
-    ),
-    h('button',{class:'tab-btn'+(tab==='available'?' active':''),onClick:()=>{state.questTab='available';render();}},
-      'Available',
-      hasAvailable ? h('span',{style:{color:'var(--gold)',fontWeight:900,marginLeft:'4px'}},'?') : null
-    ),
-    h('button',{class:'tab-btn'+(tab==='completed'?' active':''),onClick:()=>{state.questTab='completed';render();}},'Completed')
-  );
-
-  // Sort active quests: claimable first
-  const sortedActive = [...activeQuests].sort((a,b)=>{
-    const aDone = (a.progress||[]).length>0 && (a.progress||[]).every(p=>Number(p.current_count)>=Number(p.required_qty));
-    const bDone = (b.progress||[]).length>0 && (b.progress||[]).every(p=>Number(p.current_count)>=Number(p.required_qty));
-    return bDone - aDone;
-  });
-
-  // ── Helpers ──
-  function repeatBadge(q) {
-    if (q.is_daily || q.repeat_type === 'daily')
-      return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--info-soft)',color:'var(--info)',marginRight:'6px'}},'DAILY');
-    if (q.is_weekly || q.repeat_type === 'weekly')
-      return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)',marginRight:'6px'}},'WEEKLY');
-    return null;
-  }
-  function questCardStyle(q) {
-    if (q.is_daily || q.repeat_type === 'daily')
-      return {marginBottom:'14px'};
-    if (q.is_weekly || q.repeat_type === 'weekly')
-      return {marginBottom:'14px'};
-    return {marginBottom:'14px'};
-  }
-  function tierBadge(q) {
-    if (!q.quest_tier || q.quest_tier < 2) return null;
-    return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)',marginRight:'4px'}},'T'+q.quest_tier);
-  }
-
-  let content;
-  if (tab === 'active') {
-    const qs = sortedActive;
-    content = qs.length ? qs.map(q => {
-      const progress = q.progress || [];
-      const allDone = progress.length > 0 && progress.every(pr => Number(pr.current_count) >= Number(pr.required_qty));
-      return h('div',{class:'card',style:{...questCardStyle(q),border:allDone?'2px solid var(--btn-bg)':''}},h('div',{class:'card-body'},
-        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'10px'}},
-          h('div',null,
-            h('div',{style:{display:'flex',alignItems:'center',gap:'4px',marginBottom:'4px'}},
-              repeatBadge(q), tierBadge(q),
-              h('span',{style:{fontSize:'var(--f4)',fontWeight:700}},q.title)
-            ),
-            h('div',{style:{fontSize:'var(--f3)',color:'var(--text-secondary)'}},q.description)
-          ),
-          h('div',{style:{display:'flex',gap:'6px'}},
-            allDone ? h('button',{class:'btn btn-primary btn-sm',style:{fontWeight:700},onClick:()=>claimQuest(q.id)},'✨ Claim!') : null,
-            h('button',{class:'btn btn-danger btn-sm',onClick:()=>abandonQuest(q.id)},'Abandon')
-          )
-        ),
-        ...progress.map(pr=>h('div',{style:{marginBottom:'8px'}},
-          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'4px'}},
-            h('span',null,pr.req_description || pr.fish_name || 'Requirement'),
-            h('span',{style:{fontWeight:700,color:Number(pr.current_count)>=Number(pr.required_qty)?'var(--success)':''}},`${pr.current_count} / ${pr.required_qty}`)
-          ),
-          progressBar(pr.current_count, pr.required_qty, 8, Number(pr.current_count)>=Number(pr.required_qty)?'var(--success)':'var(--info)')
-        )),
-        q.rewards ? h('div',{style:{display:'flex',gap:'6px',marginTop:'12px',flexWrap:'wrap'}},...(Array.isArray(q.rewards)?q.rewards:[]).map(r=>h('span',{class:'reward-tag accent'},typeof r==='string'?r:r.description||'Reward'))) : null
-      ));
-    }) : [emptyMsg('No active quests')];
-  } else if (tab === 'available') {
-    const lvl = state.player ? state.player.level : 1;
-    const card = q => h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',gap:'8px',height:'100%'}},
-      h('h3',{class:'h3'},q.title),
-      h('p',{style:{color:'var(--text-secondary)',flex:1}},q.description),
-      q.rewards ? h('div',{style:{display:'flex',flexWrap:'wrap'}},...(Array.isArray(q.rewards)?q.rewards:[]).map(r=>h('span',{class:'reward-tag success'},typeof r==='string'?r:r.description||'Reward'))) : null,
-      h('div',null,h('button',{class:'btn btn-primary btn-sm',disabled:lvl<q.min_level,onClick:()=>acceptQuest(q.id)}, lvl<q.min_level?`Level ${q.min_level}`:'Accept'))));
-    const kind = q => q.is_daily||q.repeat_type==='daily' ? 0 : q.is_weekly||q.repeat_type==='weekly' ? 1 : 2;
-    content = availableQuests.length ? ['Today','This week','Any time'].map((name,i) => {
-      const qs = availableQuests.filter(q => kind(q) === i);
-      return qs.length ? h('section',{class:'water'},h('div',{class:'water-head'},h('h2',{class:'h2'},name)),h('div',{class:'card-grid'},...qs.map(card))) : null;
-    }) : [emptyMsg('No quests for you right now')];
-  } else {
-    const qs = state.quests.completed || [];
-    content = qs.length ? [h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
-      h('thead',null,h('tr',null,h('th',null,'Quest'),h('th',null,'Type'),h('th',null,'Times'),h('th',null,'Last Completed'))),
-      h('tbody',null,...qs.map(q=>h('tr',null,
-        h('td',{style:{fontWeight:600}},
-          h('div',{style:{display:'flex',alignItems:'center',gap:'4px'}},
-            repeatBadge(q), q.title
-          )
-        ),
-        h('td',null,q.repeat_type==='daily'?'Daily':q.repeat_type==='weekly'?'Weekly':'One-time'),
-        h('td',{style:{fontWeight:700,color:'var(--accent)',textAlign:'center'}},
-          (q.repeat_type && q.repeat_type !== 'none' && q.times_completed > 1)
-            ? '×'+q.times_completed : '—'
-        ),
-        h('td',{style:{color:'var(--text-muted)',fontSize:'var(--f2)'}},q.completed_at ? fmtTime(q.completed_at) : '—')
-      )))
-    )))] : [emptyMsg('No completed quests yet')];
-  }
-  return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Quests')),tabBar,...content);
+  const d = state.quests.page;
+  if (!d) return loadingMsg();
+  const part = (name, note, qs) => qs.length ? h('section',{class:'water'},
+    h('div',{class:'water-head'},h('h2',{class:'h2'},name),note ? h('span',null,note) : null),
+    h('div',{class:'card-grid'},...qs.map(questCard))) : null;
+  // A story shows only its current step; the rest is inside.
+  const story = c => {
+    const now = c.steps.find(q => q.status !== 'done');
+    return h('div',{style:{marginBottom:'14px'}},
+      fold('chain-'+c.id, `${c.title}: ${now ? `${c.done} of ${c.steps.length} done` : 'finished'}`,
+        h('p',{style:{color:'var(--text-secondary)',marginBottom:'14px'}},c.summary),
+        h('div',{class:'card-grid'},...c.steps.map(questCard))));
+  };
+  const steps = d.chains.map(c => c.steps.find(q => q.status === 'active') || c.steps.find(q => q.status === 'open')).filter(Boolean);
+  const done = state.quests.completed || [];
+  return h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'Quests')),
+    part('You are on', '', [...d.taken, ...steps.filter(q => q.status === 'active')]),
+    part('Today', timeLeft(d.day_ends), d.today),
+    part('This week', timeLeft(d.week_ends), d.week),
+    part('The board', 'Shared by everyone', d.board),
+    h('section',{class:'water'},
+      h('div',{class:'water-head'},h('h2',{class:'h2'},'Stories'),h('span',null,'Step by step, at your own pace')),
+      ...d.chains.map(story)),
+    done.length ? fold('quests-done', `Finished (${done.length})`, h('div',{class:'table-wrap'},h('table',null,
+      h('thead',null,h('tr',null,h('th',null,'Quest'),h('th',null,'Times'),h('th',null,'Last time'))),
+      h('tbody',null,...done.map(q=>h('tr',null,h('td',null,q.title),h('td',null,String(q.times_completed||1)),h('td',null,q.completed_at ? fmtDay(q.completed_at) : '')))))))
+      : null);
 }
 
 // ═══════════════════════════════════════════════
