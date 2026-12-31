@@ -13,12 +13,15 @@
  *  - A bought fish is no exception: its notes stay rumors, because they give
  *    away water and bait, and its page never shows those.
  *  - A bait outside OPEN_BAITS is only named to a player who has had it.
- *  - Notes can't be traded or given away. Guilds will later let a member
+ *  - Notes can't be traded or given away. The daily tip is the one way to pass
+ *    something on: a fisher tells a lower-level one fishing at the same spot
+ *    one thing they know themselves. The game picks what. Guilds will later let a member
  *    share one they found that day, by choice; hence found_at and source.
  */
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/FishJournal.php';
+require_once __DIR__ . '/PairingAuth.php';
 
 class Lore
 {
@@ -43,6 +46,12 @@ class Lore
 
     /** A rumor only brags about a fish that can reach this many lbs. */
     const BIG = 10;
+
+    /** Two people are fishing together when both last cast at the same spot within this many minutes. */
+    const TOGETHER_MIN = 30;
+
+    /** Tips one player can be given in a day, from different people. */
+    const TIPS_TAKEN = 3;
 
     /** What the HUD says. It has room for one short line. */
     const FOUND = [
@@ -108,7 +117,7 @@ class Lore
             $pdo->beginTransaction();
             // One find at a time per player, so the daily limit holds.
             $pdo->prepare('SELECT id FROM players WHERE id = :p FOR UPDATE')->execute([':p' => $playerId]);
-            $st = $pdo->prepare('SELECT COUNT(*) FROM player_lore WHERE player_id = :p AND found_at >= UTC_DATE()');
+            $st = $pdo->prepare('SELECT COUNT(*) FROM player_lore WHERE player_id = :p AND found_at >= UTC_DATE() AND from_player_id IS NULL');
             $st->execute([':p' => $playerId]);
             $pick = (int)$st->fetchColumn() < self::PER_DAY ? self::pick($pdo, $playerId, $onlyFish, $water) : null;
             if ($pick) {
@@ -129,14 +138,124 @@ class Lore
         $st = $pdo->prepare("
             SELECT COUNT(*) FROM catch_log
              WHERE player_id = :p
-               AND caught_at > COALESCE((SELECT MAX(found_at) FROM player_lore WHERE player_id = :p2), '2000-01-01')
+               AND caught_at > COALESCE((SELECT MAX(found_at) FROM player_lore WHERE player_id = :p2 AND from_player_id IS NULL), '2000-01-01')
         ");
         $st->execute([':p' => $playerId, ':p2' => $playerId]);
         return (int)$st->fetchColumn() >= self::SURE_AFTER;
     }
 
-    /** Choose something this player doesn't know yet, or null when there is nothing left to tell. */
-    private static function pick(PDO $pdo, int $playerId, ?array $onlyFish, ?int $water): ?array {
+    // ═══════════════════════════════════════
+    // THE DAILY TIP
+    // ═══════════════════════════════════════
+
+    /** Who this player could give today's tip to: ['spot_id' =>, 'people' => [id, name, level]]. Empty when it is used. */
+    public static function tipFor(array $player): array {
+        $none = ['spot_id' => 0, 'people' => []];
+        $pdo  = db();
+        $pid  = (int)$player['id'];
+        if (self::tipUsed($pdo, $pid)) return $none;
+
+        // Everyone's last cast, if it was recent; then those at my spot.
+        $rows = $pdo->query('
+            SELECT c.player_id, c.spot_id, p.display_name, p.level, p.is_banned
+              FROM (SELECT MAX(id) AS id FROM fishing_casts GROUP BY player_id) last
+              JOIN fishing_casts c ON c.id = last.id
+              JOIN players p ON p.id = c.player_id
+             WHERE c.started_at >= UTC_TIMESTAMP() - INTERVAL ' . self::TOGETHER_MIN . ' MINUTE
+             ORDER BY p.level, c.id DESC
+        ')->fetchAll();
+        $spot = 0;
+        foreach ($rows as $r) if ((int)$r['player_id'] === $pid) $spot = (int)$r['spot_id'];
+        if (!$spot) return $none;
+
+        $people = [];
+        foreach ($rows as $r) {
+            if ((int)$r['spot_id'] !== $spot || (int)$r['level'] >= (int)$player['level'] || $r['is_banned']) continue;
+            $people[] = ['id' => (int)$r['player_id'], 'name' => $r['display_name'], 'level' => (int)$r['level']];
+        }
+        return ['spot_id' => $spot, 'people' => array_slice($people, 0, 8)];
+    }
+
+    /** Tell someone one thing you know and they don't. A tip that finds nothing to say isn't used up. */
+    public static function giveTip(array $player, int $toId): array {
+        $pdo  = db();
+        $pid  = (int)$player['id'];
+        if (self::tipUsed($pdo, $pid)) json_error('You have shared your tip for today. There is a new one tomorrow.', 409);
+        $tip  = self::tipFor($player);
+        $to   = array_values(array_filter($tip['people'], static fn($p) => $p['id'] === $toId))[0] ?? null;
+        if (!$to) json_error('You can only tell someone of a lower level who is fishing at your spot.', 409);
+        $st = $pdo->prepare('SELECT water_type_id FROM fishing_spots WHERE id = :s');
+        $st->execute([':s' => $tip['spot_id']]);
+        $water = (int)$st->fetchColumn();
+
+        $error = null;
+        $pick  = null;
+        $pdo->beginTransaction();
+        try {
+            // Both rows, always in the same order, so the limits hold and two tips can't deadlock.
+            $pdo->prepare('SELECT id FROM players WHERE id IN (:a, :b) ORDER BY id FOR UPDATE')->execute([':a' => $pid, ':b' => $toId]);
+            $st = $pdo->prepare('SELECT COUNT(*) FROM player_lore WHERE player_id = :p AND found_at >= UTC_DATE() AND from_player_id IS NOT NULL');
+            $st->execute([':p' => $toId]);
+            if (self::tipUsed($pdo, $pid)) {
+                $error = 'You have shared your tip for today. There is a new one tomorrow.';
+            } elseif ((int)$st->fetchColumn() >= self::TIPS_TAKEN) {
+                $error = $to['name'] . ' has heard enough tips for one day. Try someone else.';
+            } elseif (!($pick = self::pick($pdo, $toId, null, $water ?: null, self::knownBy($pdo, $pid)))) {
+                $error = 'You can\'t think of anything ' . $to['name'] . ' doesn\'t know. Catch more kinds of fish and you will have more to tell.';
+            } else {
+                $pdo->prepare("INSERT INTO player_lore (player_id, fish_id, topic, ref_id, source, from_player_id) VALUES (:p, :f, :t, :r, 'tip', :from)")
+                    ->execute([':p' => $toId, ':f' => $pick['fish_id'], ':t' => $pick['topic'], ':r' => $pick['ref_id'], ':from' => $pid]);
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+        if ($error) json_error($error, 409);
+
+        PairingAuth::pushToPlayer($toId, ['type' => 'announcement',
+            'message' => $player['display_name'] . ' told you about a fish! Read it in your journal.']);
+
+        // The teller knows this fish, so they see its name even when the other only got a rumor.
+        $f = FishJournal::species($pdo)[$pick['fish_id']];
+        return ['to' => $to['name'], 'fish' => $f['name'], 'rumor' => !(self::notes($toId, 1)[0]['fish'] ?? null)]
+             + self::words($f, $pick['topic'], $pick['ref_id'], self::baits($pdo, $toId), true);
+    }
+
+    private static function tipUsed(PDO $pdo, int $playerId): bool {
+        $st = $pdo->prepare('SELECT 1 FROM player_lore WHERE from_player_id = :p AND found_at >= UTC_DATE() LIMIT 1');
+        $st->execute([':p' => $playerId]);
+        return (bool)$st->fetchColumn();
+    }
+
+    /** What a player could truthfully tell someone about fish they have caught, as pick() keys. */
+    private static function knownBy(PDO $pdo, int $playerId): array {
+        $species = FishJournal::species($pdo);
+        $caught  = FishJournal::caught($pdo, $playerId);
+        $out = [];
+        foreach ($caught as $id => $mine) {
+            if (!isset($species[$id]) || $mine['times'] < FishJournal::studyAt($species[$id])) continue;
+            foreach (['hours', 'season', 'size', 'line'] as $t) $out["$id:$t:0"] = true;
+        }
+        $st = $pdo->prepare('SELECT DISTINCT fish_species_id, bait_used_id FROM catch_log WHERE player_id = :p AND bait_used_id IS NOT NULL');
+        $st->execute([':p' => $playerId]);
+        foreach ($st->fetchAll() as $r) $out["{$r['fish_species_id']}:bait:{$r['bait_used_id']}"] = true;
+        $st = $pdo->prepare('SELECT fish_id, topic, ref_id FROM player_lore WHERE player_id = :p');
+        $st->execute([':p' => $playerId]);
+        foreach ($st->fetchAll() as $r) if (isset($caught[(int)$r['fish_id']])) $out["{$r['fish_id']}:{$r['topic']}:{$r['ref_id']}"] = true;
+        return $out;
+    }
+
+    // ═══════════════════════════════════════
+    // CHOOSING
+    // ═══════════════════════════════════════
+
+    /**
+     * Choose something this player doesn't know yet, or null when there is
+     * nothing left to tell. $allowed (keys from knownBy) limits it to what
+     * someone else knows.
+     */
+    private static function pick(PDO $pdo, int $playerId, ?array $onlyFish, ?int $water, ?array $allowed = null): ?array {
         $st = $pdo->prepare('SELECT level FROM players WHERE id = :p');
         $st->execute([':p' => $playerId]);
         $level   = (int)$st->fetchColumn();
@@ -171,7 +290,7 @@ class Lore
             foreach (array_keys($baits[$id] ?? []) as $baitId) $options[] = ['bait', $baitId];
 
             foreach ($options as [$topic, $ref]) {
-                if (isset($have["$id:$topic:$ref"])) continue;
+                if (isset($have["$id:$topic:$ref"]) || ($allowed !== null && !isset($allowed["$id:$topic:$ref"]))) continue;
                 if (self::words($f, $topic, $ref, $baits, $known) === null) continue;
                 $pools[$known ? 'fact' : 'rumor'][$id][] = ['fish_id' => $id, 'topic' => $topic, 'ref_id' => $ref];
             }
@@ -205,7 +324,8 @@ class Lore
      */
     public static function notes(int $playerId, int $limit = 0, bool $forGroup = false): array {
         $pdo = db();
-        $st = $pdo->prepare('SELECT * FROM player_lore WHERE player_id = :p ORDER BY id DESC' . ($limit ? ' LIMIT ' . $limit : ''));
+        $st = $pdo->prepare('SELECT l.*, p.display_name AS from_name FROM player_lore l LEFT JOIN players p ON p.id = l.from_player_id
+                              WHERE l.player_id = :p ORDER BY l.id DESC' . ($limit ? ' LIMIT ' . $limit : ''));
         $st->execute([':p' => $playerId]);
         $rows = $st->fetchAll();
         if (!$rows) return [];
@@ -224,6 +344,7 @@ class Lore
             $out[] = $words + [
                 'fish'     => $known ? ['id' => $id, 'name' => $f['name']] : null,
                 'source'   => $r['source'],
+                'from'     => $r['from_name'],
                 'found_at' => $r['found_at'],
             ] + ($forGroup ? ['_fish_id' => $id] : []);
         }

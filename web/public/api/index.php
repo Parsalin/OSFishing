@@ -870,6 +870,13 @@ try {
             $player = AuthEmbed::requireWeb();
             json_success(['fish' => FishJournal::detail((int)$player['id'], (int)require_param('fish_id'))]);
 
+        // The daily tip: who I could tell something, and telling them (Lore.php).
+        case 'web_tip_people':
+            json_success(Lore::tipFor(AuthEmbed::requireWeb()));
+        case 'web_tip_give':
+            $player = AuthEmbed::requireWeb();
+            json_success(['told' => Lore::giveTip($player, (int)require_param('player_id'))]);
+
         // ── Web: bait inventory ──
         case 'web_bait_inventory':
             $player = AuthEmbed::requireWeb();

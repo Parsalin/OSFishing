@@ -493,6 +493,7 @@ async function api(action, params = {}) {
 // DATA LOADING
 // ═══════════════════════════════════════════════
 async function loadDashboard() {
+  loadTip();
   const [r, q, v, c] = await Promise.all([api('web_dashboard'), api('web_quest_active'), api('web_quest_available'), api('web_collection')]);
   if (r.success) {
     state.profile = r; state.player = r.player; state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
@@ -508,6 +509,21 @@ async function loadDashboard() {
   state.homeReady = q.success && v.success;
   if (q.paid && q.paid.length) showToast(q.paid.join('\n'));
   render();
+}
+// The daily tip (Lore.php): people of a lower level fishing at my spot now.
+async function loadTip() {
+  const r = await api('web_tip_people');
+  state.tip = r.success ? r : null;
+  if (r.success && r.people.length) render();
+}
+async function giveTip(id) {
+  if (state.tipBusy) return;
+  state.tipBusy = true; render();
+  const r = await api('web_tip_give', { player_id: String(id) });
+  state.tipBusy = false;
+  if (r.success) { state.told = r.told; state.tip = null; } else showToast(r.error || 'Could not share it', true);
+  render();
+  if (!r.success) loadTip();
 }
 async function loadFishInventory() {
   const r = await api('web_fish_inventory', { sort: state.fishSort, order: state.fishSort==='caught_at'?'DESC':'DESC', limit:'200' });
@@ -732,6 +748,7 @@ async function levelUpSpot(spotId) {
 function openSpot(spotId) { state.spotId = parseInt(spotId, 10) || 0; state.spotDetail = null; state.spotError = ''; setPage('spot'); }
 async function loadSpot() {
   if (!state.spotId) { state.spotError = 'No spot selected.'; render(); return; }
+  loadTip();
   const r = await api('web_spot_detail', { spot_id: String(state.spotId) });
   if (r.success) { state.spotDetail = r; state.spotError = ''; state.spotNameDraft = null; }
   else { state.spotDetail = null; state.spotError = r.error || 'Could not load this spot.'; }
@@ -1225,6 +1242,7 @@ function renderDashboard() {
     next ? h('section',{class:'next'},
       h('div',null,h('small',null,'Do this next'),h('h2',null,next[0]),h('p',null,next[1])),
       h('button',{class:'btn btn-primary btn-lg',onClick:next[3]},next[2])) : null,
+    renderTip(),
     h('div',{class:'grid'},
       box('On your rod','tackle','Change tackle',
         equipRow('Bait', bait ? `${bait.name}, ${bait.quantity} left` : 'None'),
@@ -1473,8 +1491,19 @@ function noteText(n) { return n.text + (n.utc ? ` (${n.utc.map(localHours).join(
 // In a list a note says which fish it is about; on the fish's own page it needn't.
 function noteRow(n, inList) {
   return h('div',{class:'note'}, h('p',null,noteText(n)),
-    h('div',{class:'s'}, `${NOTE_FROM[n.source]||'Found'}, ${fmtDay(n.found_at)}`, inList && !n.fish ? '. About a fish you have not caught' : null),
+    h('div',{class:'s'}, `${n.source==='tip' ? 'A tip from '+(n.from||'another fisher') : NOTE_FROM[n.source]||'Found'}, ${fmtDay(n.found_at)}`, inList && !n.fish ? '. About a fish you have not caught' : null),
     inList && n.fish ? h('button',{class:'link',onClick:()=>openFish(n.fish.id)},n.fish.name) : null);
+}
+// "Pass it on": nothing at all unless there is someone to tell, or you just did.
+function renderTip(spotId) {
+  const t = state.tip, told = state.told;
+  const box = (title, ...c) => h('section',{class:'card',style:{margin:'0 0 24px'}},h('div',{class:'card-body'},h('h2',{class:'h3',style:{marginBottom:'6px'}},title),...c));
+  if (told) return box(`You told ${told.to} about ${told.fish}`, h('p',null,h('i',null,noteText(told))),
+    h('p',{style:{color:'var(--text-secondary)',marginTop:'6px'}},(told.rumor ? `${told.to} has not caught one yet, so to them it is a rumor. ` : '')+'You will have another tip to share tomorrow.'));
+  if (!t || !t.people.length || (spotId && Number(spotId) !== t.spot_id)) return null;
+  return box('Pass it on', h('p',{style:{color:'var(--text-secondary)'}},'Once a day you can tell someone fishing with you something you know about a fish.'),
+    h('div',{style:{display:'flex',flexWrap:'wrap',gap:'10px',marginTop:'12px'}},...t.people.map(p =>
+      h('button',{class:'btn btn-secondary',disabled:state.tipBusy,onClick:()=>giveTip(p.id)},`Tell ${p.name}, level ${p.level}`))));
 }
 // The newest note in full, a few older ones folded away. Every note is also with its fish.
 function renderNotes(notes) {
@@ -1603,6 +1632,7 @@ const GUIDE = [
     'Follow the rumors. Some fish keep to certain hours or seasons.',
     'Catch the same fish a few times and you have studied it.',
     'Old notes turn up while you fish, gather bait or chop fish. Each one tells you something true.',
+    'Fishing with someone of a lower level? Once a day you can share a tip with them, on Home or on the spot\'s page.',
     ...(state.marketsOn ? ['A bought fish shows you its name and weight. The rest you learn by catching one.'] : []))],
   ['quests','Quests','daily weekly reward board story chain', () => li(
     'Accept one on the Quests page. It counts by itself, and pays the moment you finish.',
@@ -2618,7 +2648,7 @@ function renderSpot() {
   }
 
   return h('div',{class:'fade-in'},
-    header, h('div',{class:'two-col'}, location, level), events, stats, myFishCard, buffCard, settings, recentCard, junkCard
+    header, renderTip(s.id), h('div',{class:'two-col'}, location, level), events, stats, myFishCard, buffCard, settings, recentCard, junkCard
   );
 }
 
