@@ -86,7 +86,7 @@ const state = {
   fish: [], fishDetail: null,
   lines: [],
   baitTypes: [],
-  announcements: [],
+  announcements: [], news: null, newsEdit: null,
   affinities: [],
   questions: [], questionFilter: 'new',
   adminFaqs: [],
@@ -387,6 +387,43 @@ async function setAffinity(fishId, baitId, aff) {
   const r = await api('admin_set_affinity', { fish_id:String(fishId), bait_id:String(baitId), affinity:String(aff) });
   if (r.success) { toast('Affinity set'); loadAffinity(fishId); } else toast(r.error, true);
 }
+async function loadNews() {
+  const r = await api('news');
+  if (r.success) state.news = r.posts||[]; else toast(r.error, true);
+  render();
+}
+// The server can't resize pictures, so this does: at most 1400 px wide, JPEG.
+async function shrinkPicture(file) {
+  const img = await createImageBitmap(file), k = Math.min(1, 1400 / img.width);
+  const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok => c.toBlob(ok,'image/jpeg',0.82));
+}
+async function saveNews(then) {
+  const f = new FormData(), e = state.newsEdit;
+  f.append('action','admin_news_save'); f.append('id', String(e.id||0));
+  ['title','kind','body','try_page','picture_alt'].forEach(k => f.append(k, e[k]||''));
+  if (e.remove) f.append('remove_picture','1');
+  try {
+    if (e.file) f.append('picture', await shrinkPicture(e.file), 'picture.jpg');
+  } catch (err) { toast('That picture could not be read', true); return; }
+  let r;
+  try { r = await (await fetch(API,{method:'POST',credentials:'include',body:f})).json(); } catch (err) { r = { error:'Connection failed' }; }
+  if (!r.success) { toast(r.error, true); return; }
+  if (then === 'publish') r = await api('admin_news_publish', { id:String(r.id), published:'1' });
+  toast(r.success ? r.message : r.error, !r.success);
+  state.newsEdit = null; loadNews();
+}
+async function newsAct(action, p, params) {
+  if (action === 'admin_news_delete' && !confirm('Delete "' + p.title + '"?')) return;
+  const r = await api(action, { id:String(p.id), ...(params||{}) });
+  toast(r.success ? r.message : r.error, !r.success); loadNews();
+}
+async function editNews(id) {
+  if (!id) { state.newsEdit = { id:0, kind:'news', title:'', body:'' }; render(); return; }
+  const r = await api('news_post', { id:String(id) });
+  if (r.success) { state.newsEdit = r.post; render(); } else toast(r.error, true);
+}
 async function createAnnouncement() {
   const t = prompt('Title:'); if (!t) return;
   const b = prompt('Body:'); if (!b) return;
@@ -409,7 +446,7 @@ function setTab(t) {
   state.tab = t;
   state.playerDetail = null;
   state.fishDetail = null;
-  const loaders = { stats:loadStats, players:loadPlayers, spots:loadSpots, fish:loadFish, lines:loadLines, bait:loadBaitTypes, announcements:loadAnnouncements, questions:loadQuestions, faq:loadAdminFaqs, gather:loadGatherPoints, grids:loadGrids, alerts:loadAlerts, logic:loadLogicErrors, objects:loadObjects };
+  const loaders = { stats:loadStats, players:loadPlayers, spots:loadSpots, fish:loadFish, lines:loadLines, bait:loadBaitTypes, announcements:loadAnnouncements, news:loadNews, questions:loadQuestions, faq:loadAdminFaqs, gather:loadGatherPoints, grids:loadGrids, alerts:loadAlerts, logic:loadLogicErrors, objects:loadObjects };
   if (loaders[t]) loaders[t]();
   else render();
 }
@@ -762,6 +799,42 @@ function renderBait() {
   );
 }
 
+// ── RENDER: News ──
+function renderNews() {
+  const e = state.newsEdit;
+  const field = (label, el) => h('div',{style:{marginBottom:'12px'}},h('label',{style:{display:'block',fontSize:'12px',color:'var(--muted)',marginBottom:'4px'}},label),el);
+  // Typed text is kept in newsEdit, so a redraw (a toast) can't lose it.
+  const set = k => ev => { e[k] = ev.target.value; };
+  const pick = (k, options) => { const s = h('select',{id:'n-'+k,onChange:set(k)},...options.map(([v,l]) => h('option',{value:v},l))); s.value = e[k] || ''; return s; };
+  if (e) {
+    const text = h('textarea',{id:'n-body',onInput:set('body'),style:{minHeight:'220px'}}); text.value = e.body;
+    return h('div',{class:'card'},h('div',{class:'card-body'},
+      field('Title',h('input',{id:'n-title',onInput:set('title'),maxlength:'100',value:e.title})),
+      field('Kind',pick('kind', [['news','News'],['feature','New feature']])),
+      field('Text. A blank line starts a new paragraph, "- " makes a list, "# " a heading.',text),
+      field('Picture (any size, it is made smaller for you)',h('div',null,h('input',{id:'n-picture',type:'file',accept:'image/*',onChange:ev=>{e.file=ev.target.files[0];render();}}),e.file?h('div',{style:{fontSize:'12px',marginTop:'4px'}},'New picture: '+e.file.name):null)),
+      e.picture ? h('div',{style:{marginBottom:'12px'}},h('img',{src:e.picture,alt:'',style:{maxWidth:'260px',borderRadius:'8px',display:'block',marginBottom:'6px'}}),
+        h('label',{style:{fontSize:'12px'}},h('input',{id:'n-remove',type:'checkbox',checked:!!e.remove,onChange:ev=>{e.remove=ev.target.checked;},style:{width:'auto',marginRight:'6px'}}),'Remove this picture')) : null,
+      field('What the picture shows, for people who can\'t see it',h('input',{id:'n-picture_alt',onInput:set('picture_alt'),maxlength:'200',value:e.picture_alt||''})),
+      field('Button at the end',pick('try_page', [['','None'],['map','Where to fish'],['events','Events'],['quests','Quests'],['journal','Journal'],['tackle','Tackle'],['shop','Shop'],['craft','Prep table'],['trophy','Trophies'],['leaderboards','Leaderboards'],['help','Guide']])),
+      h('div',{style:{display:'flex',gap:'8px'}},
+        h('button',{class:'btn btn-primary',onClick:()=>saveNews()},e.published_at?'Save':'Save draft'),
+        e.published_at ? null : h('button',{class:'btn btn-success',onClick:()=>saveNews('publish')},'Save and publish'),
+        h('button',{class:'btn btn-secondary',onClick:()=>{state.newsEdit=null;render();}},'Back'))));
+  }
+  const list = state.news || [];
+  return h('div',null,
+    h('button',{class:'btn btn-primary',style:{marginBottom:'16px'},onClick:()=>editNews(0)},'+ New post'),
+    list.length ? h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},...list.map(p => h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:'10px'}},
+      h('div',null,h('div',{style:{fontSize:'15px',fontWeight:700}},p.title),
+        h('div',{style:{fontSize:'12px',color:'var(--muted)'}},(p.kind==='feature'?'New feature':'News')+(p.published_at?', published '+fmtTime(p.published_at):', draft'))),
+      h('div',{style:{display:'flex',gap:'6px'}},
+        h('a',{class:'btn btn-sm btn-secondary',href:'/?page=post&post_id='+p.id,target:'_blank'},'View'),
+        h('button',{class:'btn btn-sm btn-secondary',onClick:()=>editNews(p.id)},'Edit'),
+        h('button',{class:'btn btn-sm '+(p.published_at?'btn-secondary':'btn-success'),onClick:()=>newsAct('admin_news_publish',p,{published:p.published_at?'0':'1'})},p.published_at?'Unpublish':'Publish'),
+        h('button',{class:'btn btn-sm btn-danger',onClick:()=>newsAct('admin_news_delete',p)},'Delete')))))) : h('div',{class:'empty'},'No posts yet'));
+}
+
 // ── RENDER: Announcements ──
 function renderAnnouncements() {
   return h('div',null,
@@ -1069,8 +1142,8 @@ function renderLogicErrors() {
   );
 }
 
-const tabRenderers = { stats:renderStats, players:renderPlayers, spots:renderSpots, fish:renderFish, lines:renderLines, bait:renderBait, gather:renderGatherPoints, grids:renderGrids, announcements:renderAnnouncements, questions:renderQuestions, faq:renderFAQManager, alerts:renderAlerts, logic:renderLogicErrors, objects:renderObjects };
-const tabLabels = { stats:'Dashboard', players:'Players', spots:'Spots', fish:'Fish Balance', lines:'Line Types', bait:'Bait Types', gather:'Gather Points', grids:'Grids', questions:'Questions', faq:'FAQ', announcements:'Announcements', objects:'Objects', alerts:'Alerts', logic:'Logic Log' };
+const tabRenderers = { stats:renderStats, players:renderPlayers, spots:renderSpots, fish:renderFish, lines:renderLines, bait:renderBait, gather:renderGatherPoints, grids:renderGrids, announcements:renderAnnouncements, news:renderNews, questions:renderQuestions, faq:renderFAQManager, alerts:renderAlerts, logic:renderLogicErrors, objects:renderObjects };
+const tabLabels = { stats:'Dashboard', players:'Players', spots:'Spots', fish:'Fish Balance', lines:'Line Types', bait:'Bait Types', gather:'Gather Points', grids:'Grids', questions:'Questions', faq:'FAQ', announcements:'Announcements', news:'News', objects:'Objects', alerts:'Alerts', logic:'Logic Log' };
 
 function render() {
   const app = $('app');

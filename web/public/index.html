@@ -418,15 +418,16 @@ const SECTIONS = [
   ['fishing','Fish',[['journal','Journal'],['map','Where to fish'],['fish','My catch'],['trophy','Trophies'],['log','Catch log'],['myspots','My spots']]],
   ['quests','Quests',[['quests','Quests']]],
   ['gear','Gear',[['tackle','Tackle'],['shop','Shop'],['craft','Prep table'],['market','Market'],['rods','Rods']]],
-  ['community','Community',[['leaderboards','Leaderboards'],['changelog','Change log']]],
+  ['community','Community',[['events','Events'],['news','News'],['leaderboards','Leaderboards'],['changelog','Change log']]],
   ['guide','Guide',[['help','Guide']]],
 ];
-const PAGE_NAMES = { settings:'Account', spot:'Fishing spot', species:'Fish', login:'Log in' };
+const PAGE_NAMES = { settings:'Account', spot:'Fishing spot', species:'Fish', login:'Log in', event:'Event', host:'Host an event', post:'News' };
 SECTIONS.forEach(s => s[2].forEach(([k,l]) => { PAGE_NAMES[k] = l; }));
-const PUBLIC_PAGES = ['map','help','changelog'];   // readable without an account
+const PUBLIC_PAGES = ['map','help','changelog','events','event','news','post'];   // readable without an account
 const isEmbed = () => document.documentElement.classList.contains('embed');
 function sectionOf(page) {
   if (page === 'species' || page === 'spot') return 'fishing';
+  if (['event','host','post'].includes(page)) return 'community';
   const s = SECTIONS.find(s => s[2].some(([k]) => k === page));
   return s ? s[0] : '';
 }
@@ -434,7 +435,10 @@ function normPage(p) { return p === 'inventory' ? 'fish' : (PAGE_NAMES[p] ? p : 
 function pageUrl(page) {
   if (page === 'dashboard') return '/';
   return '/?page=' + page + (page==='spot' && state.spotId ? '&spot_id='+state.spotId : '')
-    + (page==='species' && state.fishId ? '&fish_id='+state.fishId : '');
+    + (page==='species' && state.fishId ? '&fish_id='+state.fishId : '')
+    + ((page==='event' || page==='host') && state.eventId ? '&event_id='+state.eventId : '')
+    + (page==='host' && !state.eventId && state.hostSpot ? '&spot_id='+state.hostSpot : '')
+    + (page==='post' && state.postId ? '&post_id='+state.postId : '');
 }
 function setPage(page) {
   if (page === 'market' && state.page === 'market' && state.marketId && state.marketView) state.marketId = 0;   // Market again = back to mine
@@ -455,6 +459,9 @@ function readUrl() {
   if (id('spot_id') && id('spot_id') !== state.spotId) { state.spotId = id('spot_id'); state.spotDetail = null; state.spotError = ''; }
   if (id('fish_id') && id('fish_id') !== state.fishId) { state.fishId = id('fish_id'); state.fishDetail = null; state.fishError = ''; }
   if (id('market_id')) state.marketId = id('market_id');
+  if (id('event_id') !== state.eventId) { state.eventId = id('event_id'); state.eventDetail = null; state.host = null; }
+  if (q.get('page') === 'host') state.hostSpot = id('spot_id');
+  if (id('post_id') && id('post_id') !== state.postId) { state.postId = id('post_id'); state.post = null; }
   return normPage(q.get('page') || 'dashboard');
 }
 window.addEventListener('popstate', () => { if (!isEmbed()) showPage(readUrl()); });
@@ -789,7 +796,7 @@ async function restartTutorial() {
 }
 
 function loadPageData(page) {
-  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, species:loadSpecies, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
+  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, species:loadSpecies, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog, events:loadEvents, event:loadEvent, host:loadHost, news:loadNews, post:loadPost };
   if (loaders[page]) loaders[page]();
 }
 
@@ -982,7 +989,7 @@ function renderTop(clear) {
   const member = state.loggedIn, here = sectionOf(state.page);
   const items = member
     ? SECTIONS.map(([k, label, pages]) => [k, label, pages[0][0]])
-    : [['map','Where to fish','map'],['help','Guide','help'],['changelog','Change log','changelog']];
+    : [['map','Where to fish','map'],['events','Events','events'],['news','News','news'],['help','Guide','help']];
   const badge = k => k==='quests' && questReady() ? h('span',{class:'dot',title:'New quests today'})
     : k==='community' && state.changelogUnseen > 0 ? h('span',{class:'dot',title:'New in the change log'}) : null;
   const p = state.player || {};
@@ -1002,7 +1009,7 @@ function renderTop(clear) {
 function renderFoot() {
   return h('footer',{class:'foot'},h('div',{class:'wrap'},
     h('span',{class:'say'},'OSFishing. One account, every grid you visit.'),
-    go('map','Where to fish'), go('help','Guide'), go('changelog','Change log')));
+    go('map','Where to fish'), go('events','Events'), go('news','News'), go('help','Guide'), go('changelog','Change log')));
 }
 
 // Fishing spots anyone can visit, from every approved grid.
@@ -1030,8 +1037,10 @@ function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
 
 function renderWelcome() {
   loadPublicSpots();
+  loadWhatsOn();
+  const on = state.whatsOn || { events:[], news:[] };
   if (state.changelog === undefined) { state.changelog = null; loadChangelog(); }
-  const news  = (state.changelog||[]).filter(e => e.published && e.type === 'new').slice(0,3);
+  const news  = on.news.length ? [] : (state.changelog||[]).filter(e => e.published && e.type === 'new').slice(0,3);
   const spots = (state.publicSpots||[]).slice(0,3);
   const step = (t, ...c) => h('div',{class:'step'},h('h3',null,t),h('p',null,...c));
   return [
@@ -1051,6 +1060,17 @@ function renderWelcome() {
       h('h2',null,'Places to fish'),
       h('div',{class:'grid'},...spots.map(spotTile)),
       (state.publicSpots.length > 3) ? h('p',null,go('map','All fishing spots')) : null)) : null,
+    on.events.length ? h('section',{class:'band white'},h('div',{class:'wrap'},
+      h('h2',null,'What is on'),
+      h('div',{class:'grid'},...on.events.map(e => h('article',null,
+        h('b',{style:{color:e.live?'var(--success)':'var(--accent)'}}, e.live ? 'On now' : `${dayName(utcDate(e.starts_at))}, ${fmtClock(utcDate(e.starts_at))}`),
+        h('h3',null,openLink('event',e.id,e.title,{style:{color:'inherit'}})),
+        h('p',{style:{color:'var(--text-secondary)'}},`${cap(e.water_type)} at ${e.spot}, ${e.grid}`)))),
+      h('p',null,go('events','All events')))) : null,
+    on.news.length ? h('section',{class:'band'},h('div',{class:'wrap'},
+      h('h2',null,'News'),
+      h('div',{class:'card-grid'},...on.news.map(postTile)),
+      h('p',null,go('news','All news')))) : null,
     news.length ? h('section',{class:'band white'},h('div',{class:'wrap'},
       h('h2',null,'New in the game'),
       h('div',{class:'grid',style:{gap:'32px'}},...news.map(e => h('article',null,
@@ -1099,6 +1119,7 @@ const SEARCH_PAGES = [
   ['Where to fish','map','grid map region spot pond river lake ocean teleport hop'],['Trophies','trophy','plaque wall'],
   ['Catch log','log','history'],['My spots','myspots','own land spot'],['Quests','quests','daily weekly reward board story'],
   ['Tackle','tackle','bait line equip buffs'],['Shop','shop','buy bait line rod buff'],['Rods','rods','rod looks'],
+  ['Events','events','host party calendar contest live hypergrid'],['News','news','new feature stories'],
   ['Leaderboards','leaderboards','ranks biggest most top'],['Change log','changelog','news updates'],
   ['Account settings','settings','password avatar pair hud title tutorial log out'],
 ];
@@ -1173,6 +1194,8 @@ function nextStep() {
 function renderDashboard() {
   const p = state.player;
   if (!p || !state.profile) return loadingMsg();
+  loadWhatsOn();
+  const on = state.whatsOn || { events:[], news:[] };
   const pr = state.profile, rod = pr.equipped_rod, bait = pr.equipped_bait, line = pr.equipped_line;
   const total = Number(pr.xp_level_total)||0, left = Number(pr.xp_to_next)||0;
   const active = state.quests.active||[];
@@ -1212,6 +1235,9 @@ function renderDashboard() {
       box('Your journal','journal','Open the journal',
         col ? h('p',null,`${col.caught_species} of ${col.total_species} fish caught.`) : null,
         rumor ? h('p',{style:{color:'var(--text-secondary)',marginTop:'8px'}},'They say: ',h('i',null,rumor)) : null)),
+    on.events.length || on.news.length ? h('section',{style:{marginTop:'36px'}},
+      h('div',{class:'water-head'},h('h2',{class:'h2'},'What is on')),
+      h('div',{class:'card-grid'},...on.events.slice(0,2).map(e => eventCard(e,true)),...on.news.slice(0,1).map(postTile))) : null,
     h('div',{style:{marginTop:'24px'}},fold('numbers','Your numbers so far',
       equipRow('Fish caught', Number(p.total_catches).toLocaleString()),
       equipRow('Casts', Number(p.total_casts).toLocaleString()),
@@ -1219,6 +1245,204 @@ function renderDashboard() {
       equipRow('Points', Number(p.fishing_points).toLocaleString()),
       equipRow('Experience', Number(p.xp).toLocaleString()+' XP')))
   );
+}
+
+// ═══════════════════════════════════════════════
+// PAGES: EVENTS (FishingEvents.php) and NEWS (News.php)
+// ═══════════════════════════════════════════════
+// A link to one event or post.
+function openLink(page, id, text, attrs) {
+  const key = page === 'post' ? 'postId' : 'eventId', param = page === 'post' ? 'post_id' : 'event_id';
+  return h('a', { href:`/?page=${page}&${param}=${id}`, ...(attrs||{}), onClick: e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    state[key] = id; if (page === 'post') state.post = null; else state.eventDetail = null;
+    setPage(page);
+  } }, text);
+}
+function fmtClock(d) { return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); }
+function dayName(d) {
+  const at = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((at(d) - at(new Date())) / 86400000);
+  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'});
+}
+function eventCard(e, withDay) {
+  const from = utcDate(e.starts_at), to = utcDate(e.ends_at);
+  return h('article',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',gap:'6px',height:'100%'}},
+    h('b',{style:{color:e.live?'var(--success)':'var(--accent)'}}, e.live ? `On now, until ${fmtClock(to)}` : `${withDay===true ? dayName(from)+', ' : ''}${fmtClock(from)} to ${fmtClock(to)}`),
+    h('h3',{class:'h3'},openLink('event', e.id, e.title, {style:{color:'inherit'}})),
+    h('p',{style:{color:'var(--text-secondary)',flex:1}},`${cap(e.water_type)} at ${e.spot}, ${e.grid}`),
+    h('p',{style:{color:'var(--text-secondary)'}},`Hosted by ${e.host}${e.weekly_until ? ', every week' : ''}`)));
+}
+async function loadEvents() {
+  const r = await api('events');
+  if (r.success) state.events = r.events || []; else showToast(r.error, true);
+  render();
+}
+function renderEvents() {
+  if (!state.events) return loadingMsg();
+  const days = [];
+  state.events.forEach(e => {
+    const name = e.live ? 'Happening now' : dayName(utcDate(e.starts_at)), last = days[days.length-1];
+    if (last && last.name === name) last.events.push(e); else days.push({ name, events:[e] });
+  });
+  return h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'Events'),
+      state.loggedIn ? h('button',{class:'btn btn-primary btn-md',onClick:()=>openHost(0,0)},'Host an event') : null),
+    ...days.map(d => h('section',{class:'water'},
+      h('div',{class:'water-head'},h('h2',{class:'h2'},d.name)),
+      h('div',{class:'card-grid'},...d.events.map(eventCard)))),
+    days.length ? h('p',{style:{color:'var(--text-secondary)'}},'Times are in your own time zone.')
+      : h('div',{class:'card'},h('div',{class:'card-body'},h('h2',{class:'h2'},'Nothing planned yet'),
+          h('p',{style:{marginTop:'8px'}},'Have a fishing spot? Hold a click on it in-world and choose "Host an event here".'))));
+}
+
+async function loadEvent() {
+  const id = state.eventId, r = await api('event', { event_id:String(id) });
+  if (id !== state.eventId) return;
+  state.eventDetail = r.success ? r : { error: r.error };
+  render();
+}
+function renderEvent() {
+  const d = state.eventDetail;
+  if (!d) return loadingMsg();
+  if (d.error) return h('div',{class:'fade-in'},h('h1',{class:'section-title'},'Event'),h('p',{style:{margin:'12px 0'}},d.error),go('events','See all events',{class:'link'}));
+  const e = d.event, from = utcDate(e.starts_at), to = utcDate(e.ends_at);
+  const act = async (action, ask) => {
+    if (!confirm(ask)) return;
+    const r = await api(action, { event_id:String(e.id) });
+    showToast(r.success ? r.message : r.error, !r.success);
+    if (r.success && action === 'web_event_cancel') setPage('events');
+  };
+  return h('div',{class:'fade-in',style:{maxWidth:'760px'}},
+    h('b',{style:{color:e.live?'var(--success)':'var(--accent)'}}, e.live ? `On now, until ${fmtClock(to)}` : `${dayName(from)}, ${fmtClock(from)} to ${fmtClock(to)}`),
+    h('h1',{class:'section-title',style:{margin:'4px 0 6px'}},e.title),
+    h('p',{style:{color:'var(--text-secondary)'}},`Hosted by ${e.host}${e.weekly_until ? '. Every week until ' + fmtDay(e.weekly_until) : ''}`),
+    e.description ? h('p',{style:{whiteSpace:'pre-line',margin:'18px 0',overflowWrap:'anywhere'}},e.description) : null,
+    h('div',{class:'card',style:{margin:'18px 0'}},h('div',{class:'card-body'},
+      equipRow('Spot', e.spot), equipRow('Water', cap(e.water_type)), equipRow('Where', `${e.region}, ${e.grid}`),
+      e.spot_level > 1 ? equipRow('Level needed', String(e.spot_level)) : null,
+      ...e.buffs.map(b => equipRow(b.name, `${b.minutes} min left`)),
+      e.hop ? h('div',{style:{marginTop:'14px'}},h('a',{class:'btn btn-primary btn-md',href:e.hop},'Go there')) : null)),
+    e.live || e.hop ? null : h('p',null,'Find it on the map of that grid.'),
+    h('div',{style:{display:'flex',flexWrap:'wrap',gap:'8px 24px'}},
+      go('events','All events',{class:'link'}),
+      d.can_edit ? h('button',{class:'link',onClick:()=>openHost(0,e.id)},'Change it') : null,
+      d.can_cancel ? h('button',{class:'link',onClick:()=>act('web_event_cancel','Call off "'+e.title+'"?'+(e.weekly_until?' It will not come back next week.':''))},'Call it off') : null,
+      state.loggedIn && !d.can_edit ? h('button',{class:'link',onClick:()=>act('web_event_report','Tell an admin that something is wrong with this event?')},'Report') : null));
+}
+
+// ── Hosting. Steppers instead of a date picker: pop-up pickers don't open on
+// the HUD's screen. ──
+function openHost(spotId, eventId) { state.hostSpot = spotId; state.eventId = eventId; state.host = null; setPage('host'); }
+async function loadHost() {
+  const r = await api('web_event_form', { event_id:String(state.eventId||0) });
+  if (!r.success) { state.host = { error:r.error }; render(); return; }
+  const e = r.event, soon = new Date(Math.ceil((Date.now() + 60000) / 1800000) * 1800000);
+  const wanted = e ? Number(e.spot_id) : state.hostSpot;
+  state.host = { id: e ? Number(e.id) : 0, spots:r.spots, full: !e && r.mine.length >= r.max, mine:r.mine,
+    spot: (r.spots.find(s => s.id === wanted) || (r.spots.length === 1 ? r.spots[0] : {})).id || 0,
+    title: e ? e.title : '', text: e ? e.description : '', start: e ? utcDate(e.starts_at) : soon,
+    minutes: e ? Number(e.minutes) : 120, weekly: !!(e && e.repeat_until) };
+  render();
+}
+async function saveHost() {
+  const f = state.host;
+  if (f.busy) return;
+  if (!f.spot) { showToast('Choose a spot first', true); return; }
+  f.busy = true;
+  const r = await api('web_event_save', { event_id:String(f.id), spot_id:String(f.spot), title:$('event-title').value, description:$('event-text').value,
+    starts_at:f.start.toISOString(), minutes:String(f.minutes), weekly:f.weekly?'1':'0' });
+  f.busy = false;
+  if (!r.success) { showToast(r.error, true); return; }
+  state.eventId = r.event_id; state.eventDetail = null; setPage('event'); showToast(r.message);
+}
+function renderHost() {
+  const f = state.host;
+  if (!f) return loadingMsg();
+  const head = h('h1',{class:'section-title',style:{marginBottom:'18px'}}, f.id ? 'Change your event' : 'Host an event');
+  const stop = (...c) => h('div',{class:'fade-in',style:{maxWidth:'640px'}},head,...c);
+  if (f.error) return stop(h('p',null,f.error));
+  if (f.full) return stop(h('p',{style:{marginBottom:'14px'}},'You have as many events coming up as you can. Change one, or call one off first.'),h('div',{class:'card-grid'},...f.mine.map(e => eventCard(e,true))));
+  if (!f.spots.length) return stop(h('p',null,'You need an open fishing spot first, on a grid that is approved for events.'),h('p',null,h('button',{class:'link',onClick:()=>openGuide('land')},'How to set one up')));
+  const pick = (on, label, act) => h('button',{class:'tab-btn'+(on?' active':''),'aria-pressed':String(on),onClick:()=>{act();render();}},label);
+  const part = (label, ...c) => h('div',{style:{marginBottom:'22px'}},h('div',{class:'input-label'},label),...c);
+  const move = (label, text, back, on) => h('div',{style:{display:'flex',alignItems:'center',gap:'12px',marginBottom:'8px'}},
+    h('button',{class:'btn btn-secondary btn-md','aria-label':`Earlier ${label}`,onClick:()=>{shift(back);render();}},'−'),
+    h('b',{style:{minWidth:'11em',textAlign:'center'}},text),
+    h('button',{class:'btn btn-secondary btn-md','aria-label':`Later ${label}`,onClick:()=>{shift(on);render();}},'+'));
+  const shift = ([days, mins]) => { const d = new Date(f.start); d.setDate(d.getDate()+days); d.setMinutes(d.getMinutes()+mins); if (d > Date.now() - 1800000) f.start = d; };
+  const end = new Date(f.start.getTime() + f.minutes*60000);
+  return h('div',{class:'fade-in',style:{maxWidth:'640px'}},head,
+    part('Where', h('div',{class:'tab-bar'},...f.spots.map(s => pick(f.spot===s.id, `${s.name} (${s.water_type})`, ()=>{f.spot=s.id;})))),
+    part('What is it called?', h('input',{class:'input',id:'event-title','data-keep':'1','aria-label':'Name',maxlength:'60',value:f.title,placeholder:'Friday night catfish'})),
+    part('When', move('day', dayName(f.start), [-1,0], [1,0]), move('time', fmtClock(f.start), [0,-30], [0,30])),
+    part('How long', h('div',{class:'tab-bar'},...[60,90,120,180,240].map(m => pick(f.minutes===m, m===90?'1½ hours':m===60?'1 hour':`${m/60} hours`, ()=>{f.minutes=m;})))),
+    part('How often', h('div',{class:'tab-bar'},pick(!f.weekly,'Just once',()=>{f.weekly=false;}),pick(f.weekly,'Every week',()=>{f.weekly=true;}))),
+    part('Tell people about it', h('textarea',{class:'input',id:'event-text','data-keep':'1','aria-label':'Description',maxlength:'600',value:f.text,placeholder:'Prizes, music, buffs you plan to use, what to bring.',style:{minHeight:'110px',resize:'vertical'}})),
+    h('p',{style:{marginBottom:'18px'}},`${dayName(f.start)}, ${fmtClock(f.start)} to ${fmtClock(end)} your time. `,
+      h('span',{style:{color:'var(--text-secondary)'}},`That is ${f.start.toISOString().slice(11,16)} UTC.${f.weekly?' It repeats for 12 weeks; save it again to keep going.':''}`)),
+    h('button',{class:'btn btn-primary btn-lg',onClick:saveHost}, f.id ? 'Save' : 'Put it on the Events page'));
+}
+
+// ── News ──
+function postTile(p) {
+  return h('article',{class:'card'},p.picture ? h('img',{src:p.picture,alt:p.picture_alt||'',loading:'lazy',style:{width:'100%',aspectRatio:'16/9',objectFit:'cover',display:'block'}}) : null,
+    h('div',{class:'card-body'},
+      h('div',{style:{color:'var(--text-secondary)',fontSize:'var(--f2)'}},(p.kind==='feature'?'New feature, ':'') + (p.published_at ? fmtDay(p.published_at) : 'Draft, only admins see it')),
+      h('h3',{class:'h3',style:{margin:'4px 0 8px'}},openLink('post', p.id, p.title, {style:{color:'inherit'}})),
+      h('p',{style:{color:'var(--text-secondary)'}},firstSentence(String(p.body||'').split('\n').find(l => l.trim() && !/^(#|-) /.test(l)) || ''))));
+}
+async function loadNews() {
+  const r = await api('news');
+  if (r.success) state.news = r.posts || []; else showToast(r.error, true);
+  render();
+}
+function renderNews() {
+  if (!state.news) return loadingMsg();
+  return h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'News')),
+    state.news.length ? h('div',{class:'card-grid'},...state.news.map(postTile)) : h('p',{style:{marginBottom:'14px'}},'No news yet.'),
+    h('p',{style:{marginTop:'18px'}},'Every small change is in the ',go('changelog','change log',{class:'link'}),'.'));
+}
+async function loadPost() {
+  const id = state.postId, r = await api('news_post', { id:String(id) });
+  if (id !== state.postId) return;
+  state.post = r.success ? r.post : { error:r.error };
+  render();
+}
+// Plain text to paragraphs: blank line = new paragraph, "- " = list, "# " = heading.
+function postBody(text) {
+  return String(text||'').split(/\n\s*\n/).flatMap(block => {
+    const out = [], lines = block.split('\n');
+    let para = [], list = null;
+    const flush = () => { if (para.length) out.push(h('p',{style:{whiteSpace:'pre-line'}},para.join('\n'))); para = []; };
+    lines.forEach(l => {
+      if (l.startsWith('# ')) { flush(); list = null; out.push(h('h2',{class:'h2'},l.slice(2))); }
+      else if (l.startsWith('- ')) { flush(); if (!list) { list = h('ul',{style:{paddingLeft:'22px'}}); out.push(list); } list.append(h('li',null,l.slice(2))); }
+      else if (l.trim()) { list = null; para.push(l); }
+    });
+    flush();
+    return out;
+  });
+}
+function renderPost() {
+  const p = state.post;
+  if (!p) return loadingMsg();
+  if (p.error) return h('div',{class:'fade-in'},h('p',{style:{marginBottom:'12px'}},p.error),go('news','All news',{class:'link'}));
+  return h('article',{class:'fade-in',style:{maxWidth:'760px',display:'flex',flexDirection:'column',gap:'16px'}},
+    h('div',null,h('div',{style:{color:'var(--text-secondary)'}},(p.kind==='feature'?'New feature, ':'') + (p.published_at ? fmtDay(p.published_at) : 'Draft, only admins see it')),
+      h('h1',{class:'section-title'},p.title)),
+    p.picture ? h('img',{src:p.picture,alt:p.picture_alt||'',style:{width:'100%',height:'auto',borderRadius:'20px',display:'block'}}) : null,
+    ...postBody(p.body),
+    h('div',{style:{display:'flex',flexWrap:'wrap',gap:'12px 24px',alignItems:'center'}},
+      p.try_page && PAGE_NAMES[p.try_page] ? h('button',{class:'btn btn-primary btn-md',onClick:()=>setPage(p.try_page)},`Open ${PAGE_NAMES[p.try_page]}`) : null,
+      go('news','All news',{class:'link'})));
+}
+async function loadWhatsOn() {
+  if (state.whatsOn !== undefined) return;
+  state.whatsOn = null;
+  const r = await api('whats_on');
+  if (r.success) { state.whatsOn = r; render(); } else state.whatsOn = undefined;
 }
 
 // ═══════════════════════════════════════════════
@@ -1381,6 +1605,10 @@ const GUIDE = [
     'It counts toward your spot limit, which grows with your level.',
     'Hold a click on it to rename it, use buffs or hide junk in it.',
     'On a new grid it works right away. Once we approve the grid, its spots show on Where to fish and its catches count on the leaderboards, earlier ones too.')],
+  ['events','Fishing events','host party contest calendar weekly', () => li(
+    'The Events page shows what is on, in your own time zone, with a link to go there.',
+    'To host, hold a click on your fishing spot or a system spot and choose Host an event here.',
+    'Use your buffs when it starts. The event page shows them while they run.')],
   ['grids','Playing on other grids','hypergrid avatar pair link hop', () => li(
     'One account works on every grid.',
     'Another avatar? Wear the HUD on it and open its link while logged in here.',
@@ -2231,6 +2459,11 @@ function renderSpot() {
     hop ? h('div',{style:{marginTop:'10px'}},h('a',{class:'btn btn-secondary btn-sm',href:hop},'Teleport here')) : null
   );
 
+  // ── Events ──
+  const events = (d.events||[]).length || d.can_host ? spotCard('Events',
+    ...(d.events||[]).map(e => equipRow(e.live ? 'On now' : `${dayName(utcDate(e.starts_at))}, ${fmtClock(utcDate(e.starts_at))}`, openLink('event',e.id,e.title))),
+    d.can_host ? h('div',{style:{marginTop:'10px'}},h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openHost(s.id,0)},'Host an event here')) : null) : null;
+
   // ── Level ──
   const level = spotCard('Level',
     isSys
@@ -2360,7 +2593,7 @@ function renderSpot() {
   }
 
   return h('div',{class:'fade-in'},
-    header, h('div',{class:'two-col'}, location, level), stats, myFishCard, buffCard, settings, recentCard, junkCard
+    header, h('div',{class:'two-col'}, location, level), events, stats, myFishCard, buffCard, settings, recentCard, junkCard
   );
 }
 
@@ -2812,7 +3045,7 @@ function renderTrophy() {
 // ═══════════════════════════════════════════════
 // MAIN RENDER
 // ═══════════════════════════════════════════════
-const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, species:renderSpecies, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
+const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, species:renderSpecies, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog, events:renderEvents, event:renderEvent, host:renderHost, news:renderNews, post:renderPost };
 
 function renderSubnav() {
   const s = SECTIONS.find(s => s[0] === sectionOf(state.page));

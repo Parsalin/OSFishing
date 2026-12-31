@@ -45,6 +45,8 @@ require_once __DIR__ . '/../../includes/LogicErrorLog.php';
 require_once __DIR__ . '/../../includes/SimOrigin.php';
 require_once __DIR__ . '/../../includes/AdminObjects.php';
 require_once __DIR__ . '/../../includes/Changelog.php';
+require_once __DIR__ . '/../../includes/News.php';
+require_once __DIR__ . '/../../includes/FishingEvents.php';
 require_once __DIR__ . '/../../includes/InWorldAuth.php';
 require_once __DIR__ . '/../../includes/Throttle.php';
 
@@ -61,6 +63,12 @@ if (strpos($contentType, 'application/json') !== false) {
 }
 
 // ── Route by action ──
+// The one GET: a news picture, read by an <img>.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'news_picture') {
+    $viewer = null;
+    try { $viewer = Auth::currentWebPlayer(); } catch (\Throwable $e) {}
+    News::picture((int)($_GET['id'] ?? 0), $viewer);
+}
 $action = require_param('action');
 
 // ── Embed auth fallback: if embed token params are present, bootstrap a session ──
@@ -104,6 +112,17 @@ class AuthEmbed {
 
         // No embed auth present — use normal session auth
         return Auth::requireWeb();
+    }
+
+    /** Who is looking, or null: for pages anyone may read. */
+    public static function viewer(): ?array {
+        $pid = $GLOBALS['_embed_player_id'] ?? null;
+        if (!$pid) {
+            try { return Auth::currentWebPlayer(); } catch (\Throwable $e) { return null; }
+        }
+        $stmt = db()->prepare('SELECT * FROM players WHERE id = :id AND is_banned = 0');
+        $stmt->execute([':id' => $pid]);
+        return $stmt->fetch() ?: null;
     }
 }
 
@@ -193,6 +212,47 @@ try {
                 $viewer = $st->fetch() ?: null;
             }
             json_success(Changelog::forViewer($viewer));
+
+        // ── News (News.php) and events (FishingEvents.php) ──
+        case 'whats_on':   // the homepage and Home: the next events and latest posts
+            json_success(['events' => FishingEvents::upcoming(3), 'news' => News::list(null, 3)]);
+
+        case 'news':
+            $viewer = AuthEmbed::viewer();
+            json_success(['posts' => News::list($viewer)]);
+
+        case 'news_post':
+            json_success(['post' => News::get((int)require_param('id'), AuthEmbed::viewer())]);
+
+        case 'admin_news_save':
+            $admin = Admin::requireAdmin();
+            json_success(News::save((int)$admin['id'], (int)optional_param('id', 0), $_POST, $_FILES['picture'] ?? null));
+
+        case 'admin_news_publish':
+            Admin::requireAdmin();
+            json_success(News::setPublished((int)require_param('id'), optional_param('published', '0') === '1'));
+
+        case 'admin_news_delete':
+            Admin::requireAdmin();
+            json_success(News::delete((int)require_param('id')));
+
+        case 'events':
+            json_success(['events' => FishingEvents::upcoming()]);
+
+        case 'event':
+            json_success(FishingEvents::detail((int)require_param('event_id'), AuthEmbed::viewer()));
+
+        case 'web_event_form':
+            json_success(FishingEvents::form(AuthEmbed::requireWeb(), (int)optional_param('event_id', 0)));
+
+        case 'web_event_save':
+            json_success(FishingEvents::save(AuthEmbed::requireWeb(), (int)optional_param('event_id', 0), $_POST));
+
+        case 'web_event_cancel':
+            json_success(FishingEvents::cancel(AuthEmbed::requireWeb(), (int)require_param('event_id')));
+
+        case 'web_event_report':
+            json_success(FishingEvents::report(AuthEmbed::requireWeb(), (int)require_param('event_id')));
 
         case 'changelog_unseen':
             $player = AuthEmbed::requireWeb();

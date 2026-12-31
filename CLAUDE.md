@@ -229,6 +229,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - `logic_error_log` — silent self-repairs / fail-closed checks (Logic Log tab)
 - `admin_objects` / `admin_object_log` — approved in-world admin objects and their activity
 - `login_tokens` — one-time recovery login links (sha256 only); `web_sessions.recovery_until`
+- `fishing_events`, `news_posts` — see Website
 - `changelog_published` / `changelog_seen` — Change Log publish state and per-player last visit
 
 ### Tutorials, trophies, etc.
@@ -256,6 +257,14 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
   the server: only "???" counts and rumors (`HINTS`). A bought fish gives name,
   rarity and weight, never its water or bait. New species: add a hint if it
   deserves one, and keep `HOURS` in step with `Fishing`'s time of day.
+
+- **Events (`includes/FishingEvents.php`):** hosted at a spot the host owns or a
+  system spot, on an approved grid that isn't `map_hidden`. "Host an event here"
+  is on the spot page, which the HUD already opens on a long press, so no LSL is
+  involved. Weekly events are one row; the date is worked out on read. No pop-up
+  pickers (`select`, dates) on pages meant for the HUD panel.
+- **News (`includes/News.php`, admin News tab):** posts and feature pages, plain
+  text body, drafts until published, picture kept in the row as JPEG.
 
 ## Game features
 

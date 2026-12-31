@@ -1144,6 +1144,7 @@ class PairingAuth {
      */
     public static function spotDetail(array $player, int $spotId): array {
         require_once __DIR__ . '/Buff.php';
+        require_once __DIR__ . '/FishingEvents.php';
         $pdo = db();
         $stmt = $pdo->prepare('
             SELECT fs.id, fs.name, fs.player_id, wt.name AS water_type, wt.min_level AS water_min_level,
@@ -1250,6 +1251,8 @@ class PairingAuth {
             ],
             'recent'     => $recent->fetchAll(),
             'buffs'      => Buff::getSpotBuffs($spotId)['buffs'],
+            'events'     => FishingEvents::atSpot($spotId),
+            'can_host'   => FishingEvents::canHost((int)$player['id'], $spotId),
             'junk_items' => self::listJunkItems($spotId)['junk_items'],
         ];
         if ($isOwner) {

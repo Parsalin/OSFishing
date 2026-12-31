@@ -22,6 +22,10 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-events', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'You can host fishing events. Hold a click on your fishing spot, or on a system spot, and choose Host an event here: give it a name, a time and a few words. It goes on the new Events page with a link to get there, and shows the buffs that are running once it starts. Events can repeat every week.'],
+        ['id' => '2026-12-31-news', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'The website has a News page, for bigger stories and new features with pictures.'],
         ['id' => '2026-12-31-new-grids-open', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'You can now fish on any grid right away: put on your HUD, pair it and cast, or set up your own fishing spot there. Once we have approved the grid, its spots show on Where to fish and its catches count on the leaderboards, including the ones from before.'],
         ['id' => '2026-12-31-quest-board', 'date' => '2026-12-31', 'type' => 'new',
