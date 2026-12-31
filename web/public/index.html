@@ -1380,9 +1380,9 @@ const GUIDE = [
     'Rez a Fishing Spot at the water and touch it. It asks for the water, a name, and who may fish.',
     'It counts toward your spot limit, which grows with your level.',
     'Hold a click on it to rename it, use buffs or hide junk in it.',
-    'New grids need a quick approval before their first spot.')],
+    'On a new grid it works right away. Once we approve the grid, its spots show on Where to fish and its catches count on the leaderboards, earlier ones too.')],
   ['grids','Playing on other grids','hypergrid avatar pair link hop', () => li(
-    'One account works on every approved grid.',
+    'One account works on every grid.',
     'Another avatar? Wear the HUD on it and open its link while logged in here.',
     'See your HUDs and avatars under your name, top right.')],
   ['password','Forgot your password?','reset recover login', () => li(
@@ -2227,6 +2227,7 @@ function renderSpot() {
     equipRow('Position', `<${pos}>`),
     s.region_x != null ? equipRow('Map square', `${s.region_x}, ${s.region_y}`) : null,
     equipRow('Spot object', s.prim_last_seen ? 'last checked in ' + fmtTime(s.prim_last_seen) : 'not checked in recently'),
+    s.grid_approved ? null : h('p',{style:Object.assign({marginTop:'10px'},muted)},'This grid is new. You can fish here now. Leaderboards and Where to fish open once it is approved.'),
     hop ? h('div',{style:{marginTop:'10px'}},h('a',{class:'btn btn-secondary btn-sm',href:hop},'Teleport here')) : null
   );
 

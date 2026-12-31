@@ -3,6 +3,8 @@
  * Tournament.php - Tournament management and leaderboard queries
  */
 
+require_once __DIR__ . '/Grid.php';
+
 class Tournament
 {
     /**
@@ -43,7 +45,7 @@ class Tournament
         $tournament['hours_remaining'] = round($remaining / 3600, 1);
 
         // Build leaderboard from catch_log within the time window
-        $where = 'cl.caught_at >= :start_time AND cl.caught_at < :end_time';
+        $where = 'cl.caught_at >= :start_time AND cl.caught_at < :end_time AND ' . Grid::countsSql('fs.grid_name');
         $params = [':start_time' => $tournament['start_time'], ':end_time' => $tournament['end_time']];
 
         if ($tournament['spot_id']) {
@@ -54,7 +56,6 @@ class Tournament
             $where .= ' AND fs.region_name = :rn';
             $params[':rn'] = $tournament['region_name'];
             if ($tournament['grid_name']) {
-                require_once __DIR__ . '/Grid.php';
                 $where .= ' AND ' . Grid::sameGridSql('fs.grid_name', ':gi');
                 $params[':gi'] = Grid::identityOf($tournament['grid_name']);
             }

@@ -265,16 +265,16 @@ try {
             ]);
 
         case 'spot_register':
-            // Check grid approval
-            $gridName = require_param('grid_name');   // required: leaving it out skipped the approval check (audit 41)
+            // Any grid that isn't denied
+            $gridName = require_param('grid_name');   // required: leaving it out skipped the grid check (audit 41)
             SimOrigin::allow($action, (string)optional_param('owner_key', ''), (string)$gridName);
-            Grid::requireApproved($gridName);
+            Grid::requireAllowed($gridName);
             json_success(PairingAuth::registerSpot($_POST));
 
         case 'spot_setup_info':
             $uuid = require_param('uuid');
-            $gridName = require_param('grid_name');   // required: leaving it out skipped the approval check (audit 41)
-            Grid::requireApproved($gridName);
+            $gridName = require_param('grid_name');   // required: leaving it out skipped the grid check (audit 41)
+            Grid::requireAllowed($gridName);
             json_success(PairingAuth::getSpotSetupInfo($uuid));
 
         case 'spot_archived_list':
@@ -291,8 +291,8 @@ try {
             $posY = (float)require_param('pos_y');
             $posZ = (float)require_param('pos_z');
             $region = require_param('region');
-            $gridName = require_param('grid_name');   // required: leaving it out skipped the approval check (audit 41)
-            Grid::requireApproved($gridName);
+            $gridName = require_param('grid_name');   // required: leaving it out skipped the grid check (audit 41)
+            Grid::requireAllowed($gridName);
             json_success(PairingAuth::restoreSpot($uuid, $spotId, $primUuid, $posX, $posY, $posZ, $region, $gridName));
 
         case 'spot_update':
@@ -462,9 +462,9 @@ try {
 
         case 'pair_request':
             $uuid = require_param('uuid');
-            $gridName = require_param('grid_name');   // required: leaving it out skipped the approval check (audit 41)
+            $gridName = require_param('grid_name');   // required: leaving it out skipped the grid check (audit 41)
             SimOrigin::allow($action, $uuid, (string)$gridName);
-            Grid::requireApproved($gridName);
+            Grid::requireAllowed($gridName);
             // Each request voids the avatar's older codes, so unlimited
             // requests would let anyone keep a player from ever pairing.
             $preqKey = 'preq:' . strtolower(trim($uuid));
@@ -1446,7 +1446,7 @@ try {
         case 'market_register':
             $gridName = require_param('grid_name');
             SimOrigin::allow($action, (string)($_SERVER['HTTP_X_SECONDLIFE_OWNER_KEY'] ?? ''), $gridName);
-            Grid::requireApproved($gridName);
+            Grid::requireApproved($gridName, 'Trading');
             json_success(Market::registerPrim($gridName, $_POST));
 
         case 'market_shopfront':

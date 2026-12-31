@@ -25,7 +25,6 @@ class ShopSystem
         $name     = trim($data['name'] ?? '');
         $region   = trim($data['region'] ?? '');
         $gridName = trim($data['grid_name'] ?? '');
-        if ($gridName !== '') Grid::findOrRegister($gridName);   // so identity lookups find this host
         $posX     = (float)($data['pos_x'] ?? 0);
         $posY     = (float)($data['pos_y'] ?? 0);
         $posZ     = (float)($data['pos_z'] ?? 0);
@@ -36,6 +35,7 @@ class ShopSystem
 
         if ($name === '') json_error('Shop name required');
         if ($region === '' || $gridName === '') json_error('Region and grid required');
+        Grid::requireApproved($gridName, 'Trading');
 
         $player = $ownerKey !== '' ? self::playerByUuid($ownerKey) : null;
         if (!$player) json_error('The shop owner needs an OSFishing account.');
@@ -222,7 +222,7 @@ class ShopSystem
     /** The listing, its shop and its bait, locked for this transaction. */
     private static function lockListing(\PDO $pdo, int $listingId): array {
         $stmt = $pdo->prepare('
-            SELECT sl.*, s.player_id AS owner_id, s.is_system, s.is_active AS shop_active,
+            SELECT sl.*, s.player_id AS owner_id, s.grid_name, s.is_system, s.is_active AS shop_active,
                    bt.name AS item_name, bt.shop_price AS base_price
             FROM shop_listings sl
             JOIN shops s ON s.id = sl.shop_id
@@ -276,6 +276,11 @@ class ShopSystem
                      ':q' => $qty, ':pts' => $points]);
     }
 
+    /** Trading stops with the grid's approval; an owner can still withdraw stock. */
+    private static function checkGrid(\PDO $pdo, array $l): void {
+        if (!Grid::isApproved((string)$l['grid_name'])) self::fail($pdo, 'Trading opens here once this grid is approved.', 403);
+    }
+
     public static function buy(int $playerId, int $listingId, int $quantity = 1): array {
         $quantity = self::checkQty($quantity);
         self::getListingStatus($listingId);   // applies a system shop's restock first
@@ -283,6 +288,7 @@ class ShopSystem
         $pdo->beginTransaction();
         try {
             $l = self::lockListing($pdo, $listingId);
+            self::checkGrid($pdo, $l);
             $ownerId = (int)$l['is_system'] ? 0 : (int)$l['owner_id'];
             if ($ownerId === $playerId) self::fail($pdo, "You can't buy from your own shop. Use Withdraw.");
             if ((int)$l['stock'] < $quantity) self::fail($pdo, 'Not enough stock. Only ' . (int)$l['stock'] . ' available.');
@@ -318,6 +324,7 @@ class ShopSystem
         $pdo->beginTransaction();
         try {
             $l = self::lockListing($pdo, $listingId);
+            self::checkGrid($pdo, $l);
             $ownerId = (int)$l['is_system'] ? 0 : (int)$l['owner_id'];
             if ($ownerId === $playerId) self::fail($pdo, "You can't sell to your own shop. Use Deposit.");
             if ((int)$l['stock'] + $quantity > (int)$l['max_stock']) {

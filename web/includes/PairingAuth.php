@@ -1172,6 +1172,7 @@ class PairingAuth {
         $g = $pdo->prepare("SELECT nickname FROM grids WHERE grid_identity = :gi AND nickname IS NOT NULL AND nickname <> '' LIMIT 1");
         $g->execute([':gi' => $identity]);
         $spot['grid_label']  = $g->fetchColumn() ?: $identity;
+        $spot['grid_approved'] = Grid::isApproved((string)$spot['grid_name']);
         $spot['hop_gateway'] = $identity !== '' ? Grid::hopGatewayFor($identity) : null;
 
         // When the in-world prim last checked in (null = never / swept)
@@ -1390,6 +1391,7 @@ class PairingAuth {
               AND fs.is_public  = 1
               AND fs.archived   = 0
               AND fs.is_active  = 1
+              AND ' . Grid::countsSql('fs.grid_name') . '
             ORDER BY fs.spot_level DESC, fs.spot_xp DESC
             LIMIT 50
         ');

@@ -899,7 +899,7 @@ function renderGatherPoints() {
 // of the grid's sim hosts; the hosts themselves are listed folded away.
 function renderGrids() {
   const statusColor = st => st==='approved'?'var(--success)':st==='denied'?'var(--danger)':st==='mixed'?'#e6a817':'var(--accent)';
-  const statusBadge = st => h('span',{style:{color:statusColor(st),fontWeight:700,textTransform:'uppercase',fontSize:'11px',marginLeft:'8px'}},st);
+  const statusBadge = st => h('span',{style:{color:statusColor(st),fontWeight:700,textTransform:'uppercase',fontSize:'11px',marginLeft:'8px'}},st==='pending'?'new':st);
   const pill = (text, color, title) => h('span',{title:title||'',style:{display:'inline-block',marginLeft:'6px',fontSize:'10px',padding:'1px 7px',borderRadius:'99px',background:'rgba(230,168,23,.18)',color:color||'#e6a817',fontWeight:700,verticalAlign:'middle'}},text);
   const first = (rows, k) => (rows.find(r => r[k]) || {})[k] || '';
   const groups = {};
@@ -908,7 +908,7 @@ function renderGrids() {
   if (keys.length === 0) return h('div',{class:'empty'},'No grids have connected yet. A grid appears here the first time a HUD or prim reports from it.');
   return h('div',null,
     h('div',{style:{fontSize:'12px',color:'var(--muted)',marginBottom:'12px'}},
-      'One entry per grid. Every setting here applies to all of the grid\'s sims, and new sims of an approved grid join it automatically. Pending or denied grids cannot pair HUDs or set up spots.'),
+      'One entry per grid. Every setting here applies to all of the grid\'s sims, and new sims of an approved grid join it automatically. New grids can fish right away; approving one unlocks leaderboards, Where to fish, trading and events. A denied grid can do nothing.'),
     ...keys.map(identity => {
       const rows = groups[identity];
       const statuses = [...new Set(rows.map(r => r.status))];
@@ -918,6 +918,7 @@ function renderGrids() {
       const unreachable = rows.some(r => r.push_problem === 'unreachable');
       const priv = !pub && rows.some(r => r.is_private == 1 || r.push_problem === 'private');
       const spots = rows.reduce((n, r) => n + Number(r.spot_count || 0), 0);
+      const week = rows.reduce((n, r) => n + Number(r.week_catches || 0), 0);
       const huds = rows.reduce((n, r) => n + Number(r.token_count || 0), 0);
       return h('div',{class:'card',style:{marginBottom:'14px'}},
         h('div',{class:'card-header',style:{flexWrap:'wrap',gap:'8px',alignItems:'flex-start'}},
@@ -932,7 +933,7 @@ function renderGrids() {
               pub ? pill('Push → '+pub,'var(--accent)','Pushes go to this host instead of the address the sims report.') : null
             ),
             h('div',{style:{fontSize:'12px',color:'var(--muted)',marginTop:'4px'}},
-              identity + ' — ' + rows.length + ' sim' + (rows.length===1?'':'s') + ', ' + spots + ' spots, ' + huds + ' HUDs'
+              identity + ' — ' + rows.length + ' sim' + (rows.length===1?'':'s') + ', ' + spots + ' spots, ' + huds + ' HUDs, ' + week + ' catches this week'
               + (hop ? ' — hop ' + hop : ' — no hop gateway')),
             notes ? h('div',{style:{fontSize:'12px',marginTop:'4px'}},notes) : null
           ),

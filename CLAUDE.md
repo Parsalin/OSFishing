@@ -337,7 +337,11 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
   `Grid::findOrRegister()` so the host exists in `grids`.
 - **Approval is per grid.** A new host of an approved/denied grid inherits that
   decision (+ nickname, hop gateway) and the admins get an alert; an unknown grid
-  is pending and alerts once a day. Pending/denied grids can't pair or set up spots.
+  is pending and alerts once a day. **Pending grids can fish** (pair, spots,
+  gather, craft, quests: `Grid::requireAllowed`). Approval unlocks what reaches
+  other grids: leaderboards and tournaments (`Grid::countsSql`, decided on read, so
+  earlier catches count once approved), Where to fish, trading and hosting events
+  (`Grid::requireApproved($grid, 'Trading')`). Denied grids can do nothing.
 - **"Same region" means same region name AND same grid.** Region names repeat
   across grids. Every region-based query must also match the grid.
 - **Pushes:** all go through `PushQueue::post`, which swaps in the grid's

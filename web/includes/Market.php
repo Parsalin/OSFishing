@@ -376,6 +376,7 @@ class Market
      */
     public static function visit(array $player, int $marketId, string $gridName): array {
         self::requireAccess($player);
+        Grid::requireApproved($gridName, 'Trading');
         $region = self::headerRegion();
         $s = db()->prepare('
             SELECT 1 FROM market_locations

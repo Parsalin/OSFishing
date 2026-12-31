@@ -6,6 +6,8 @@
  *   Scope:  world (all), grid (same grid_name), sim (same region_name)
  *   Metric: weight (heaviest single catch), catches (total fish caught)
  *   Filter: water type (pond/river/lake/ocean or all)
+ *
+ * Only catches on approved grids count (Grid::countsSql).
  */
 
 require_once __DIR__ . '/Grid.php';
@@ -51,7 +53,7 @@ class Leaderboard
      */
     private static function byWeight(PDO $pdo, string $scope, ?string $scopeValue, ?int $waterTypeId, int $limit, ?int $spotId = null): array {
         $joins = '';
-        $where = [];
+        $where = [Grid::countsSql('fs.grid_name')];
         $params = [];
 
         // Always join fishing_spots for scope/water filtering
@@ -117,7 +119,7 @@ class Leaderboard
     }
 
     private static function buildSubqueryWhere(string $scope, ?string $scopeValue, ?int $waterTypeId, ?int $spotId): string {
-        $where = [];
+        $where = [Grid::countsSql('fs2.grid_name')];
         if ($spotId) {
             $where[] = 'cl2.spot_id = :sub_spot_id';
         } elseif ($scope === 'grid' && $scopeValue) {
@@ -153,7 +155,7 @@ class Leaderboard
      */
     private static function byCatches(PDO $pdo, string $scope, ?string $scopeValue, ?int $waterTypeId, int $limit, ?int $spotId = null): array {
         $joins = '';
-        $where = [];
+        $where = [Grid::countsSql('fs.grid_name')];
         $params = [];
 
         $joins .= ' LEFT JOIN fishing_spots fs ON fs.id = cl.spot_id';
@@ -203,12 +205,12 @@ class Leaderboard
 
     public static function biggestFish(?int $speciesId = null): array {
         $pdo = db();
-        $where = '';
-        $subWhere = '';
+        $where = 'WHERE ' . Grid::countsSql('fs.grid_name');
+        $subWhere = 'WHERE ' . Grid::countsSql('fs2.grid_name');
         $params = [];
         if ($speciesId) {
-            $where = 'WHERE cl.fish_species_id = :fid';
-            $subWhere = 'WHERE cl2.fish_species_id = :fid2';
+            $where .= ' AND cl.fish_species_id = :fid';
+            $subWhere .= ' AND cl2.fish_species_id = :fid2';
             $params[':fid'] = $speciesId;
             $params[':fid2'] = $speciesId;
         }
@@ -219,9 +221,11 @@ class Leaderboard
             JOIN players p ON p.id = cl.player_id
             JOIN fish_species fsp ON fsp.id = cl.fish_species_id
             JOIN rarity_tiers rt ON rt.id = cl.rarity_id
+            LEFT JOIN fishing_spots fs ON fs.id = cl.spot_id
             INNER JOIN (
                 SELECT cl2.player_id, MAX(cl2.weight) AS max_weight
                 FROM catch_log cl2
+                LEFT JOIN fishing_spots fs2 ON fs2.id = cl2.spot_id
                 $subWhere
                 GROUP BY cl2.player_id
             ) maxes ON maxes.player_id = cl.player_id AND maxes.max_weight = cl.weight
@@ -234,15 +238,16 @@ class Leaderboard
     }
 
     public static function mostCatches(string $period = 'alltime'): array {
-        $where = '';
-        if ($period === 'weekly') $where = 'WHERE cl.caught_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)';
-        elseif ($period === 'monthly') $where = 'WHERE cl.caught_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)';
+        $where = 'WHERE ' . Grid::countsSql('fs.grid_name');
+        if ($period === 'weekly') $where .= ' AND cl.caught_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 7 DAY)';
+        elseif ($period === 'monthly') $where .= ' AND cl.caught_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 30 DAY)';
 
         $stmt = db()->prepare("
             SELECT p.display_name, COUNT(*) AS total_catches,
                    MAX(cl.weight) AS best_weight
             FROM catch_log cl
             JOIN players p ON p.id = cl.player_id
+            LEFT JOIN fishing_spots fs ON fs.id = cl.spot_id
             $where
             GROUP BY p.id ORDER BY total_catches DESC LIMIT 10
         ");
@@ -250,10 +255,16 @@ class Leaderboard
         return $stmt->fetchAll();
     }
 
+    /** Points can't be split by grid, so this lists players who have fished on an approved one. */
     public static function mostPoints(): array {
         return db()->query('
-            SELECT display_name, fishing_points, level
-            FROM players ORDER BY fishing_points DESC LIMIT 10
+            SELECT p.display_name, p.fishing_points, p.level
+            FROM players p
+            WHERE EXISTS (
+                SELECT 1 FROM catch_log cl LEFT JOIN fishing_spots fs ON fs.id = cl.spot_id
+                 WHERE cl.player_id = p.id AND ' . Grid::countsSql('fs.grid_name') . '
+            )
+            ORDER BY p.fishing_points DESC LIMIT 10
         ')->fetchAll();
     }
 
@@ -262,7 +273,8 @@ class Leaderboard
             SELECT p.display_name, COUNT(*) AS rare_count
             FROM catch_log cl
             JOIN players p ON p.id = cl.player_id
-            WHERE cl.rarity_id >= 3
+            LEFT JOIN fishing_spots fs ON fs.id = cl.spot_id
+            WHERE cl.rarity_id >= 3 AND ' . Grid::countsSql('fs.grid_name') . '
             GROUP BY p.id ORDER BY rare_count DESC LIMIT 10
         ')->fetchAll();
     }

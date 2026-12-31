@@ -8,6 +8,10 @@
  * ("darkheartsos.net") — see identityOf(). Every row is one sim host; rows
  * sharing an identity are one grid:
  *
+ *  - A new grid can fish at once (status 'pending' = open, not yet approved):
+ *    pair HUDs, place spots, gather, craft, do quests. Approval unlocks what
+ *    reaches other grids: leaderboards and tournaments, being listed on
+ *    "Where to fish", trading, and hosting events. 'denied' stops everything.
  *  - Approval is per grid. A new host whose identity already has an approved
  *    (or denied) row inherits that decision, nickname and hop gateway, and the
  *    admins are told. Otherwise it arrives pending and the admins are told.
@@ -108,7 +112,7 @@ class Grid
             $pdo->prepare("INSERT IGNORE INTO grids (grid_name, grid_identity, status) VALUES (:gn, :gi, 'pending')")
                 ->execute([':gn' => $gridName, ':gi' => $identity]);
             AdminAlerts::send('grid_pending',
-                "A new grid is waiting for approval: {$identity} (first seen from {$gridName}). Nobody there can pair a HUD or set up spots until it is approved.",
+                "New grid: {$identity} (first seen from {$gridName}). People there can fish already. Approve it to unlock leaderboards, the Where to fish page, trading and events.",
                 '/admin/?tab=grids', ['grid_name' => $gridName, 'identity' => $identity],
                 'grid_pending:' . $identity, 24);
         }
@@ -122,25 +126,36 @@ class Grid
     }
 
     /**
-     * Require the grid to be approved (registering it if unknown).
-     * json_error()s on pending/denied unless $errorOnFail is false.
+     * The gate for fishing itself: any grid that isn't denied, registering it
+     * if it is new (which tells the admins).
      */
-    public static function requireApproved(string $gridName, bool $errorOnFail = true): ?array {
+    public static function requireAllowed(string $gridName): array {
         $grid = self::findOrRegister($gridName);
-        if (!$grid) {
-            if ($errorOnFail) json_error('No grid name provided', 400);
-            return null;
-        }
-        $label = $grid['nickname'] ?: $grid['grid_identity'];
-        if ($grid['status'] === 'pending') {
-            if ($errorOnFail) json_error("Grid '{$label}' is pending approval. Contact the admin.", 403);
-            return null;
-        }
+        if (!$grid) json_error('No grid name provided', 400);
         if ($grid['status'] === 'denied') {
-            if ($errorOnFail) json_error("Grid '{$label}' is not authorized.", 403);
-            return null;
+            json_error("Grid '" . ($grid['nickname'] ?: $grid['grid_identity']) . "' is not authorized.", 403);
         }
         return $grid;
+    }
+
+    /** The gate for what reaches other grids: $what, e.g. "Trading", needs an approved grid. */
+    public static function requireApproved(string $gridName, string $what): array {
+        $grid = self::requireAllowed($gridName);
+        if ($grid['status'] !== 'approved') json_error("{$what} opens here once this grid is approved. Fishing works already.", 403);
+        return $grid;
+    }
+
+    public static function isApproved(string $gridName): bool {
+        return (self::findByName(trim($gridName))['status'] ?? '') === 'approved';
+    }
+
+    /**
+     * SQL condition: a catch at $column's spot counts on leaderboards. Decided
+     * when a board is read, so approving a grid brings its earlier catches in.
+     * Catches whose spot is gone (the old server's) have no grid and count.
+     */
+    public static function countsSql(string $column): string {
+        return "({$column} IS NULL OR {$column} NOT IN (SELECT gu.grid_name FROM grids gu WHERE gu.status <> 'approved'))";
     }
 
     /** Status without blocking — registers the host if new. */
@@ -164,7 +179,9 @@ class Grid
         $rows = db()->query("
             SELECT g.*,
                    (SELECT COUNT(*) FROM fishing_spots fs WHERE fs.grid_name = g.grid_name AND fs.archived = 0) AS spot_count,
-                   (SELECT COUNT(*) FROM hud_tokens ht WHERE ht.grid_name = g.grid_name AND ht.revoked_at IS NULL) AS token_count
+                   (SELECT COUNT(*) FROM hud_tokens ht WHERE ht.grid_name = g.grid_name AND ht.revoked_at IS NULL) AS token_count,
+                   (SELECT COUNT(*) FROM catch_log cl JOIN fishing_spots fs ON fs.id = cl.spot_id
+                     WHERE fs.grid_name = g.grid_name AND cl.caught_at > UTC_TIMESTAMP() - INTERVAL 7 DAY) AS week_catches
               FROM grids g
              ORDER BY g.grid_identity, g.status, g.grid_name
         ")->fetchAll();

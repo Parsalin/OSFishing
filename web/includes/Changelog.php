@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-new-grids-open', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'You can now fish on any grid right away: put on your HUD, pair it and cast, or set up your own fishing spot there. Once we have approved the grid, its spots show on Where to fish and its catches count on the leaderboards, including the ones from before.'],
         ['id' => '2026-12-31-quest-board', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'Quests work in a new way. Two daily quests and one weekly are picked for you, and there is a board everyone shares: take a quest and a new one goes up in its place. The older quests are now stories, told step by step, and finishing one starts the next. Rewards are paid the moment you finish, with nothing to claim. Some quests now count bait you gather, fish you chop or things you make. Any daily or weekly you had already started has one more week.'],
         ['id' => '2026-12-31-quest-counting', 'date' => '2026-12-31', 'type' => 'fixed',
