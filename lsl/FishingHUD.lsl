@@ -35,7 +35,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.30.39";
+string  HUD_VERSION = "2026.12.31.01";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -55,11 +55,17 @@ key     gUrlRequest   = NULL_KEY;  // Request key from llRequestSecureURL
 integer gTriedPlainUrl = FALSE;  // Fell back from llRequestSecureURL to llRequestURL
 
 // ── Tutorial State ──
-integer gTutorialActive    = FALSE;  // Is the tutorial currently running?
-integer gTutorialStep      = 0;      // Current step (0..N)
-integer gTutorialAsked     = FALSE;  // Have we asked "skip or continue?"
-integer gTutorialDialogCh  = 0;
-integer gTutorialDialogHandle = 0;
+// The guide has no step counter: guideStep() works out what to do next from
+// what the player is doing, so any order, a miss or a snapped line all fit.
+integer gTutorialActive    = FALSE;  // Is the guide showing?
+integer gTutorialAsked     = FALSE;  // Asked the server whether it's needed
+integer gGuideCaught       = FALSE;  // A fish was landed while it was showing
+string  gGuideStep         = "";
+float   gGuideSince        = 0.0;    // when this step began
+string  gGuideOops         = "";     // what just went wrong, said with the next step
+string  gGuideShown        = "";     // what is on screen now
+integer gGuideLink         = 0;      // the button under the ring
+integer gQuietStatus       = FALSE;  // this hud_status is only a refresh
 // Tutorial linked-prim references (resolved at startup by name)
 integer TUT_LINK_TEXT      = 0;      // TutorialText prim
 integer TUT_LINK_POINTER   = 0;      // TutorialPointer prim
@@ -549,6 +555,7 @@ scanLinks() {
     gLinksScanned = TRUE;
     gStripShown = -1;
     findTutorialPrims();
+    gGuideShown = "";   // link numbers may have changed: draw it again
     if (!gTutorialActive) hidePrim(TUT_LINK_POINTER);
     hidePanelPrims();
     hidePopupPrims();
@@ -740,7 +747,7 @@ showStatus(string msg) {
 }
 
 // ─────────────────────────────────────────────────────────
-// TUTORIAL — find linked prims, dispatch instructions
+// FIRST CATCH GUIDE — text beside the bar, a ring on the button to press
 // ─────────────────────────────────────────────────────────
 
 // Pointer overlay offset on the X axis (depth).
@@ -760,20 +767,6 @@ findTutorialPrims() {
     }
 }
 
-// Find a child prim by name and return its local position, or
-// ZERO_VECTOR if not found.
-vector getLinkLocalPos(string name) {
-    integer total = llGetNumberOfPrims();
-    integer i;
-    for (i = 1; i <= total; i++) {
-        if (llGetLinkName(i) == name) {
-            list p = llGetLinkPrimitiveParams(i, [PRIM_POS_LOCAL]);
-            return llList2Vector(p, 0);
-        }
-    }
-    return ZERO_VECTOR;
-}
-
 // Set TutorialText prim's hover text directly.
 tutSetText(string text) {
     if (TUT_LINK_TEXT > 0) {
@@ -787,138 +780,140 @@ tutSetText(string text) {
     }
 }
 
-// Move and show the TutorialPointer over a named button.
-// buttonName must match the actual prim name of the button.
-tutSetPointer(string buttonName) {
+// Put the ring over a button (0 = no ring). Clicks on the ring count as
+// clicks on that button (touch_start).
+guideRing(integer link) {
+    gGuideLink = link;
     if (TUT_LINK_POINTER == 0) return;
-
-    // Tackle is the bait chip; every other page lives behind the logo.
-    string targetPrim = "";
-    if (buttonName == "tackle")      targetPrim = "HUD_Bait";
-    else if (buttonName == "play")   targetPrim = "HUD_Cast";
-    else if (buttonName == "fish" || buttonName == "quests" || buttonName == "shop") targetPrim = "HUD_Logo";
-
-    if (targetPrim == "") {
-        hidePrim(TUT_LINK_POINTER);
-        return;
-    }
-
-    vector btnPos = getLinkLocalPos(targetPrim);
-    if (btnPos == ZERO_VECTOR && targetPrim != "HUD_Logo") {
-        // Couldn't find button — bail silently
-        return;
-    }
-    // A highlight ring a little bigger than the button it circles.
-    vector btnSize = ZERO_VECTOR;
-    integer bi;
-    for (bi = 2; bi <= llGetNumberOfPrims(); bi++)
-        if (llGetLinkName(bi) == targetPrim)
-            btnSize = llList2Vector(llGetLinkPrimitiveParams(bi, [PRIM_SIZE]), 0);
-    float ring = btnSize.z * 1.35;
-    if (btnSize.y * 0.8 > ring) ring = btnSize.y * 0.8;
+    if (link < 2) { hidePrim(TUT_LINK_POINTER); return; }
+    list p = llGetLinkPrimitiveParams(link, [PRIM_POS_LOCAL, PRIM_SIZE]);
+    vector pos = llList2Vector(p, 0);
+    vector size = llList2Vector(p, 1);
+    float ring = size.z * 1.35;
+    if (size.y * 0.8 > ring) ring = size.y * 0.8;
     if (ring < 0.04) ring = 0.04;
-
     llSetLinkPrimitiveParamsFast(TUT_LINK_POINTER, [
         PRIM_SIZE, <0.01, ring, ring>,
-        PRIM_POS_LOCAL, <btnPos.x + POINTER_FORWARD_X, btnPos.y, btnPos.z>,
+        PRIM_POS_LOCAL, <pos.x + POINTER_FORWARD_X, pos.y, pos.z>,
         PRIM_COLOR, ALL_SIDES, <1.0, 1.0, 1.0>, 1.0,
         PRIM_TEXT, "👆", <1.0, 0.9, 0.2>, 1.0
     ]);
 }
 
-// Tutorial step instruction text — central registry.
-// Returns instruction text and what button to point at, separated by '|'.
-// Buttons: tackle | fish | play | quests | shop | hide
-string tutorialStepInfo(integer step) {
-    if (step == 0)  return "Welcome to OSFishing! Click the ring to begin.|play";
-    if (step == 1)  return "The logo opens your menu. Click the ring for Quests.|quests";
-    if (step == 2)  return "Accept any quest, then click the ring to continue.|quests";
-    if (step == 3)  return "The bait chip opens your Tackle. Click the ring.|tackle";
-    if (step == 4)  return "Equip a bait, then click the ring to continue.|tackle";
-    if (step == 5)  return "Walk near a fishing spot. Look for 🎣 in the world.|hide";
-    if (step == 6)  return "Click FISH to start fishing.|play";
-    if (step == 7)  return "Hold PgUp (or E/W) to charge, release to cast.|hide";
-    if (step == 8)  return "Bite? PgDn to hook! Then follow the fish:\nreel when it tires, steer against its runs.|hide";
-    if (step == 9)  return "Caught one! Click the ring to see your fish.|fish";
-    if (step == 10) return "Click the ring to open the Shop.|shop";
-    if (step == 11) return "Sell a fish, then click the ring to continue.|shop";
-    if (step == 12) return "All done! Click the pointer to finish.|play";
-    return "|hide";
-}
-
-// Display the current tutorial step.
-showTutorialStep() {
-    string info = tutorialStepInfo(gTutorialStep);
-    integer pipeIdx = llSubStringIndex(info, "|");
-    string text = llGetSubString(info, 0, pipeIdx - 1);
-    string ptr  = llGetSubString(info, pipeIdx + 1, -1);
-    tutSetText("📘 Tutorial (" + (string)(gTutorialStep + 1) + "/13)\n" + text);
-    tutSetPointer(ptr);
-}
-
-// Advance the tutorial. Updates server-side, then displays new step.
-advanceTutorial() {
-    gTutorialStep++;
-    if (gTutorialStep >= 13) {
-        // Done!
-        finishTutorial(FALSE);
-        return;
+// What the player should do next, from what they are doing now.
+string guideStep() {
+    if (gToken == "" || gPairing) return "";
+    integer resting = (gState == STATE_IDLE || gState == STATE_MENU);
+    if (gGuideCaught) {
+        if (resting) return "look";
+        if (gState == STATE_VICTORY) return "caught";
+        if (gState == STATE_CHARGING) return "stop";
+        return "";
     }
-    showTutorialStep();
-    gHttpReq = apiCall("hud_tutorial_set_step", "step=" + (string)gTutorialStep);
-}
-
-// Finish or skip the tutorial.
-finishTutorial(integer skipped) {
-    gTutorialActive = FALSE;
-    tutSetText("");
-    tutSetPointer("hide");
-    if (skipped) {
-        hudInfo("Tutorial skipped. You can restart it from the website Settings page.");
-    } else {
-        hudInfo("Tutorial complete! Have fun fishing.");
+    if (resting) {
+        if (gEquippedBaitId == 0 || gBaitRemaining <= 0) return "bait";
+        if (gCurrentSpotId == 0) return "spot";
+        return "fish";
     }
-    gHttpReq = apiCall("hud_tutorial_complete", "");
+    if (gState == STATE_CHARGING) return "cast";
+    if (gState == STATE_CAST || gState == STATE_REELING) return "wait";
+    if (gState == STATE_BITE) return "bite";
+    if (gState == STATE_FIGHT) return "fight";
+    return "";
 }
 
-// Start (or resume) the tutorial.
-startTutorial(integer fromStep) {
+// Draw the current step. Called whenever something may have changed; does
+// nothing when the step looks the same. Keep lines under about 32 letters:
+// the text sits right of the bar and hover text doesn't wrap.
+guideUpdate() {
+    if (!gTutorialActive) return;
+    string now = guideStep();
+    if (now != gGuideStep) {
+        gGuideStep = now;
+        gGuideSince = llGetTime();
+        if (now == "bite") gGuideOops = "";
+    }
+    integer page = (gPanelOpen && !gPanelFishView);
+    string t = "";
+    integer ring = 0;
+    if (now == "bait") {
+        t = "Nothing bites on a bare hook.\nTap the bait.";
+        ring = LINK_BAIT;
+        if (page && gPanelPage == "tackle") { t = "Pick a bait here."; ring = 0; }
+    }
+    else if (now == "spot") {
+        t = "Walk up to a fishing spot\nand click it.\nNone here? Tap the logo for a map.";
+        ring = LINK_LOGO;
+        if (page) { t = "Close this when you are ready,\nthen click a fishing spot."; ring = LINK_PANEL_CLOSE; }
+    }
+    else if (now == "fish") {
+        t = "This is the place. Press FISH!";
+        if (gRodKey == NULL_KEY) t += "\n(Put your rod on first,\nif you aren't holding it.)";
+        ring = LINK_CAST;
+    }
+    else if (now == "cast") {
+        t = "Hold W or Page Up to wind up.\nLet go to cast.";
+        // The usual trap: the keys still go to the chat box or a page
+        if (!gCharging && gGuideOops == "" && llGetTime() - gGuideSince > 15.0)
+            t = "Keys do nothing?\nClick the ground once, then\nhold W or Page Up.";
+    }
+    else if (now == "wait")   t = "Watch the bobber.\nLittle dips are only nibbles.\nWait for BITE!";
+    else if (now == "bite")   t = "BITE!\nPress S or Page Down, now!";
+    else if (now == "fight") {
+        t = "Tired: hold S to reel.\nThrashing: let go of S.\nRunning: steer the other way.";
+        if (gTension > gLineStrength * 0.6) t = "The line is about to snap!\nLet go of S.\nHold W to give line.";
+    }
+    else if (now == "caught") t = "You did it!";
+    else if (now == "stop") {
+        t = "Cast again if you like.\nSTOP puts the rod away,\nso you can walk.";
+        ring = LINK_CAST;
+    }
+    else if (now == "look") {
+        t = "Tap the logo to see your fish.";
+        ring = LINK_LOGO;
+    }
+    if (t != "" && gGuideOops != "" && (now == "cast" || now == "wait")) t = gGuideOops + "\n" + t;
+
+    string want = (string)ring + "|" + t;
+    if (want == gGuideShown) return;
+    gGuideShown = want;
+    tutSetText(t);
+    guideRing(ring);
+}
+
+startGuide() {
     findTutorialPrims();
-    if (TUT_LINK_TEXT == 0 && TUT_LINK_POINTER == 0) {
-        // Tutorial child prims not present — silently skip
-        gTutorialActive = FALSE;
-        gHttpReq = apiCall("hud_tutorial_complete", "");
-        return;
-    }
+    if (TUT_LINK_TEXT == 0) return;   // a HUD built without the guide's prims
     gTutorialActive = TRUE;
-    gTutorialStep = fromStep;
-    showTutorialStep();
+    gGuideCaught = FALSE;
+    gGuideOops = "";
+    gGuideStep = "";
+    gGuideShown = "";
+    guideUpdate();
+    hudInfo("New here? Follow the yellow ring.\nSay /skip in chat to hide the guide.");
 }
 
-// Ask "Continue tutorial from step X, restart, or skip?"
-showTutorialResumeDialog(integer savedStep) {
-    cleanupTutorialDialog();
-    gTutorialDialogCh = -1 - (integer)llFrand(999999.0);
-    gTutorialDialogHandle = llListen(gTutorialDialogCh, "", gOwner, "");
-    string msg = "📘 Tutorial\n\nYou were on step " + (string)(savedStep + 1) + " of 13.\n\nResume where you left off, restart from the beginning, or skip the tutorial?";
-    llDialog(gOwner, msg, ["Resume", "Restart", "Skip"], gTutorialDialogCh);
+endGuide() {
+    gTutorialActive = FALSE;
+    gGuideShown = "";
+    tutSetText("");
+    guideRing(0);
 }
 
-// Ask first-timers if they want the tutorial.
-showTutorialOfferDialog() {
-    cleanupTutorialDialog();
-    gTutorialDialogCh = -1 - (integer)llFrand(999999.0);
-    gTutorialDialogHandle = llListen(gTutorialDialogCh, "", gOwner, "");
-    llDialog(gOwner,
-        "📘 Welcome to OSFishing!\n\nWould you like a quick tutorial on how everything works?",
-        ["Start Tutorial", "Skip"], gTutorialDialogCh);
+// Tell the server the guide is done. Its reply means nothing to us, so it
+// must not take over gHttpReq / gHttpAction from a cast.
+saveGuideDone() {
+    string pendingAction = gHttpAction;
+    apiCall("hud_tutorial_complete", "");
+    gHttpAction = pendingAction;
 }
 
-cleanupTutorialDialog() {
-    if (gTutorialDialogHandle) {
-        llListenRemove(gTutorialDialogHandle);
-        gTutorialDialogHandle = 0;
-    }
+// Without a callback URL the server can't tell us about bait picked or
+// bought on the panel's pages, so ask once the panel closes.
+refreshIfDeaf() {
+    if (gCallbackUrl != "" || gToken == "" || gPairing || gState != STATE_IDLE) return;
+    gQuietStatus = TRUE;
+    gHttpReq = apiCall("hud_status", "hud_version=" + HUD_VERSION);
 }
 
 showPairingCode(string code) {
@@ -1119,6 +1114,7 @@ updateMainDisplay() {
     updateBaitChip();
     updateCastButton();
     updateStrip();
+    guideUpdate();
 }
 
 // ── Fight strip: track + meter + fish, just above the bar ──
@@ -1369,6 +1365,7 @@ openPanel(integer fishView, string page) {
         setPanelMedia(portalEmbedUrl(gPanelPage));
     }
     updateSwap();
+    guideUpdate();
 }
 
 closePanel() {
@@ -1386,6 +1383,7 @@ closePanel() {
     // The strip is back on the bar: redraw it for the current state
     if (gState == STATE_FIGHT) updateFightDisplay();
     else if (gState == STATE_CHARGING) showPowerBar(gCastPower);
+    guideUpdate();
 }
 
 // Mid-cast moments where a website page must not cover the bar's strip.
@@ -1509,6 +1507,7 @@ float untilDeadline(float deadline) {
 
 restoreTimer() {
     updateStrip();
+    guideUpdate();
     float rate = 0.0;
     if (gPairing)                        rate = gPairPollRate;
     else if (gState == STATE_CHARGING || gState == STATE_CAST || gState == STATE_REELING)
@@ -1763,15 +1762,11 @@ handlePush(string body) {
         if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE|" + jsonGet(body, "result"));
     }
     else if (pushType == "tutorial_event") {
-        // Server-driven tutorial signals — kept for future use.
-        // The visible tutorial flow advances on pointer clicks instead,
-        // so the user can confirm when they've completed each step.
-        string evt = jsonGet(body, "event");
-        if (evt == "tutorial_restart") {
-            // Owner restarted tutorial from website
+        // Only "show me again" from the website matters: the guide follows
+        // the HUD's own state, not the server's quest / bait / sale events.
+        if (jsonGet(body, "event") == "tutorial_restart") {
             gTutorialAsked = TRUE;
-            gTutorialStep = 0;
-            startTutorial(0);
+            startGuide();
         }
     }
 }
@@ -1874,46 +1869,8 @@ default {
 
         integer link = llDetectedLinkNumber(0);
 
-        // Tutorial pointer click — overrides everything else
-        if (gTutorialActive && TUT_LINK_POINTER > 0 && link == TUT_LINK_POINTER) {
-            string info = tutorialStepInfo(gTutorialStep);
-            integer pipeIdx = llSubStringIndex(info, "|");
-            string ptr = llGetSubString(info, pipeIdx + 1, -1);
-
-            // Trigger the equivalent of clicking the underlying button.
-            // Special-case: step 12 is the "all done" final step — just advance,
-            // don't start fishing even though the pointer overlays Play.
-            if (gTutorialStep == 12) {
-                advanceTutorial();
-                return;
-            }
-
-            if (ptr == "quests" || ptr == "tackle" || ptr == "fish" || ptr == "shop") {
-                if (fightBusy()) return;
-                openPanel(FALSE, ptr);
-            } else if (ptr == "play") {
-                if (gTutorialStep == 6) {
-                    if (gCurrentSpotId == 0) {
-                        hudInfo("Walk near a fishing spot first!");
-                        return;
-                    }
-                    if (gEquippedBaitId == 0 || gBaitRemaining <= 0) {
-                        hudInfo("Equip bait first via the Tackle menu!");
-                        return;
-                    }
-                    gCastPower = 0.0;
-                    gCharging = FALSE;
-                    showStopButton();
-                    llRequestPermissions(gOwner,
-                        PERMISSION_TAKE_CONTROLS |
-                        PERMISSION_TRIGGER_ANIMATION |
-                        PERMISSION_TRACK_CAMERA |
-                        PERMISSION_CONTROL_CAMERA);
-                }
-            }
-            advanceTutorial();
-            return;
-        }
+        // The guide's ring sits on a button: count it as that button
+        if (gTutorialActive && gGuideLink > 1 && link == TUT_LINK_POINTER) link = gGuideLink;
 
         if (link == LINK_CAST) {
             // Toggle: if fishing, stop. If idle, start.
@@ -1928,6 +1885,7 @@ default {
             }
             if (gEquippedBaitId == 0 || gBaitRemaining <= 0) {
                 hudInfo("Equip bait first! Tap the bait chip.");
+                refreshIfDeaf();
                 return;
             }
 
@@ -1943,10 +1901,18 @@ default {
         else if (link == LINK_LOGO) {
             // Open / close the panel. While fishing it opens on the live
             // fishing view (when this grid lets the HUD serve it).
-            if (gPanelOpen) closePanel();
+            if (gTutorialActive && gGuideStep == "look") {
+                endGuide();
+                openPanel(FALSE, "fish");
+                hudInfo("That's all you need! Quests, the map\nand your fish are behind the logo.");
+            }
+            else if (gPanelOpen) { closePanel(); refreshIfDeaf(); }
             else if (gState != STATE_IDLE && gState != STATE_MENU && canFishView()) openPanel(TRUE, "");
             else if (fightBusy()) hudInfo("Finish this cast first - the menu would cover it.");
-            else openPanel(FALSE, gPanelPage);
+            else {
+                if (gTutorialActive && gGuideStep == "spot") gPanelPage = "map";
+                openPanel(FALSE, gPanelPage);
+            }
         }
         else if (link == LINK_BAIT) {
             if (fightBusy()) {
@@ -1954,12 +1920,14 @@ default {
                 return;
             }
             toggleMediaPanel("tackle");
+            if (!gPanelOpen) refreshIfDeaf();
         }
         else if (link == LINK_POPUP_CLOSE) {
             closePopup();
         }
         else if (link == LINK_PANEL_CLOSE) {
             closePanel();
+            refreshIfDeaf();
         }
         else if (link == LINK_PANEL_OPEN) {
             llLoadURL(gOwner, "Open OSFishing in your web browser.", portalBase() + "?page=" + gPanelPage + pageQuery(gPanelPage));
@@ -2059,6 +2027,7 @@ default {
 
                     toRod("ROD_CAST|" + (string)gCastPower);
 
+                    gGuideOops = "";
                     gHttpReq = apiCall("cast",
                         "spot_id=" + (string)gCurrentSpotId +
                         "&cast_power=" + (string)gCastPower
@@ -2196,6 +2165,7 @@ default {
             pollPairingStatus();
             return;
         }
+        guideUpdate();
 
         // Victory delay - hold controls/camera for 5s after catch then release
         if (gState == STATE_VICTORY) {
@@ -2348,6 +2318,7 @@ default {
             safePlaySound("bite_miss", 0.8);
             safePlayAnim("fishing_disappointed");
             hudInfo("Too slow! The fish got away...");
+            gGuideOops = "It got away. Another will come.";
             // Go back to waiting - fish escaping doesn't end the cast
             gState = STATE_CAST;
             gBiteActive = FALSE;
@@ -2609,6 +2580,7 @@ default {
             // Check failure: line snap
             if (gTension >= gLineStrength) {
                 hudInfo("SNAP! Line broke! " + gFishName + " escaped!");
+                gGuideOops = "The line snapped. It happens!";
                 safePlaySound("line_snap", 1.0);
                 toRod("ROD_LINEBREAK");
                 // Report line break for XP + magnet loss
@@ -2798,6 +2770,7 @@ default {
             // Token was revoked, expired, or signature failed -- clear and re-pair
             if (gToken != "" && (status == 401 || status == 403)) {
                 llOwnerSay("Saved pairing is no longer valid. Starting fresh pairing...");
+                gQuietStatus = FALSE;
                 if (gState != STATE_IDLE && gState != STATE_MENU) stopFishing();
                 clearToken();
                 showStatus("Re-pairing required...");
@@ -2807,7 +2780,10 @@ default {
 
             if (err != "") llOwnerSay("Error: " + err);
             else llOwnerSay("Server error (HTTP " + (string)status + ")");
-            if (gState == STATE_CAST || gState == STATE_LANDING) resetToReady();
+            if (gState == STATE_CAST || gState == STATE_LANDING) {
+                gGuideOops = "That didn't work: see the chat.";
+                resetToReady();
+            }
             return;
         }
 
@@ -2815,7 +2791,10 @@ default {
         if (success != "true" && success != "1" && success != JSON_TRUE) {
             string err = jsonGet(body, "error");
             llOwnerSay("Error: " + err);
-            if (gState == STATE_CAST || gState == STATE_LANDING) resetToReady();
+            if (gState == STATE_CAST || gState == STATE_LANDING) {
+                gGuideOops = "That didn't work: see the chat.";
+                resetToReady();
+            }
             return;
         }
 
@@ -2935,13 +2914,16 @@ default {
                 }
             }
 
-            hudInfo("Welcome back, " + gOwnerName + "! Lvl " + (string)gLevel);
             // (Listens are all opened once in state_entry.)
-            requestCallbackUrl();
+            if (!gQuietStatus) {
+                hudInfo("Welcome back, " + gOwnerName + "! Lvl " + (string)gLevel);
+                requestCallbackUrl();
+            }
+            gQuietStatus = FALSE;
             updateMainDisplay();
             saveDisplayCache();
 
-            // Check tutorial state — first time? offer it.
+            // Never caught a fish? The guide shows how.
             if (!gTutorialAsked) {
                 gTutorialAsked = TRUE;
                 gHttpReq = apiCall("hud_tutorial_state", "");
@@ -2950,25 +2932,8 @@ default {
         }
 
         if (gHttpAction == "hud_tutorial_state") {
-            integer completed = jsonGetInt(body, "completed");
-            integer step = jsonGetInt(body, "step");
-            if (completed) {
-                // Tutorial done; do nothing
-                return;
-            }
-            gTutorialStep = step;  // Save for resume
-            if (step > 0) {
-                // Resume mid-tutorial
-                showTutorialResumeDialog(step);
-            } else {
-                // Fresh; offer
-                showTutorialOfferDialog();
-            }
-            return;
-        }
-
-        if (gHttpAction == "hud_tutorial_set_step" || gHttpAction == "hud_tutorial_complete") {
-            // Just confirms — no action needed
+            // Nothing to skip or resume: it shows until a first fish is landed
+            if (!jsonGetInt(body, "completed") && !jsonGetInt(body, "caught")) startGuide();
             return;
         }
 
@@ -3048,14 +3013,20 @@ default {
                 float landingDist = llVecMag(anchorFlat - spotFlat);
 
                 if (gSpotRadius > 0.0 && landingDist > gSpotRadius) {
-                    // Bad cast — too far from fishing area
-                    hudInfo("Bad cast! Missed the fishing area.");
+                    // Bad cast: outside the fishing area. Say which way it missed.
+                    string missed = "Too far! Let go sooner.";
+                    if (spotDist + gSpotRadius < 10.0) missed = "Too close to the spot.\nPress STOP and step back.";
+                    else if (spotDist - gSpotRadius > maxCastDist) missed = "The spot is out of reach.\nPress STOP and walk closer.";
+                    else if (castDist < spotDist) missed = "Too short! Hold it longer.";
+                    hudInfo(missed);
                     safePlaySound("bobber_splash", 0.5);
                     // Rez bobber briefly so player sees where it landed
                     toRod("ROD_REZ_BOBBER|" +
                         (string)gAnchorPos + "|" + (string)gCastPower);
                     llSleep(1.5);
+                    gGuideOops = missed;
                     resetToReady();
+                    hudInfo(missed);   // resetToReady put its own message up
                     return;
                 }
 
@@ -3150,11 +3121,9 @@ default {
             // Show catch details on info prim
             string infoMsg = "CAUGHT: " + gFishName + " " + fmtWeight(gFishWeight) + "lb (" + rarity + ")\n+" + (string)pts + " pts | +" + (string)xp + " XP";
 
-            // Tutorial: advance through cast/reel/caught steps
-            if (gTutorialActive && (gTutorialStep == 7 || gTutorialStep == 8)) {
-                // Skip directly to "you caught one"
-                gTutorialStep = 8;
-                advanceTutorial();
+            if (gTutorialActive && !gGuideCaught) {
+                gGuideCaught = TRUE;
+                saveGuideDone();
             }
 
             // Show quest progress if any
@@ -3238,30 +3207,16 @@ default {
         if (ch == 0 && id == gOwner) {
             if (msg == "/tutorial" || msg == "/tut") {
                 if (gToken == "") {
-                    llOwnerSay("HUD not paired yet — pair first to use the tutorial.");
+                    llOwnerSay("Pair your HUD first, then say /tutorial again.");
                     return;
                 }
                 gTutorialAsked = TRUE;  // suppress auto-trigger
-                // Reset and start
-                gTutorialStep = 0;
-                startTutorial(0);
-                return;
+                startGuide();
             }
-            return;
-        }
-
-        // Tutorial dialog response
-        if (ch == gTutorialDialogCh) {
-            cleanupTutorialDialog();
-            if (msg == "Skip") {
-                finishTutorial(TRUE);
-            } else if (msg == "Start Tutorial") {
-                startTutorial(0);
-            } else if (msg == "Resume") {
-                startTutorial(gTutorialStep);
-            } else if (msg == "Restart") {
-                gTutorialStep = 0;
-                startTutorial(0);
+            else if (msg == "/skip" && gTutorialActive) {
+                endGuide();
+                saveGuideDone();
+                hudInfo("Guide hidden. Say /tutorial to see it again.");
             }
             return;
         }
@@ -3284,7 +3239,6 @@ default {
                     hudInfo("Reel in first, then click the other spot.");
                     return;
                 }
-                integer wasNoSpot = (gCurrentSpotId == 0);
                 gCurrentSpotId   = (integer)llList2String(parts, 1);
                 gCurrentSpotName = llList2String(parts, 2);
                 gSpotPos = <(float)llList2String(parts, 3),
@@ -3301,10 +3255,6 @@ default {
                 // Comes on walking in range and on clicking a spot (targeting
                 // it), so always say which spot we're on now.
                 hudInfo("🎯 " + gCurrentSpotName + " (" + gCurrentWaterType + " Lvl " + (string)gCurrentSpotLevel + ")\nHold-click the spot for its details.");
-                // Tutorial: advance from "find a spot" step when first detected
-                if (wasNoSpot && gTutorialActive && gTutorialStep == 5) {
-                    advanceTutorial();
-                }
             }
             else if (llList2String(parts, 0) == "SPOT_OPEN") {
                 // Someone clicked a fishing spot: SPOT_OPEN|<spot id>|<toucher>.
@@ -3379,7 +3329,7 @@ default {
 
         if (ch == CH_ROD_TO_HUD) {
             if (llGetOwnerKey(id) != gOwner) return;
-            if (msg == "ROD_HELLO") gRodKey = id;
+            if (msg == "ROD_HELLO") { gRodKey = id; guideUpdate(); }
             return;
         }
 

@@ -143,9 +143,6 @@ class Quest {
         }
         if ($quest['kind'] === 'board') self::rerollSlotOf($questId);
 
-        // Tutorial advancement: notify HUD if waiting on this step
-        Tutorial::pushEvent($playerId, 'quest_accepted', ['quest_title' => $quest['title']]);
-
         return $started + ['quest_title' => $quest['title'], 'message' => "Quest accepted: {$quest['title']}"];
     }
 

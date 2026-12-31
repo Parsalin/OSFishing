@@ -22,6 +22,14 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-first-catch-guide', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'New to fishing? Your HUD now walks you through your first catch. It puts a yellow ring on the button to press, tells you what to do as you do it, and helps when a cast misses or the line snaps. Say /skip in chat to hide it, or /tutorial to see it again. (Needs the updated HUD.)'],
+        ['id' => '2026-12-31-first-fish', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'The very first fish you catch now bites sooner and fights gently, so you can learn the ropes.'],
+        ['id' => '2026-12-31-missed-cast', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'When a cast misses the fishing area, your HUD tells you why: too far, too short, or standing in the wrong place. (Needs the updated HUD.)'],
+        ['id' => '2026-12-31-hud-bait-refresh', 'date' => '2026-12-31', 'type' => 'fixed',
+         'text' => 'On grids where the website can\'t reach your HUD, bait you picked or bought on its panel didn\'t show until you put the HUD on again. It now shows once you close the panel. (Needs the updated HUD.)'],
         ['id' => '2026-12-31-events', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'You can host fishing events. Hold a click on your fishing spot, or on a system spot, and choose Host an event here: give it a name, a time and a few words. It goes on the new Events page with a link to get there, and shows the buffs that are running once it starts. Events can repeat every week.'],
         ['id' => '2026-12-31-news', 'date' => '2026-12-31', 'type' => 'new',

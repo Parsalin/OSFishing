@@ -881,7 +881,6 @@ try {
             $baitId = (int)require_param('bait_id');
             $result = Bait::equip((int)$player['id'], $baitId);
             PairingAuth::pushEquipUpdate((int)$player['id']);
-            Tutorial::pushEvent((int)$player['id'], 'bait_equipped');
             json_success($result);
 
         // ── Web: sell fish ──
@@ -891,7 +890,6 @@ try {
             if (!is_array($fishIds)) json_error('Provide fish_ids as JSON array');
             $result = FishInventory::sellFish((int)$player['id'], $fishIds);
             PairingAuth::pushEquipUpdate((int)$player['id']);
-            Tutorial::pushEvent((int)$player['id'], 'fish_sold', ['count' => count($fishIds)]);
             json_success($result);
 
         // ── Web: sell by rarity ──
@@ -1470,7 +1468,7 @@ try {
             Tutorial::restart((int)$player['id']);
             // Push event to HUD if connected
             Tutorial::pushEvent((int)$player['id'], 'tutorial_restart');
-            json_success(['ok' => true, 'message' => 'Tutorial reset. Click your HUD to begin.']);
+            json_success(['ok' => true, 'message' => 'The guide is starting on your HUD.']);
 
         // ── Trophy / Saved Fish ──
         case 'web_trophy_save':

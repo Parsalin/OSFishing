@@ -162,9 +162,18 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - **AccountRecoveryTerminal** — admin object (see Admin Objects). Touch for a one-time login link that lets you set a new password. Replaced PasswordReset, whose API action reset any player's password with no auth.
 - **TrophyPlaque** + **TrophyText** + **TrophyFish** — in-world trophy display, plaque rezzes a fish mesh at calibrated scale and rotation, with name/weight/rarity on a floating text plaque.
 
-### Tutorial child prims (in HUD)
-- **TutorialText** — scriptless, named prim right of the bar. Root sets PRIM_TEXT directly via `llSetLinkPrimitiveParamsFast`.
-- **TutorialPointer** — scriptless, named prim: a yellow ring the root sizes and moves over the button to press (pages behind the logo point at the logo, Tackle at the bait chip); root detects clicks via `llDetectedLinkNumber` in its existing touch_start.
+### First catch guide (in HUD)
+- No step counter: `guideStep()` works out the next thing to do from the HUD's own
+  state, `guideUpdate()` draws it (called from `updateMainDisplay`, `restoreTimer`,
+  the timer and the panel). Never add steps that wait for a click on the ring.
+- **TutorialText** — scriptless prim right of the bar, text set by the root. Keep
+  lines under about 32 letters. **TutorialPointer** — a yellow ring over the button
+  to press; a click on it counts as that button (`gGuideLink`).
+- Starts by itself for an account with no catch, ends with the first one. `/skip`,
+  `/tutorial`, or Settings on the website (`tutorial_restart` push).
+- **First fish (`Fishing`, `$firstFish`):** while `total_catches` is 0, a cast gives
+  a nibble at ~5 s and a sure bite at 11–15 s, a common fish that pulls at most
+  `FIRST_FISH_POWER`. Before this a beginner landed almost none.
 
 ### Channels
 - HUD↔Rod: -7710001/-7710002
@@ -234,7 +243,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 
 ### Tutorials, trophies, etc.
 - `player_saved_fish` — separate trophy collection (referenced by status='saved' in player_fish)
-- `tutorial_completed`, `tutorial_step` columns on `players`
+- `tutorial_completed`, `tutorial_step` columns on `players` (`tutorial_step` is only saved by HUDs from before 2026-12-31)
 
 ## Website (redesigned 2026-12-31)
 
@@ -313,7 +322,7 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
 - 60s mutual exclusion lockout (one HUD active across all grids)
 - Hard kill on revoke vs soft deactivation
 - Audit log of pair attempts and exclusion triggers (visible in admin)
-- Tutorial system with TutorialText + TutorialPointer child prims
+- Tutorial system (replaced 2026-12-31 by the first catch guide)
 - Auto-pair URL with `/pair?uuid=X&code=Y` landing page
 - Spot archive instead of delete, with recovery flow
 - Map: pan/zoom/drag, hop:// URLs, home grid setting

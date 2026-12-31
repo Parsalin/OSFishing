@@ -789,9 +789,8 @@ async function loadPairAttempts() {
 }
 
 async function restartTutorial() {
-  if (!confirm('Restart the tutorial? Touch your HUD afterward to begin again.')) return;
   const r = await api('web_tutorial_restart');
-  if (r.success) showToast(r.message || 'Tutorial reset');
+  if (r.success) showToast(r.message || 'The guide is starting on your HUD.');
   else showToast(r.error || 'Failed', true);
 }
 
@@ -2693,10 +2692,10 @@ function renderSettings() {
             )
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'8px'}},'Tutorial'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'8px'}},'First catch guide'),
         h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'12px'}},
-          'Restart the in-world tutorial walkthrough. After clicking, touch your HUD to begin again.'),
-        h('button',{class:'btn btn-secondary',onClick:restartTutorial},'Restart Tutorial')
+          'Your HUD walks you through one catch, from bait to landing. Wear it, then press Show me.'),
+        h('button',{class:'btn btn-secondary',onClick:restartTutorial},'Show me')
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
         h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Session'),

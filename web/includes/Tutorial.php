@@ -6,23 +6,26 @@
 class Tutorial
 {
     /**
-     * Get a player's current tutorial state.
+     * Get a player's current tutorial state. Someone who has landed a fish
+     * and isn't part-way through (old HUDs save a step) needs no guide.
      */
     public static function getState(int $playerId): array {
-        $stmt = db()->prepare('SELECT tutorial_completed, tutorial_step FROM players WHERE id = :id');
+        $stmt = db()->prepare('SELECT tutorial_completed, tutorial_step, total_catches FROM players WHERE id = :id');
         $stmt->execute([':id' => $playerId]);
         $row = $stmt->fetch();
         if (!$row) {
             return ['completed' => 0, 'step' => 0];
         }
         return [
-            'completed' => (int)$row['tutorial_completed'],
+            'completed' => (int)($row['tutorial_completed'] || ($row['total_catches'] > 0 && !$row['tutorial_step'])),
             'step'      => (int)$row['tutorial_step'],
+            'caught'    => (int)($row['total_catches'] > 0),
         ];
     }
 
     /**
-     * Update the tutorial step. Used by the HUD to advance.
+     * Update the tutorial step. Only HUDs from before 2026-12-31 save one;
+     * newer ones work the step out from what the player is doing.
      */
     public static function setStep(int $playerId, int $step): void {
         db()->prepare('UPDATE players SET tutorial_step = :s WHERE id = :id')
@@ -46,10 +49,7 @@ class Tutorial
     }
 
     /**
-     * Push a tutorial event to the player's HUD.
-     * Used when actions on the website trigger tutorial advancement
-     * (quest accepted, bait equipped, fish sold) since the user can't
-     * click through media prims.
+     * Tell the player's HUD to show the guide again.
      */
     public static function pushEvent(int $playerId, string $event, array $extra = []): void {
         // pushToPlayer queues on no URL or a failed POST, so an event is

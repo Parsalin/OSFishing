@@ -22,6 +22,7 @@ class Fishing {
     private const CAST_XP_GAP     = 15;   // s: a cast this soon after the last earns no cast XP
     private const LAND_MIN_SECS   = 2;    // s: earliest landing after the bite
     private const CAST_WEIGHT_BONUS = 0.10;  // full-power cast: +10 % weight
+    private const FIRST_FISH_POWER  = 0.5;   // a player's first fish pulls no harder than this
 
     /** Unix time of a stored UTC DATETIME. */
     private static function utcTs(?string $dt): int {
@@ -346,19 +347,26 @@ class Fishing {
             $times[] = $t;
         }
 
+        // ── A player's first fish: a nibble to see, then a sure bite, soon ──
+        $firstFish = (int)($player['total_catches'] ?? 1) === 0;
+        if ($firstFish) {
+            $pool = self::firstFishPool($pool);
+            $times = [mt_rand(40, 60) / 10, mt_rand(110, 150) / 10, mt_rand(320, 360) / 10, mt_rand(500, 540) / 10];
+        }
+
         // For each roll time, decide if a real fish bites (applying bait + line mods)
         $fishList = [];
 
         // Check for magnet bait and junk availability
         $isMagnet = (strtolower($bait['name'] ?? '') === 'magnet');
         $junkItems = [];
-        if ($isMagnet || isset($buffs['treasure'])) {
+        if (!$firstFish && ($isMagnet || isset($buffs['treasure']))) {
             $stmt = $pdo->prepare('SELECT id, item_name, rarity_weight FROM spot_junk_items WHERE spot_id = :sid');
             $stmt->execute([':sid' => $spotId]);
             $junkItems = $stmt->fetchAll();
         }
 
-        foreach ($times as $t) {
+        foreach ($times as $i => $t) {
             $biteAt = (int)$cast['issued'] + (int)floor($t);
             // ── Junk catch roll (magnet or buff) ──
             if (!empty($junkItems)) {
@@ -420,11 +428,12 @@ class Fishing {
                 }
             }
 
-            $fish = self::pickFromPool($pool);
+            $fish = $firstFish && $i === 0 ? null : self::pickFromPool($pool);
             if ($fish === null) {
                 $fishList[] = null;
             } else {
                 $weight = self::rollWeight($fish);
+                if ($firstFish) $weight = min($weight, (float)$fish['min_weight'] + 0.2 * max(0.0, (float)$fish['max_weight'] - (float)$fish['min_weight']));
                 // Apply growth buff to weight
                 if (isset($buffs['growth'])) $weight *= (1.0 + $buffs['growth']);
                 if (isset($buffs['golden_hour'])) $weight *= (1.0 + $buffs['golden_hour']);
@@ -433,6 +442,10 @@ class Fishing {
                 $weight = round($weight, 2);
 
                 $fightParams = self::generateFightParamsForLine($fish, $line, $weight, $buffs);
+                if ($firstFish) {
+                    $fightParams['fish_power']   = min(self::FIRST_FISH_POWER, $fightParams['fish_power']);
+                    $fightParams['fish_stamina'] = round($fightParams['fish_stamina'] * 0.6, 1);
+                }
                 $fishList[] = [
                     'fish_species_id' => (int)$fish['id'],
                     'fish_name'       => $fish['name'],
@@ -606,6 +619,13 @@ class Fishing {
         if (isset($buffs['golden_hour'])) $noBite *= (1.0 - (float)$buffs['golden_hour']);
 
         return ['entries' => $entries, 'total' => $total, 'no_bite' => max(0.0, $noBite)];
+    }
+
+    /** The pool for a player who has never landed a fish: its most common fish, and always a bite. */
+    private static function firstFishPool(array $pool): array {
+        $lowest = min(array_map(fn($e) => (int)$e['fish']['rarity_id'], $pool['entries']));
+        $entries = array_values(array_filter($pool['entries'], fn($e) => (int)$e['fish']['rarity_id'] === $lowest));
+        return ['entries' => $entries, 'total' => array_sum(array_column($entries, 'weight')), 'no_bite' => 0.0];
     }
 
     /** One roll from a pool: a fish row, or null for a nibble. */
