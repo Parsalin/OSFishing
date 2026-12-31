@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-where-to-fish-grids', 'date' => '2026-12-31', 'type' => 'fixed',
+         'text' => 'WonderVerse was listed twice on Where to fish. It is one entry now, with all its spots.'],
         ['id' => '2026-12-31-new-website', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'The website has a new look: water blue, with less on each page and more when you open things up. The menu is down to six: Home, Fish, Quests, Gear, Community and Guide, and the panel on your HUD uses the same ones. Home shows one thing to do next and has a search box. The Guide is short now, and right again. The dark theme is gone for the time being.'],
         ['id' => '2026-12-31-fish-journal', 'date' => '2026-12-31', 'type' => 'new',

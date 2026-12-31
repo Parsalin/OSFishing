@@ -478,12 +478,10 @@ class ShopSystem
 
     public static function getShopsForMap(string $gridName = ''): array {
         $pdo = db();
-        $where = 's.is_active = 1';
         $params = [];
-        if ($gridName !== '') {
-            $where .= ' AND ' . Grid::sameGridSql('s.grid_name', ':gi');
-            $params[':gi'] = Grid::identityOf($gridName);
-        }
+        foreach (Grid::mapHosts($gridName !== '' ? Grid::identityOf($gridName) : '') as $i => $host) $params[":g$i"] = $host;
+        if (!$params) return ['shops' => []];
+        $where = 's.is_active = 1 AND s.grid_name IN (' . implode(',', array_keys($params)) . ')';
 
         $stmt = $pdo->prepare("
             SELECT s.*, p.display_name AS owner_name,

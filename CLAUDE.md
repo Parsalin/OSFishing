@@ -213,7 +213,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - `buff_items.variant_of` — a longer or shorter version of another buff. Any lookup by `buff_type` must add `variant_of IS NULL`
 
 ### Multi-grid
-- `grids` — one row per SIM HOST: grid_name (host:port as scripts report it), grid_identity (base domain — the grid), status (pending/approved/denied), nickname, hop_gateway (e.g., "playground.darkheartsos.com:8002"), notes, no_http_in, public_host, push_problem, push_checked_at
+- `grids` — one row per SIM HOST: grid_name (host:port as scripts report it), grid_identity (base domain — the grid), status (pending/approved/denied), nickname, hop_gateway (e.g., "playground.darkheartsos.com:8002"), notes, map_hidden (left off "Where to fish"; hosts with a private IP are listed there under their `public_host`, display only), no_http_in, public_host, push_problem, push_checked_at
 - `hud_tokens` — per-grid pairing tokens (player_id, avatar_uuid, grid_name, token, last_nonce, callback_url, no_http_in, is_active, revoked_at)
 - `hud_pair_attempts` — audit log of every pair_request (UUID, grid, IP, succeeded)
 - `hud_exclusion_triggers` — log when 60s mutual-exclusion lockout fires (player_id, triggered_uuid, blocking_uuid)

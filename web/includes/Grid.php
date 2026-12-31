@@ -81,7 +81,7 @@ class Grid
 
         $identity = self::identityOf($gridName);
         $stmt = $pdo->prepare("
-            SELECT status, nickname, hop_gateway, public_host, no_http_in
+            SELECT status, nickname, hop_gateway, public_host, no_http_in, map_hidden
               FROM grids
              WHERE grid_identity = :gi AND status IN ('approved','denied')
              ORDER BY FIELD(status, 'approved', 'denied'), id
@@ -92,12 +92,12 @@ class Grid
 
         if ($sibling) {
             $pdo->prepare("
-                INSERT IGNORE INTO grids (grid_name, grid_identity, nickname, hop_gateway, public_host, no_http_in, status, approved_at)
-                VALUES (:gn, :gi, :nick, :hop, :ph, :nh, :st, IF(:st2 = 'approved', UTC_TIMESTAMP(), NULL))
+                INSERT IGNORE INTO grids (grid_name, grid_identity, nickname, hop_gateway, public_host, no_http_in, map_hidden, status, approved_at)
+                VALUES (:gn, :gi, :nick, :hop, :ph, :nh, :mh, :st, IF(:st2 = 'approved', UTC_TIMESTAMP(), NULL))
             ")->execute([
                 ':gn' => $gridName, ':gi' => $identity,
                 ':nick' => $sibling['nickname'], ':hop' => $sibling['hop_gateway'],
-                ':ph' => $sibling['public_host'], ':nh' => (int)$sibling['no_http_in'],
+                ':ph' => $sibling['public_host'], ':nh' => (int)$sibling['no_http_in'], ':mh' => (int)$sibling['map_hidden'],
                 ':st' => $sibling['status'], ':st2' => $sibling['status'],
             ]);
             $label = $sibling['nickname'] ?: $identity;
@@ -212,6 +212,9 @@ class Grid
             if ($v !== '' && strpos($v, '://') !== false) $v = (string)(parse_url($v, PHP_URL_HOST) ?? '');
             $v = explode(':', explode('/', $v)[0])[0];
             if ($v !== '' && !preg_match('/^[a-z0-9.-]+$/', $v)) json_error('That is not a host name');
+        } elseif ($field === 'map_hidden') {
+            db()->prepare('UPDATE grids SET map_hidden = :v WHERE grid_identity = :gi')->execute([':v' => $v === '1' ? 1 : 0, ':gi' => $identity]);
+            return ['message' => $v === '1' ? 'Hidden from Where to fish' : 'Shown on Where to fish'];
         } elseif (!in_array($field, ['nickname', 'notes'], true)) {
             json_error('Unknown grid setting');
         }
@@ -278,18 +281,39 @@ class Grid
         return ['message' => 'Grid deleted'];
     }
 
-    /** One entry per approved grid (identity), for the map selector and home grid. */
+    /**
+     * The grid a host is listed under on "Where to fish". Sims that report a
+     * private address go with their public host, so one grid is one entry.
+     * For display only: a private address can belong to any grid, so checks
+     * that must be sure of the grid keep using grid_identity.
+     */
+    private static function listedAs(array $row): string {
+        $private = filter_var($row['grid_identity'], FILTER_VALIDATE_IP) !== false;
+        return $private && !empty($row['public_host']) ? self::identityOf($row['public_host']) : $row['grid_identity'];
+    }
+
+    /** Hosts players may see on "Where to fish": approved and not hidden by an admin. */
+    private static function listedHosts(): array {
+        return db()->query("SELECT * FROM grids WHERE status = 'approved' AND map_hidden = 0 ORDER BY id")->fetchAll();
+    }
+
+    /** One entry per grid, for "Where to fish" and the home grid. */
     public static function listApproved(): array {
-        $rows = db()->query("
-            SELECT grid_identity AS grid_name,
-                   MAX(nickname) AS nickname,
-                   MAX(hop_gateway) AS hop_gateway
-              FROM grids
-             WHERE status = 'approved'
-             GROUP BY grid_identity
-             ORDER BY COALESCE(MAX(nickname), grid_identity)
-        ")->fetchAll();
-        return ['grids' => $rows];
+        $out = [];
+        foreach (self::listedHosts() as $r) {
+            $id = self::listedAs($r);
+            $out[$id] ??= ['grid_name' => $id, 'nickname' => null, 'hop_gateway' => null];
+            $out[$id]['nickname']    = $out[$id]['nickname'] ?: $r['nickname'];
+            $out[$id]['hop_gateway'] = $out[$id]['hop_gateway'] ?: $r['hop_gateway'];
+        }
+        usort($out, static fn($a, $b) => strcasecmp($a['nickname'] ?: $a['grid_name'], $b['nickname'] ?: $b['grid_name']));
+        return ['grids' => $out];
+    }
+
+    /** Raw grid_name of every listed host, or only those listed under $identity. */
+    public static function mapHosts(string $identity = ''): array {
+        $rows = array_filter(self::listedHosts(), static fn($r) => $identity === '' || self::listedAs($r) === $identity);
+        return array_column($rows, 'grid_name');
     }
 
     /** Hop gateway for a grid identity (any host row that has one). */

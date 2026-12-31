@@ -1063,10 +1063,11 @@ class PairingAuth {
      */
     public static function getGridMap(string $gridName = ''): array {
         $pdo = db();
-        $where = 'fs.is_public = 1 AND fs.setup_complete = 1 AND fs.archived = 0';
         $params = [];
         $identity = $gridName !== '' ? Grid::identityOf($gridName) : '';
-        if ($identity !== '') { $where .= ' AND ' . Grid::sameGridSql('fs.grid_name', ':gi'); $params[':gi'] = $identity; }
+        foreach (Grid::mapHosts($identity) as $i => $host) $params[":g$i"] = $host;
+        if (!$params) return ['regions' => [], 'hop_gateway' => null];
+        $where = 'fs.is_public = 1 AND fs.setup_complete = 1 AND fs.archived = 0 AND fs.grid_name IN (' . implode(',', array_keys($params)) . ')';
 
         $stmt = $pdo->prepare("
             SELECT fs.id, fs.name, fs.region_name, fs.grid_name,

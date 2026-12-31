@@ -928,6 +928,7 @@ function renderGrids() {
               noHttp ? pill('No HTTP-in','#e6a817','HUDs on this grid cannot be pushed to; they collect messages on their next status check.') : null,
               unreachable ? pill('Push unreachable','#e6a817','The server cannot connect to push addresses here (rechecked every 6 h).') : null,
               priv ? pill('Private address','#e6a817','Sims report a private address; set a push host.') : null,
+              rows[0].map_hidden==1 ? pill('Hidden','#e6a817','Players don\'t see this grid on "Where to fish".') : null,
               pub ? pill('Push → '+pub,'var(--accent)','Pushes go to this host instead of the address the sims report.') : null
             ),
             h('div',{style:{fontSize:'12px',color:'var(--muted)',marginTop:'4px'}},
@@ -942,6 +943,10 @@ function renderGrids() {
             h('button',{class:'btn btn-sm btn-secondary',onClick:()=>gridSet(identity,'hop_gateway','Hop gateway (e.g. playground.darkheartsos.com:8002):',hop)},'Hop'),
             h('button',{class:'btn btn-sm btn-secondary',onClick:()=>gridSet(identity,'public_host','Push host:',pub,'Only for a grid whose sims report a private address (192.168.x etc.). The server pushes to this host instead; port and path are kept.')},'Push host'),
             h('button',{class:'btn btn-sm btn-secondary',onClick:()=>gridSet(identity,'notes','Notes:',notes)},'Notes'),
+            h('button',{class:'btn btn-sm btn-secondary',title:'Whether players see this grid on "Where to fish". Fishing there works either way.',onClick:async()=>{
+              const r = await api('admin_grid_set',{identity,field:'map_hidden',value:rows[0].map_hidden==1?'':'1'});
+              toast(r.success?r.message:r.error,!r.success); if(r.success) loadGrids();
+            }},rows[0].map_hidden==1?'Show on map':'Hide from map'),
             noHttp ? h('button',{class:'btn btn-sm btn-secondary',onClick:()=>clearNoHttpInAll(identity)},'Clear No HTTP-in') : null
           )
         ),
