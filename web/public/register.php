@@ -13,47 +13,39 @@ $name = $_GET['name'] ?? '';
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fishing Game - Register</title>
+<title>Make an account - OSFishing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'DM Sans',system-ui,sans-serif;background:#1a1e1a;color:#e0ddd5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-body::before{content:'';position:fixed;inset:0;opacity:.35;z-index:0;
-  background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='20' fill='none' stroke='%233a423a' stroke-width='.5'/%3E%3Ccircle cx='30' cy='30' r='10' fill='none' stroke='%233a423a' stroke-width='.5'/%3E%3C/svg%3E");
-  background-size:60px 60px}
-.card{position:relative;z-index:1;background:#2a302a;border:1px solid #323a32;border-radius:16px;padding:44px 38px;max-width:440px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.4)}
-.fish-icon{font-size:48px;text-align:center;margin-bottom:10px}
-h1{font-size:24px;font-weight:900;letter-spacing:-.5px;text-align:center;margin-bottom:4px}
-.sub{color:#706860;font-size:13px;text-align:center;margin-bottom:28px}
-label{display:block;font-size:12px;font-weight:600;color:#706860;margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px}
-.input{width:100%;padding:12px 16px;border-radius:10px;border:1px solid #3a423a;background:#222822;color:#e0ddd5;font-size:14px;font-family:inherit;outline:none;transition:border-color .2s;margin-bottom:14px}
-.input:focus{border-color:#d4884e}
-.input[readonly]{background:#1e241e;color:#706860;cursor:not-allowed;font-family:monospace;font-size:12px}
-.btn{display:block;width:100%;padding:14px 28px;border:none;border-radius:10px;background:#d4884e;color:#fff;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:8px;transition:filter .15s}
-.btn:hover{filter:brightness(1.1)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.msg{font-size:13px;margin-top:14px;padding:10px 14px;border-radius:8px;display:none}
-.msg.error{background:rgba(204,85,85,.15);color:#cc5555;display:block}
-.msg.success{background:rgba(90,170,110,.15);color:#5aaa6e;display:block}
-.bottom-link{text-align:center;margin-top:20px;font-size:13px;color:#706860}
-.bottom-link a{color:#d4884e;text-decoration:none}
-.info{font-size:12px;color:#706860;background:rgba(80,144,212,.1);border:1px solid rgba(80,144,212,.25);border-radius:8px;padding:10px 14px;margin-bottom:20px}
+body{font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.5;background:#E4F1FC;color:#082A66;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:20px;padding:36px;max-width:460px;width:100%}
+h1{font-family:Fredoka,'Trebuchet MS',sans-serif;font-weight:600;font-size:32px;line-height:1.1;margin-bottom:8px}
+.info{color:#3D5A85;margin-bottom:22px}
+label{display:block;font-weight:600;margin-bottom:6px}
+.hint{font-weight:400;color:#54709A}
+.input{width:100%;padding:12px 16px;border-radius:12px;border:1px solid #BAD5EE;background:#EAF4FD;color:#082A66;font:inherit;margin-bottom:16px}
+:focus-visible{outline:3px solid #FFB547;outline-offset:2px}
+.btn{width:100%;min-height:48px;border:0;border-radius:24px;background:#FFB547;color:#082A66;font-family:Fredoka,'Trebuchet MS',sans-serif;font-size:18px;font-weight:600;cursor:pointer;margin-top:6px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.msg{margin-top:14px;display:none}
+.msg.error{color:#C0322F;display:block}
+.msg.success{color:#18713F;display:block}
+.bottom-link{margin-top:18px}
+a{color:#1A63CE}
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="fish-icon">🎣</div>
-  <h1>Create Account</h1>
-  <p class="sub">Register your fishing account</p>
+  <h1>Make your account</h1>
 
   <?php if ($uuid && $code): ?>
   <div class="info">
-    ✓ Your avatar was detected from your HUD. Pick a username and password below and your HUD pairs automatically.
+    Choose a name and password just for OSFishing. Don't reuse your grid password. Your HUD connects by itself.
   </div>
   <?php else: ?>
-  <div class="info" style="background:rgba(212,170,78,.1);border-color:rgba(212,170,78,.25);color:#d4aa4e">
-    ⚠ Accounts are created from your HUD. Wear the OSFishing HUD in-world and open the link it gives you.
+  <div class="info">
+    Accounts are made from your HUD. Wear the OSFishing HUD in-world and open the link it gives you.
   </div>
   <?php endif; ?>
 
@@ -61,19 +53,19 @@ label{display:block;font-size:12px;font-weight:600;color:#706860;margin-bottom:6
   <input type="hidden" id="code" value="<?= htmlspecialchars($code, ENT_QUOTES) ?>">
   <input type="hidden" id="display_name" value="<?= htmlspecialchars($name, ENT_QUOTES) ?>">
 
-  <label>Username</label>
-  <input type="text" class="input" id="username" placeholder="3-64 chars, letters/numbers/underscores" maxlength="64">
+  <label for="username">Username <span class="hint">letters, numbers and _</span></label>
+  <input type="text" class="input" id="username" maxlength="64">
 
-  <label>Password</label>
-  <input type="password" class="input" id="password" placeholder="At least 6 characters">
+  <label for="password">Password <span class="hint">6 characters or more</span></label>
+  <input type="password" class="input" id="password">
 
-  <label>Confirm Password</label>
-  <input type="password" class="input" id="password2" placeholder="Re-enter password">
+  <label for="password2">Password again</label>
+  <input type="password" class="input" id="password2">
 
-  <button class="btn" id="submit" onclick="doRegister()">Create Account</button>
-  <div id="msg" class="msg"></div>
+  <button class="btn" id="submit" onclick="doRegister()">Make account</button>
+  <div id="msg" class="msg" role="alert"></div>
 
-  <div class="bottom-link">Already have an account? <a href="/">Log in</a></div>
+  <div class="bottom-link">Already have an account? <a href="/?page=login">Log in</a></div>
 </div>
 
 <script>
@@ -105,19 +97,19 @@ async function doRegister() {
 
     if (data.success) {
       msg.className = 'msg success';
-      msg.textContent = 'Account created and HUD paired! Redirecting to login...';
-      setTimeout(() => { window.location.href = '/'; }, 1500);
+      msg.textContent = 'Done. Your HUD is connected. Now log in.';
+      setTimeout(() => { window.location.href = '/?page=login'; }, 1500);
     } else {
       msg.className = 'msg error';
       msg.textContent = data.error || 'Registration failed.';
       btn.disabled = false;
-      btn.textContent = 'Create Account';
+      btn.textContent = 'Make account';
     }
   } catch (e) {
     msg.className = 'msg error';
     msg.textContent = 'Connection error. Please try again.';
     btn.disabled = false;
-    btn.textContent = 'Create Account';
+    btn.textContent = 'Make account';
   }
 }
 

@@ -17,9 +17,9 @@ if (!$playerId) {
     http_response_code(410);
     header('Content-Type: text/html; charset=utf-8');
     echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link expired — OSFishing</title>'
-       . '<style>body{font-family:system-ui,sans-serif;background:#12161c;color:#e8edf3;max-width:520px;margin:60px auto;padding:0 16px}a{color:#4ea1ff}</style></head><body>'
+       . '<style>body{font-family:"DM Sans",system-ui,sans-serif;font-size:17px;line-height:1.5;background:#E4F1FC;color:#082A66;max-width:520px;margin:60px auto;padding:0 16px}a{color:#1A63CE}</style></head><body>'
        . '<h1>This recovery link has expired</h1><p>Recovery links work once, within 15 minutes. Touch the Account Recovery terminal again for a new one.</p>'
-       . '<p><a href="/">Go to the portal</a></p></body></html>';
+       . '<p><a href="/">Go to OSFishing</a></p></body></html>';
     exit;
 }
 

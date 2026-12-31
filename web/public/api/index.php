@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../includes/Fishing.php';
 require_once __DIR__ . '/../../includes/Bait.php';
 require_once __DIR__ . '/../../includes/Line.php';
 require_once __DIR__ . '/../../includes/FishInventory.php';
+require_once __DIR__ . '/../../includes/FishJournal.php';
 require_once __DIR__ . '/../../includes/Quest.php';
 require_once __DIR__ . '/../../includes/Shop.php';
 require_once __DIR__ . '/../../includes/Leaderboard.php';
@@ -801,7 +802,13 @@ try {
         // ── Web: fish collection / journal ──
         case 'web_collection':
             $player = AuthEmbed::requireWeb();
-            json_success(FishInventory::getCollection((int)$player['id']));
+            json_success(FishInventory::getCollection((int)$player['id'])
+                       + ['journal' => FishJournal::overview((int)$player['id'])]);
+
+        // One fish's page. Says only what this player has found out.
+        case 'web_fish_detail':
+            $player = AuthEmbed::requireWeb();
+            json_success(['fish' => FishJournal::detail((int)$player['id'], (int)require_param('fish_id'))]);
 
         // ── Web: bait inventory ──
         case 'web_bait_inventory':

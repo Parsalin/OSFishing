@@ -22,6 +22,12 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-new-website', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'The website has a new look: water blue, with less on each page and more when you open things up. The menu is down to six: Home, Fish, Quests, Gear, Community and Guide, and the panel on your HUD uses the same ones. Home shows one thing to do next and has a search box. The Guide is short now, and right again. The dark theme is gone for the time being.'],
+        ['id' => '2026-12-31-fish-journal', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'Your journal now sorts fish by water, and every fish you have caught has a page of its own with what you found out: the baits it took, where you caught it and how it fights. Catch the same fish a few times and you learn more about it. Some fish you know even have a rumor about another one.'],
+        ['id' => '2026-12-31-level-bar', 'date' => '2026-12-31', 'type' => 'fixed',
+         'text' => 'The level bar on the website now shows how far along you really are.'],
         ['id' => '2026-12-30-panel-blue', 'date' => '2026-12-30', 'type' => 'changed',
          'text' => 'The menu panel on your HUD is now blue too, matching its frame. Buttons you can\'t use yet are easy to read there. The light and dark themes are still there on the website.'],
         ['id' => '2026-12-30-popup-blue', 'date' => '2026-12-30', 'type' => 'changed',

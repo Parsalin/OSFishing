@@ -40,7 +40,12 @@ class FishInventory {
         foreach ($fish as &$f) {
             $f['point_value'] = self::calculatePointValue($f);               // market value
             $f['system_price'] = Market::systemFishPrice($f['point_value']);   // what selling it here pays
+            // A bought fish tells you its name and weight, not where or how it was caught.
+            if ((int)$f['traded']) {
+                $f['bait_name'] = $f['spot_name'] = $f['bait_used_id'] = $f['spot_id'] = null;
+            }
         }
+        unset($f);
 
         // Get total count
         $stmt = db()->prepare('

@@ -3,288 +3,273 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fishing Game — Web Portal</title>
+<title>OSFishing</title>
+<meta name="description" content="A fishing game for OpenSim. One account, every grid you visit.">
+<meta name="theme-color" content="#1F6FE0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700;9..40,800&family=Fredoka:wght@600&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════
    RESET & BASE
    ═══════════════════════════════════════ */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:'DM Sans',system-ui,-apple-system,sans-serif;font-size:17.6px;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
-::selection{background:var(--accent);color:#fff}
-::-webkit-scrollbar{width:7px;height:7px}
-::-webkit-scrollbar-track{background:var(--bg-secondary)}
-::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
-::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
-input,button,select{font-family:inherit}
-a{color:var(--accent);text-decoration:none}
+body{font-family:'DM Sans',system-ui,-apple-system,sans-serif;font-size:17px;line-height:1.5;background:var(--bg-primary);color:var(--text-primary);overflow-x:hidden}
+::selection{background:var(--btn-bg);color:var(--btn-text)}
+input,button,select,textarea{font-family:inherit}
+a{color:var(--accent)}
+a:hover{color:var(--accent-hover)}
+:focus-visible{outline:3px solid #FFB547;outline-offset:3px}
+summary{cursor:pointer}
 
 /* ═══════════════════════════════════════
-   THEME VARIABLES
+   COLOURS AND TEXT SIZES
+   One theme: water blue. The HUD's panel has its own set (html.embed below).
+   Text sizes: --f0 map labels, --f1 notes, --f2 secondary, --f3 body in
+   cards, --f4 names, --f5 numbers, --f6 big. Use these, not px, so the HUD
+   panel can scale them.
    ═══════════════════════════════════════ */
 :root{
-  --bg-primary:#1a1e1a;--bg-secondary:#222822;--bg-card:#2a302a;--bg-card-hover:#323a32;
-  --bg-sidebar:#141814;--bg-sidebar-hover:#1e241e;--bg-input:#222822;--bg-badge:#323a32;
-  --text-primary:#e0ddd5;--text-secondary:#a09888;--text-muted:#706860;
-  --text-sidebar:#8a8578;--text-sidebar-active:#e0ddd5;--text-on-accent:#fff;
-  --accent:#d4884e;--accent-hover:#e09860;--accent-soft:rgba(212,136,78,.15);
-  --success:#5aaa6e;--success-soft:rgba(90,170,110,.15);
-  --danger:#cc5555;--danger-soft:rgba(204,85,85,.15);
-  --warning:#d4aa4e;--warning-soft:rgba(212,170,78,.15);
-  --info:#5090d4;--info-soft:rgba(80,144,212,.15);
-  --border:#3a423a;--border-light:#323a32;
-  --shadow:0 2px 12px rgba(0,0,0,.3);--shadow-lg:0 8px 32px rgba(0,0,0,.4);
-  --rarity-common:#8a8578;--rarity-uncommon:#5aaa6e;--rarity-rare:#5090d4;
-  --rarity-epic:#a070d4;--rarity-legendary:#d4884e;
-  --topo-stroke:#3a423a;
-}
-[data-theme="light"]{
-  --bg-primary:#f5f0e8;--bg-secondary:#ebe4d6;--bg-card:#ffffff;--bg-card-hover:#faf8f4;
-  --bg-sidebar:#2c3e2d;--bg-sidebar-hover:#3a5139;--bg-input:#f0ebe0;--bg-badge:#e8e0d0;
-  --text-primary:#2a2520;--text-secondary:#6b6058;--text-muted:#9a8f82;
-  --text-sidebar:#d4cfc5;--text-sidebar-active:#f0ebe0;--text-on-accent:#fff;
-  --accent:#c4713b;--accent-hover:#a85e30;--accent-soft:rgba(196,113,59,.12);
-  --success:#4a8c5c;--success-soft:rgba(74,140,92,.12);
-  --danger:#b04040;--danger-soft:rgba(176,64,64,.12);
-  --warning:#c49a3b;--warning-soft:rgba(196,154,59,.12);
-  --info:#3b7cc4;--info-soft:rgba(59,124,196,.12);
-  --border:#d8d0c4;--border-light:#e8e0d4;
-  --shadow:0 2px 12px rgba(42,37,32,.08);--shadow-lg:0 8px 32px rgba(42,37,32,.12);
-  --rarity-common:#7a7568;--rarity-uncommon:#4a8c5c;--rarity-rare:#3b7cc4;
-  --rarity-epic:#8b5cc4;--rarity-legendary:#c4713b;
-  --topo-stroke:#d8d0c4;
+  --bg-primary:#E4F1FC;--bg-secondary:#D3E7F9;--bg-card:#fff;--bg-card-hover:#F2F8FE;
+  --bg-input:#EAF4FD;--bg-badge:#DCEBFA;
+  --text-primary:#082A66;--text-secondary:#3D5A85;--text-muted:#54709A;--text-on-accent:#fff;
+  --accent:#1A63CE;--accent-hover:#0B3D91;--accent-soft:rgba(31,111,224,.12);
+  --btn-bg:#FFB547;--btn-text:#082A66;
+  --success:#18713F;--success-soft:rgba(24,113,63,.12);
+  --danger:#C0322F;--danger-soft:rgba(192,50,47,.1);
+  --warning:#8A5200;--warning-soft:rgba(255,181,71,.25);
+  --info:#1F6FE0;--info-soft:rgba(31,111,224,.12);
+  --gold:#A86400;
+  --border:#BAD5EE;--border-light:#D6E7F6;
+  --shadow:none;--shadow-lg:0 10px 30px rgba(8,42,102,.18);
+  --rarity-common:#54709A;--rarity-uncommon:#18713F;--rarity-rare:#1F6FE0;
+  --rarity-epic:#7A45C2;--rarity-legendary:#B4530A;
+  --f0:12px;--f1:14px;--f2:15px;--f3:16px;--f4:18px;--f5:22px;--f6:30px;
+  --head:Fredoka,'Trebuchet MS',sans-serif;
 }
 
-/* ═══════════════════════════════════════
-   ANIMATION
-   ═══════════════════════════════════════ */
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@keyframes slideIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
-.fade-in{animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* Only when the page changes: every redraw used to replay it */
+.enter .fade-in{animation:fadeIn .25s ease}
+@media(prefers-reduced-motion:reduce){.enter .fade-in{animation:none}}
 
 /* ═══════════════════════════════════════
    LAYOUT
    ═══════════════════════════════════════ */
-body{background:var(--bg-primary);color:var(--text-primary)}
-#app{display:flex;min-height:100vh}
+#app{display:flex;flex-direction:column;min-height:100vh}
+.wrap{max-width:1160px;width:100%;margin:0 auto;padding:0 24px}
+.top{background:#1F6FE0;color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:2px 28px;padding-top:12px;padding-bottom:12px}
+.top a{color:inherit;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;min-height:44px;gap:6px}
+.top nav a:hover,.top .me a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px}
+.top nav a.active{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px;text-decoration-color:#FFB547}
+.top a.logo{font-family:var(--head);font-size:25px;gap:10px}
+.top nav{display:flex;flex-wrap:wrap;gap:0 24px;flex:1 1 auto}
+.top .me{display:flex;flex-wrap:wrap;gap:0 20px}
+.dot{width:9px;height:9px;border-radius:50%;background:#FFB547;flex:none}
+.top.clear{background:none;color:#082A66;position:relative}
+.main-content{max-width:1160px;width:100%;margin:0 auto;padding:32px 24px 64px;flex:1 0 auto}
+.foot{background:#082A66;color:#DCEEFC}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding-top:24px;padding-bottom:24px}
+.foot a{color:#fff;font-weight:600;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.foot a:hover{text-decoration:underline}
+.foot .say{flex:1 1 240px}
+
+/* Pages inside one section of the menu */
+.subnav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.subnav a{min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:22px;font-weight:600;text-decoration:none;color:var(--text-primary);background:var(--bg-secondary)}
+.subnav a:hover{background:var(--border)}
+.subnav a.active{background:#0B3D91;color:#fff}
+
+/* PUBLIC HOMEPAGE */
+.hero{position:relative;min-height:680px;overflow:hidden;background:#CDE9FC}
+.hero svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.hero-text{position:relative;padding-top:36px;display:flex;flex-direction:column;align-items:flex-start;gap:18px}
+.hero h1{font-family:var(--head);font-weight:600;font-size:clamp(40px,6vw,66px);line-height:1.02;max-width:640px}
+.hero p{font-size:20px;max-width:440px}
+@media(max-width:1000px){.hero svg.scene{top:auto;height:380px}}
+.band .wrap{padding-top:56px;padding-bottom:60px;display:flex;flex-direction:column;gap:26px}
+.band h2,.h2{font-family:var(--head);font-weight:600;font-size:32px;line-height:1.1}
+.band h3,.h3{font-family:var(--head);font-weight:600;font-size:21px;line-height:1.25}
+.band.blue{background:#1452B8;color:#fff}.band.deep{background:#0B3D91;color:#fff}.band.white{background:#fff}
+.band.blue a:not(.btn),.band.deep a:not(.btn){color:#fff;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:24px}
+.step{border-top:3px solid #7CC4FF;padding-top:16px}
+.step h3{margin-bottom:6px}
 
 /* LOGIN */
-.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg-primary);position:relative}
-.login-wrap::before{content:'';position:absolute;inset:0;opacity:.35;
-  background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='20' fill='none' stroke='%233a423a' stroke-width='.5'/%3E%3Ccircle cx='30' cy='30' r='10' fill='none' stroke='%233a423a' stroke-width='.5'/%3E%3C/svg%3E");
-  background-size:60px 60px}
-[data-theme="light"] .login-wrap::before{
-  background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='20' fill='none' stroke='%23d8d0c4' stroke-width='.5'/%3E%3Ccircle cx='30' cy='30' r='10' fill='none' stroke='%23d8d0c4' stroke-width='.5'/%3E%3C/svg%3E")}
-.login-card{position:relative;z-index:1;background:var(--bg-card);border-radius:16px;padding:44px 38px;max-width:400px;width:92%;border:1px solid var(--border-light);box-shadow:var(--shadow-lg);text-align:center}
-.login-card h1{font-size:26.4px;font-weight:900;color:var(--text-primary);letter-spacing:-.5px;margin:0 0 4px}
-.login-card .sub{font-size:14.3px;color:var(--text-muted);margin:0 0 28px}
-.login-card .fish-icon{font-size:52.8px;margin-bottom:10px}
-.theme-btn-corner{position:absolute;top:16px;right:16px;z-index:2}
+.login-wrap{flex:1 0 auto;width:100%;display:flex;align-items:center;justify-content:center;padding:40px 16px}
+.login-card{background:var(--bg-card);border-radius:20px;padding:36px;max-width:440px;width:100%}
+.login-card h1{font-family:var(--head);font-weight:600;font-size:32px;line-height:1.1;margin-bottom:8px}
+.login-card .sub{color:var(--text-secondary);margin-bottom:22px}
 
-/* SIDEBAR */
-.sidebar{width:240px;min-height:100vh;background:var(--bg-sidebar);display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,.05);flex-shrink:0;transition:width .25s ease;overflow:hidden}
-.sidebar.collapsed{width:64px}
-.sidebar-brand{padding:20px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.06)}
-.sidebar.collapsed .sidebar-brand{padding:20px 14px;justify-content:center}
-.brand-icon{width:36px;height:36px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:19.8px;flex-shrink:0}
-.brand-text{overflow:hidden;white-space:nowrap}
-.sidebar.collapsed .brand-text{display:none}
-.brand-text h2{font-size:16.5px;font-weight:800;color:var(--text-sidebar-active);letter-spacing:-.3px;margin:0}
-.brand-text span{font-size:11px;color:var(--text-sidebar);text-transform:uppercase;letter-spacing:1px}
-.sidebar-nav{flex:1;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
-.nav-item{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;background:transparent;color:var(--text-sidebar);font-weight:500;font-size:14.3px;width:100%;text-align:left;white-space:nowrap;border-left:3px solid transparent;transition:all .15s;font-family:inherit}
-.sidebar.collapsed .nav-item{padding:10px 16px;justify-content:center}
-.sidebar.collapsed .nav-label{display:none}
-.nav-item:hover{background:var(--bg-sidebar-hover)}
-.nav-item.active{background:var(--bg-sidebar-hover);color:var(--text-sidebar-active);font-weight:700;border-left-color:var(--accent)}
-.nav-item.active .nav-icon{color:var(--accent)}
-.nav-icon{flex-shrink:0;width:18px;height:18px;display:flex;align-items:center;justify-content:center}
-.sidebar-footer{padding:12px 8px;border-top:1px solid rgba(255,255,255,.06)}
-.sidebar-footer button{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:8px;border:none;cursor:pointer;background:transparent;color:var(--text-sidebar);font-size:13.2px;font-family:inherit;width:100%;white-space:nowrap}
-.sidebar-footer button:hover{background:var(--bg-sidebar-hover)}
+/* HOME */
+.hello{display:flex;flex-wrap:wrap;gap:20px 48px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+.hello h1{font-family:var(--head);font-weight:600;font-size:clamp(32px,4.5vw,46px);line-height:1.05}
+.level{flex:1 1 280px;max-width:420px}
+.next{background:#0B3D91;color:#fff;border-radius:20px;padding:30px;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center;justify-content:space-between;margin:24px 0}
+.next h2{font-family:var(--head);font-weight:600;font-size:28px;line-height:1.15}
+.next p{color:#DCEEFC;margin-top:6px;max-width:560px}
+.next small{display:block;font-size:var(--f2);color:#A9D6FB;font-weight:600;margin-bottom:4px}
+.link{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:4px;display:inline-flex;align-items:center}
+.link:hover{color:var(--accent-hover)}
+.search{position:relative}
+.search .input{border-radius:26px;padding:14px 22px;background:var(--bg-card)}
+.hits{margin-top:8px;background:var(--bg-card);border-radius:16px;overflow:hidden}
+.hits button{display:flex;width:100%;justify-content:space-between;gap:16px;align-items:center;min-height:48px;padding:10px 20px;border:0;background:none;font:inherit;color:var(--text-primary);text-align:left;cursor:pointer}
+.hits button:hover,.hits button:focus-visible{background:var(--bg-card-hover)}
+.hits b{font-weight:600}.hits span{color:var(--text-muted);font-size:var(--f2)}
+.hits p{padding:14px 20px;color:var(--text-secondary)}
 
-/* MOBILE */
-.mobile-header{display:none;padding:12px 16px;border-bottom:1px solid var(--border-light);background:var(--bg-card);align-items:center;gap:12px}
-.mobile-header button{background:none;border:none;cursor:pointer;padding:4px;color:var(--text-primary)}
-.mobile-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99;display:none}
-.mobile-overlay.show{display:block}
-.sidebar-mobile{position:fixed;top:0;left:0;bottom:0;z-index:100;transform:translateX(-100%);transition:transform .25s ease}
-.sidebar-mobile.show{transform:translateX(0)}
-@media(max-width:768px){
-  .sidebar-desktop{display:none!important}
-  .mobile-header{display:flex!important}
-  .main-content{padding:20px 16px!important}
-  /* Boost small text by 2px on mobile for readability */
-  body{font-size:17.6px}
-  .stat-label{font-size:15.4px!important}
-  .card-body,.card,td,th{font-size:15.4px!important}
-  /* Bump anything explicitly small */
-  [style*="font-size:11px"]{font-size:13.2px!important}
-  [style*="font-size:12.1px"]{font-size:14.3px!important}
-  [style*="font-size:13.2px"]{font-size:15.4px!important}
-  [style*="font-size:14.3px"]{font-size:16.5px!important}
-}
+/* FOLDS: a line that opens into more */
+.fold{background:var(--bg-card);border-radius:16px;margin-bottom:10px}
+.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;padding:12px 22px;font-family:var(--head);font-weight:600;font-size:var(--f4)}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:'+';font-size:26px;line-height:1;color:var(--accent)}
+.fold[open]>summary::after{content:'−'}
+.fold-body{padding:0 22px 20px}
+.fold-body>*+*{margin-top:10px}
+.fold-body ul{padding-left:20px}.fold-body li+li{margin-top:6px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 18px}
+.keys b{white-space:nowrap}
 
-/* MAIN */
-.main-area{flex:1;min-width:0}
-.main-content{padding:32px 36px;max-width:1100px}
+/* FISH */
+.fishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:14px}
+.fishcard{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:18px 20px;border:0;border-radius:18px;background:var(--bg-card);color:var(--text-primary);font:inherit;text-align:left;min-width:0}
+button.fishcard{cursor:pointer}
+button.fishcard:hover{background:var(--bg-card-hover)}
+.fishcard .n{font-family:var(--head);font-weight:600;font-size:var(--f4);line-height:1.2}
+.fishcard .s{font-size:var(--f2);color:var(--text-secondary)}
+.fishcard.rumor{background:var(--bg-secondary)}
+.fishcard.none{background:none;border:2px dashed var(--border);color:var(--text-muted)}
+.water{margin-bottom:36px}
+.water-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:14px}
+.water-head span{color:var(--text-secondary)}
+/* One fish: each layer down is deeper water */
+.dive{border-radius:20px;overflow:hidden;color:#fff}
+.dive .layer{padding:24px 28px}
+.dive .layer h2{font-family:var(--head);font-weight:600;font-size:23px;line-height:1.2;margin-bottom:10px}
+.dive .l0{background:#1F6FE0}.dive .l1{background:#1A63CE}.dive .l2{background:#1452B8}.dive .l3{background:#0B3D91}.dive .l4{background:#082A66}
+.dive .l0 h1{font-family:var(--head);font-weight:600;font-size:clamp(32px,5vw,46px);line-height:1.05}
+.dive dl{display:grid;grid-template-columns:auto 1fr;gap:6px 24px}.dive dt{font-weight:600}
+.dive .bar{height:10px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden;max-width:320px;margin-top:10px}
+.dive .bar i{display:block;height:100%;background:#FFB547}
 
 /* ═══════════════════════════════════════
    COMPONENTS
    ═══════════════════════════════════════ */
+.card{background:var(--bg-card);border-radius:18px;border:1px solid transparent;overflow:hidden}
+.card-body{padding:22px}
 
-/* Cards */
-.card{background:var(--bg-card);border-radius:14px;border:1px solid var(--border-light);box-shadow:var(--shadow);overflow:hidden;transition:all .2s}
-
-/* Stat cards */
-.stat-grid{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:28px}
-.stat-card{background:var(--bg-card);border-radius:14px;padding:20px 22px;border:1px solid var(--border-light);box-shadow:var(--shadow);flex:1 1 140px;min-width:140px}
-.stat-label{font-size:13.2px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
-.stat-value{font-size:30.8px;font-weight:800;line-height:1.1}
-.stat-sub{font-size:13.2px;color:var(--text-secondary);margin-top:4px}
+/* Numbers in a row (spot page) */
+.stat-grid{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}
+.stat-card{background:var(--bg-card);border-radius:18px;padding:16px 20px;flex:1 1 140px;min-width:0}
+.stat-label,.stat-sub{font-size:var(--f1);color:var(--text-secondary)}
+.stat-value{font-family:var(--head);font-weight:600;font-size:var(--f6);line-height:1.15}
 
 /* Progress bars */
 .progress-wrap{position:relative}
-.progress-track{background:var(--bg-input);border-radius:99px;overflow:hidden}
-.progress-fill{height:100%;border-radius:99px;transition:width .6s ease}
-.progress-label{font-size:12.1px;color:var(--text-muted);margin-top:3px}
+.progress-track{background:var(--bg-badge);border-radius:99px;overflow:hidden}
+.progress-fill{height:100%;border-radius:99px}
 
 /* Buttons */
-.btn{border:none;border-radius:10px;cursor:pointer;font-weight:600;font-family:inherit;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.btn:hover{filter:brightness(1.1)}
-.btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
-.btn-sm{padding:6px 14px;font-size:13.2px}
-.btn-md{padding:10px 20px;font-size:14.3px}
-.btn-lg{padding:14px 28px;font-size:16.5px}
-.btn-primary{background:var(--accent);color:var(--text-on-accent)}
-.btn-secondary{background:var(--bg-badge);color:var(--text-primary);border:1px solid var(--border)}
-.btn-danger{background:var(--danger);color:var(--text-on-accent)}
+.btn{padding:10px 20px;min-height:44px;font-size:var(--f3);border:none;border-radius:24px;cursor:pointer;font-weight:600;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none}
+.btn:hover{filter:brightness(1.05)}
+.btn:disabled{opacity:.55;cursor:not-allowed;filter:none}
+.btn-sm{padding:8px 16px;font-size:var(--f2);min-height:40px}
+.btn-md{padding:10px 20px;font-size:var(--f3);min-height:44px}
+.btn-lg{padding:0 26px;font-size:18px;min-height:48px;font-family:var(--head)}
+.btn-primary,.btn-primary:hover{background:var(--btn-bg);color:var(--btn-text)}
+.btn-secondary{background:var(--bg-badge);color:var(--text-primary)}
+.btn-danger{background:var(--danger-soft);color:var(--danger)}
 .btn-success{background:var(--success);color:var(--text-on-accent)}
 .btn-ghost{background:transparent;color:var(--text-secondary)}
 .btn-ghost:hover{background:var(--bg-badge)}
 
 /* Inputs */
-.input{width:100%;padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:var(--bg-input);color:var(--text-primary);font-size:15.4px;outline:none;transition:border-color .2s}
-.input:focus{border-color:var(--accent)}
-.input-label{display:block;font-size:13.2px;font-weight:600;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px}
+.input{width:100%;padding:12px 16px;border-radius:12px;border:1px solid var(--border);background:var(--bg-input);color:var(--text-primary);font-size:17px}
+.input:focus{border-color:var(--accent);outline:3px solid #FFB547;outline-offset:1px}
+.input-label{display:block;font-weight:600;margin-bottom:6px}
 
 /* Badges */
-.rarity-badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12.1px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
-.rarity-common{color:var(--rarity-common);background:rgba(138,133,120,.12);border:1px solid rgba(138,133,120,.25)}
-.rarity-uncommon{color:var(--rarity-uncommon);background:rgba(90,170,110,.12);border:1px solid rgba(90,170,110,.25)}
-.rarity-rare{color:var(--rarity-rare);background:rgba(80,144,212,.12);border:1px solid rgba(80,144,212,.25)}
-.rarity-epic{color:var(--rarity-epic);background:rgba(160,112,212,.12);border:1px solid rgba(160,112,212,.25)}
-.rarity-legendary{color:var(--rarity-legendary);background:rgba(212,136,78,.12);border:1px solid rgba(212,136,78,.25)}
+.rarity-badge{display:inline-block;padding:1px 10px;border-radius:20px;font-size:var(--f1);font-weight:700;text-transform:capitalize;border:1px solid currentColor}
+.rarity-common{color:var(--rarity-common)}
+.rarity-uncommon{color:var(--rarity-uncommon)}
+.rarity-rare{color:var(--rarity-rare)}
+.rarity-epic{color:var(--rarity-epic)}
+.rarity-legendary{color:var(--rarity-legendary)}
 
 /* Tables */
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14.3px}
-th{text-align:left;padding:10px 14px;border-bottom:2px solid var(--border);color:var(--text-muted);font-weight:700;font-size:12.1px;text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
-td{padding:12px 14px;color:var(--text-primary);white-space:nowrap;border-bottom:1px solid var(--border-light)}
+table{width:100%;border-collapse:collapse;font-size:var(--f3)}
+th{text-align:left;padding:12px 14px;border-bottom:2px solid var(--border-light);color:var(--text-secondary);font-weight:600;font-size:var(--f1);white-space:nowrap}
+td{padding:10px 14px;color:var(--text-primary);white-space:nowrap;border-bottom:1px solid var(--border-light)}
 tr:hover td{background:var(--bg-card-hover)}
 
 /* Section header */
 .section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
-.section-title{font-size:22px;font-weight:800;color:var(--text-primary);letter-spacing:-.3px}
+.section-title{font-family:var(--head);font-size:32px;font-weight:600;line-height:1.1;color:var(--text-primary)}
 
-/* Filter bar */
 .filter-bar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
 
 /* Tabs */
-.tab-bar{display:flex;gap:4px;margin-bottom:20px;background:var(--bg-input);border-radius:10px;padding:4px;width:fit-content}
-.tab-btn{padding:8px 18px;border-radius:8px;border:none;background:transparent;color:var(--text-muted);font-weight:600;font-size:14.3px;cursor:pointer;font-family:inherit;transition:all .15s}
-.tab-btn.active{background:var(--bg-card);color:var(--text-primary);box-shadow:var(--shadow)}
+.tab-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:20px;background:var(--bg-secondary);border-radius:24px;padding:4px;width:fit-content;max-width:100%}
+.tab-btn{padding:8px 18px;min-height:40px;border-radius:20px;border:none;background:transparent;color:var(--text-secondary);font-weight:600;font-size:var(--f3);cursor:pointer}
+.tab-btn.active{background:var(--bg-card);color:var(--text-primary)}
 
 /* Grid layouts */
-.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-@media(max-width:768px){.two-col{grid-template-columns:1fr}.card-grid{grid-template-columns:1fr}}
-
-/* Card inner padding */
-.card-body{padding:22px}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:14px}
 
 /* Reward tags */
-.reward-tag{padding:4px 10px;border-radius:6px;font-size:12.1px;font-weight:600;display:inline-block;margin:2px}
+.reward-tag{padding:4px 10px;border-radius:12px;font-size:var(--f1);font-weight:600;display:inline-block;margin:2px}
 .reward-tag.accent{background:var(--accent-soft);color:var(--accent)}
 .reward-tag.success{background:var(--success-soft);color:var(--success)}
 
 /* Equipment row */
-.equip-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
-.equip-row .label{font-size:13.2px;color:var(--text-muted)}
-.equip-row .value{font-size:14.3px;font-weight:600;color:var(--text-primary)}
+.equip-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:5px 0}
+.equip-row .label{color:var(--text-secondary)}
+.equip-row .value{font-weight:600;color:var(--text-primary);text-align:right}
 
-/* Theme toggle switch */
-.theme-switch{width:56px;height:30px;border-radius:15px;border:none;cursor:pointer;position:relative;transition:background .2s}
-.theme-switch .knob{width:24px;height:24px;border-radius:12px;background:var(--bg-card);position:absolute;top:3px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;font-size:13.2px}
+.empty-state{text-align:center;padding:48px 20px;color:var(--text-secondary);background:var(--bg-card);border-radius:18px;margin-bottom:20px}
+.empty-state .title{font-family:var(--head);font-size:var(--f4);font-weight:600;color:var(--text-primary);margin-bottom:6px}
 
-/* Owned badge */
-.owned-badge{padding:3px 10px;border-radius:6px;font-size:12.1px;font-weight:700;background:var(--success-soft);color:var(--success)}
-
-/* Empty state */
-.empty-state{text-align:center;padding:60px 20px;color:var(--text-muted)}
-.empty-state .icon{font-size:52.8px;margin-bottom:12px;opacity:.3}
-.empty-state .title{font-size:17.6px;font-weight:600;color:var(--text-secondary);margin-bottom:6px}
-
-/* Rod stats mini grid */
-.rod-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13.2px;color:var(--text-secondary);margin-bottom:14px}
+.rod-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:var(--f2);color:var(--text-secondary);margin-bottom:14px}
 .rod-stats strong{color:var(--text-primary)}
-
-/* Journal unknown */
-.journal-unknown{opacity:.35}
+@media(max-width:600px){.main-content{padding:22px 16px 48px}.wrap{padding-left:16px;padding-right:16px}.top .wrap{gap:0 14px}.top .me{order:2;margin-left:auto;gap:0 14px}.top nav{order:3;flex-basis:100%;gap:0 12px}.top a{font-size:15px}.top a.logo{font-size:21px}.top .wide{display:none}.next,.login-card{padding:24px}}
 
 /* ═══════════════════════════════════════
-   EMBED MODE (HUD media prim)
-   Full mobile-style layout. No sidebar.
-   Big text, big buttons, single column.
+   EMBED MODE (HUD media prim, 640 x 724)
+   The same pages without the top band and footer. Big text and buttons.
    ═══════════════════════════════════════ */
-html.embed body{font-size:30.8px;line-height:1.4;overflow-x:hidden}
-html.embed #app{display:block;min-height:100vh}
-html.embed .sidebar-desktop,
-html.embed .sidebar-mobile,
-html.embed .mobile-overlay,
-html.embed .mobile-header{display:none!important}
-html.embed .main-area{margin:0;width:100%}
-html.embed .main-content{padding:30px 24px!important;max-width:100%}
-html.embed .login-wrap{min-height:100vh}
-html.embed .login-card{padding:50px 40px;max-width:90%;border-radius:20px}
-html.embed .login-card h1{font-size:46.2px}
-html.embed .login-card .sub{font-size:26.4px;margin-bottom:30px}
-html.embed .login-card .fish-icon{font-size:66px;margin-bottom:16px}
-html.embed .input{padding:20px 22px;font-size:28.6px;border-radius:12px;margin-bottom:8px}
-html.embed .input-label{font-size:22px;margin-bottom:8px}
-html.embed .input-group{margin-bottom:20px}
-html.embed .btn{padding:16px 24px;font-size:28.6px;border-radius:12px}
-html.embed .btn-sm{padding:12px 18px;font-size:24.2px}
-html.embed .section-header{margin-bottom:20px}
-html.embed .section-header h2,
-html.embed h1{font-size:41.8px!important}
-html.embed h2{font-size:35.2px!important}
-html.embed h3{font-size:28.6px!important}
-html.embed p{font-size:26.4px}
-html.embed .card{border-radius:14px;margin-bottom:16px}
-html.embed .card-body{padding:20px 22px}
-html.embed .card-grid{grid-template-columns:1fr 1fr!important;gap:14px}
-:root{--mk-note:13.2px;--mk-name:16.5px;--mk-price:19.8px}
+html.embed{--f0:16px;--f1:19px;--f2:21px;--f3:23px;--f4:26px;--f5:30px;--f6:36px}
+html.embed{background:#082a66}
+html.embed body{font-size:24px;line-height:1.4}
+html.embed #app{display:block}
+html.embed .main-content{padding:24px 22px;max-width:100%}
+html.embed .login-card{padding:36px;max-width:100%}
+html.embed .input{padding:16px 20px;font-size:26px}
+html.embed .btn{padding:14px 24px;font-size:26px}
+html.embed .btn-sm{padding:10px 18px;font-size:23px}
+html.embed .section-title,html.embed .hello h1{font-size:36px}
+html.embed .h2{font-size:32px}html.embed .h3{font-size:27px}
+html.embed .card{border-radius:14px}
+html.embed .card-body{padding:18px 20px}
+html.embed .card-grid,html.embed .grid{grid-template-columns:1fr;gap:14px}
+html.embed .fishes{grid-template-columns:1fr 1fr}
+html.embed .fishcard{padding:14px 16px}
+html.embed .tab-bar{margin-bottom:16px}
+html.embed .tab-btn{padding:10px 18px}
+html.embed .next{padding:22px;background:#1F6FE0;margin:18px 0}
+html.embed .next small,html.embed .next p{color:#E4F1FC}
+html.embed .fold>summary{padding:10px 20px}
+html.embed .hits button{min-height:60px}
+html.embed .nav-embed{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+html.embed .nav-embed-btn{padding:10px 16px;border:none;border-radius:24px;cursor:pointer;font:inherit;font-size:23px;font-weight:600;background:var(--bg-card);color:var(--text-primary);display:inline-flex;align-items:center;gap:8px}
+html.embed .nav-embed-btn.active{background:var(--btn-bg);color:var(--btn-text)}
+html.embed .subnav{gap:4px 20px;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid var(--border)}
+html.embed .subnav a{background:none;color:var(--text-secondary);padding:0;font-size:23px;border-radius:0;border-bottom:3px solid transparent}
+html.embed .subnav a.active{background:none;color:#fff;border-bottom-color:var(--btn-bg)}
+:root{--mk-note:15px;--mk-name:18px;--mk-price:20px}
 html.embed{--mk-note:22px;--mk-name:26.4px;--mk-price:30.8px}
-html.embed .stat-grid{grid-template-columns:1fr 1fr!important;gap:12px}
-html.embed .stat-value{font-size:39.6px}
-html.embed .stat-label{font-size:19.8px}
-html.embed .two-col{grid-template-columns:1fr!important;gap:14px}
-html.embed .tab-bar{gap:6px;margin-bottom:16px}
-html.embed .tab-btn{padding:12px 20px;font-size:26.4px;border-radius:10px}
-html.embed .filter-bar{gap:6px;margin-bottom:14px;flex-wrap:wrap}
-html.embed .filter-bar .btn{font-size:22px;padding:10px 16px}
-html.embed table{font-size:24.2px}
-html.embed th{padding:12px 14px;font-size:19.8px}
-html.embed td{padding:12px 14px}
-html.embed .reward-tag{font-size:19.8px;padding:6px 12px}
-html.embed .progress-wrap{height:12px!important;border-radius:6px!important}
-html.embed .nav-embed{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;padding:0 0 16px;border-bottom:2px solid var(--border)}
-html.embed .nav-embed-btn{padding:14px 20px;border:none;border-radius:10px;cursor:pointer;font:inherit;font-size:24.2px;font-weight:600;background:var(--bg-card);color:var(--text-secondary);transition:.15s}
-html.embed .nav-embed-btn:hover{background:var(--bg-card-hover)}
-html.embed .nav-embed-btn.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
 /* Prep table (the HUD popup is 700px wide) */
 :root{--cr:15px;--cr-s:13px;--cr-i:26px}
 html.embed{--cr:22px;--cr-s:19px;--cr-i:36px}
@@ -319,12 +304,11 @@ html.embed .cr .tab-btn{font-size:24px;padding:10px 18px}
 .cr-fish{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-bottom:6px;border:2px solid transparent;border-radius:10px;background:var(--bg-card);color:var(--text-primary);text-align:left;cursor:pointer}
 .cr-tick{width:1.5em;height:1.5em;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--border);border-radius:6px;font-weight:800;color:var(--accent)}
 .cr-title{font-weight:700;font-size:calc(var(--cr)*1.15)}
-/* On the HUD (panel and popup) pages wear the blue of their frame, whatever
-   theme the player uses. The gradient is the part of hud_panel_back /
+/* On the HUD (panel and popup) pages wear the blue of their frame. The gradient is the part of hud_panel_back /
    hud_popup_back / hud_popup_prep behind the page (DEEP to NAVY in
    make_textures.py), so the page has no visible edge. Fixed: it stays put
    while the page scrolls. */
-html.embed[data-theme]{
+html.embed{
   --bg-primary:#0b3d91;--bg-secondary:#0a3680;--bg-card:#17489a;--bg-card-hover:#1f56b0;
   --bg-input:#0a3275;--bg-badge:#0a3275;
   --text-primary:#fff;--text-secondary:#c3d9f7;--text-muted:#a3c3ee;--text-on-accent:#082a66;
@@ -333,13 +317,12 @@ html.embed[data-theme]{
   --danger:#ffa3a3;--danger-soft:rgba(255,163,163,.16);
   --warning:#ffd166;--warning-soft:rgba(255,209,102,.16);
   --info:#8ccbff;--info-soft:rgba(140,203,255,.16);
+  --btn-bg:#FFB547;--btn-text:#082a66;--gold:#ffd166;
   --border:#3f73c4;--border-light:#2a5cad;
   --rarity-common:#c9d6e8;--rarity-uncommon:#7fe09a;--rarity-rare:#8ccbff;
   --rarity-epic:#d6b5ff;--rarity-legendary:#ffae70;
 }
 html.embed body,html.embed .cr-bench{background:linear-gradient(180deg,#0b3d91,#082a66) fixed}
-html.embed .login-wrap{background:none}
-html.embed .login-wrap::before,html.embed .theme-btn-corner,html.embed .theme-card{display:none}
 html.embed ::placeholder{color:var(--text-muted)}
 /* Dark text on a faded button vanishes here, and it says why the button is off */
 html.embed .btn:disabled{background:var(--bg-badge);color:var(--text-secondary);border:1px solid var(--border);opacity:1}
@@ -358,8 +341,9 @@ const API_BASE = '/api/';
 // STATE
 // ═══════════════════════════════════════════════
 const state = {
-  loggedIn: false, page: 'dashboard', sidebarCollapsed: false, mobileOpen: false,
-  theme: localStorage.getItem('fishing_theme') || 'dark', loading: false, toast: null,
+  loggedIn: false, page: 'dashboard', loading: false, toast: null,
+  open: {}, search: '', fishId: 0, fishDetail: null, fishError: '',
+  restoring: false, wantLogin: false,   // checking the session cookie; came here to log in
   // Data from server
   player: null, profile: null, fishInventory: [], baitInventory: [], ownedRods: [],
   quests: { active: [], available: [], completed: [] },
@@ -375,27 +359,6 @@ const state = {
   marketQty: {}, marketName: null, marketError: '', marketBusy: false,
   popup: false,   // the HUD's popup: one page (market or prep table) and nothing else
   craftingOn: false, craft: null, craftTab: 'bench', craftMix: {}, craftPick: [], craftLast: null, craftError: '', craftBusy: false,
-};
-
-// ═══════════════════════════════════════════════
-// SVG ICONS
-// ═══════════════════════════════════════════════
-const icons = {
-  dashboard: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>',
-  fish: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.46-3.44 6-7 6-3.56 0-7.56-2.54-8.5-6z"/><path d="M2 12h4"/></svg>',
-  bait: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>',
-  quest: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>',
-  shop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
-  trophy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M6 2h12v7a6 6 0 0 1-12 0V2z"/></svg>',
-  journal: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-  log: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>',
-  settings: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82 1.18V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-  spot: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
-  sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>',
-  moon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
-  menu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>',
-  collapse: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>',
-  expand: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>',
 };
 
 // ═══════════════════════════════════════════════
@@ -429,14 +392,18 @@ const h = (tag, attrs, ...children) => {
   return el;
 };
 function rarityBadge(r) { return h('span', { class: `rarity-badge rarity-${r}` }, r); }
-function progressBar(val, max, ht, col) { ht=ht||8; col=col||'linear-gradient(90deg,var(--accent),var(--warning))'; const p=Math.min(100,(val/Math.max(1,max))*100); return h('div',{class:'progress-wrap'},h('div',{class:'progress-track',style:{height:ht+'px'}},h('div',{class:'progress-fill',style:{width:p+'%',background:col,height:'100%'}}))); }
+function progressBar(val, max, ht, col) { ht=ht||8; col=col||'var(--btn-bg)'; const p=Math.min(100,(val/Math.max(1,max))*100); return h('div',{class:'progress-wrap'},h('div',{class:'progress-track',style:{height:ht+'px'}},h('div',{class:'progress-fill',style:{width:p+'%',background:col,height:'100%'}}))); }
 function medals(i) { return ['🥇','🥈','🥉'][i] || (i+1); }
 function statCard(l, v, s, a) { return h('div',{class:'stat-card'},h('div',{class:'stat-label'},l),h('div',{class:'stat-value',style:{color:a||'var(--text-primary)'}},String(v)),s?h('div',{class:'stat-sub'},s):null); }
 function equipRow(l, v) { return h('div',{class:'equip-row'},h('span',{class:'label'},l),h('span',{class:'value'},v)); }
-function setTheme(t) { state.theme=t; document.documentElement.setAttribute('data-theme',t); localStorage.setItem('fishing_theme',t); }
-function toggleTheme() { setTheme(state.theme==='dark'?'light':'dark'); render(); }
-function loadingMsg() { return h('div',{style:{textAlign:'center',padding:'60px',color:'var(--text-muted)'}},h('div',{style:{fontSize:'26.4px',marginBottom:'10px'}},'🎣'),h('div',null,'Loading...')); }
-function emptyMsg(t) { return h('div',{class:'empty-state'},h('div',{class:'icon'},'🐟'),h('div',{class:'title'},t||'Nothing here yet'),h('div',null,'Data will appear once you start fishing in-world.')); }
+// A line that opens into more. Stays open across redraws.
+function fold(key, title, ...body) {
+  const d = h('details',{class:'fold',open:!!state.open[key]},h('summary',null,title),h('div',{class:'fold-body'},...body));
+  d.addEventListener('toggle', () => { state.open[key] = d.open; });
+  return d;
+}
+function loadingMsg() { return h('div',{style:{textAlign:'center',padding:'60px',color:'var(--text-secondary)'}},'Loading...'); }
+function emptyMsg(t) { return h('div',{class:'empty-state'},h('div',{class:'title'},t||'Nothing here yet')); }
 
 function showToast(msg, isError) {
   state.toast = { msg, isError };
@@ -444,17 +411,53 @@ function showToast(msg, isError) {
   setTimeout(() => { state.toast = null; render(); }, 3000);
 }
 
-// Inventory groups these pages as sub-tabs. They keep their own page keys so
-// links already compiled into HUDs (?page=tackle etc.) still land correctly.
-const INV_TABS = [['fish','Fish'],['tackle','Tackle'],['rods','Rods'],['trophy','Trophies'],['myspots','My Spots']];
-const isInvPage = p => INV_TABS.some(([k]) => k === p);
-function normPage(p) { return p === 'inventory' ? (state.invTab || 'fish') : p; }
+// The menu. Each section holds one or more pages; page keys never change,
+// because links compiled into HUDs use them (?page=tackle etc.).
+const SECTIONS = [
+  ['home','Home',[['dashboard','Home']]],
+  ['fishing','Fish',[['journal','Journal'],['map','Where to fish'],['fish','My catch'],['trophy','Trophies'],['log','Catch log'],['myspots','My spots']]],
+  ['quests','Quests',[['quests','Quests']]],
+  ['gear','Gear',[['tackle','Tackle'],['shop','Shop'],['craft','Prep table'],['market','Market'],['rods','Rods']]],
+  ['community','Community',[['leaderboards','Leaderboards'],['changelog','Change log']]],
+  ['guide','Guide',[['help','Guide']]],
+];
+const PAGE_NAMES = { settings:'Account', spot:'Fishing spot', species:'Fish', login:'Log in' };
+SECTIONS.forEach(s => s[2].forEach(([k,l]) => { PAGE_NAMES[k] = l; }));
+const PUBLIC_PAGES = ['map','help','changelog'];   // readable without an account
+const isEmbed = () => document.documentElement.classList.contains('embed');
+function sectionOf(page) {
+  if (page === 'species' || page === 'spot') return 'fishing';
+  const s = SECTIONS.find(s => s[2].some(([k]) => k === page));
+  return s ? s[0] : '';
+}
+function normPage(p) { return p === 'inventory' ? 'fish' : (PAGE_NAMES[p] ? p : 'dashboard'); }
+function pageUrl(page) {
+  if (page === 'dashboard') return '/';
+  return '/?page=' + page + (page==='spot' && state.spotId ? '&spot_id='+state.spotId : '')
+    + (page==='species' && state.fishId ? '&fish_id='+state.fishId : '');
+}
 function setPage(page) {
   if (page === 'market' && state.page === 'market' && state.marketId && state.marketView) state.marketId = 0;   // Market again = back to mine
   page = normPage(page);
-  if (isInvPage(page)) state.invTab = page;
-  state.page = page; state.mobileOpen = false; render(); loadPageData(page);
+  if (!isEmbed()) {
+    const url = pageUrl(page);
+    if (url !== location.pathname + location.search) history.pushState(null, '', url);
+  }
+  showPage(page);
 }
+function showPage(page) {
+  state.page = page; state.entering = true;
+  render(); window.scrollTo(0, 0); loadPageData(page);
+}
+// Reads ?page= and the id that goes with it.
+function readUrl() {
+  const q = new URLSearchParams(location.search), id = k => parseInt(q.get(k),10)||0;
+  if (id('spot_id') && id('spot_id') !== state.spotId) { state.spotId = id('spot_id'); state.spotDetail = null; state.spotError = ''; }
+  if (id('fish_id') && id('fish_id') !== state.fishId) { state.fishId = id('fish_id'); state.fishDetail = null; state.fishError = ''; }
+  if (id('market_id')) state.marketId = id('market_id');
+  return normPage(q.get('page') || 'dashboard');
+}
+window.addEventListener('popstate', () => { if (!isEmbed()) showPage(readUrl()); });
 
 // ═══════════════════════════════════════════════
 // API
@@ -480,7 +483,7 @@ async function api(action, params = {}) {
 // DATA LOADING
 // ═══════════════════════════════════════════════
 async function loadDashboard() {
-  const r = await api('web_dashboard');
+  const [r, q, v, c] = await Promise.all([api('web_dashboard'), api('web_quest_active'), api('web_quest_available'), api('web_collection')]);
   if (r.success) {
     state.profile = r; state.player = r.player; state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
     // Pop pair flash messages if session was restored from cookie
@@ -489,10 +492,10 @@ async function loadDashboard() {
       showToast('HUD paired successfully!');
     }
   }
-  const q = await api('web_quest_active');
   if (q.success) state.quests.active = q.quests || [];
-  const c = await api('web_collection');
+  if (v.success) state.quests.available = v.quests || [];
   if (c.success) state.collection = c;
+  state.homeReady = q.success && v.success;
   render();
 }
 async function loadFishInventory() {
@@ -783,7 +786,7 @@ async function restartTutorial() {
 }
 
 function loadPageData(page) {
-  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
+  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, species:loadSpecies, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog };
   if (loaders[page]) loaders[page]();
 }
 
@@ -794,11 +797,13 @@ async function doLogin() {
   const user = $('login-user').value.trim();
   const pass = $('login-pass').value;
   if (!user || !pass) { showLoginError('Enter username and password'); return; }
-  const btn = $('login-btn'); if(btn) { btn.disabled=true; btn.textContent='Signing in...'; }
+  const btn = $('login-btn'); if(btn) { btn.disabled=true; btn.textContent='Logging in...'; }
   const r = await api('web_login', { username: user, password: pass });
   if (r.success) {
-    state.loggedIn = true;
+    state.loggedIn = true; state.wantLogin = false;
     state.player = r.player;
+    localStorage.setItem('osf_member', '1');
+    if (state.page === 'login') state.page = 'dashboard';
     loadChangelogUnseen();
 
     // Came from a HUD pairing link while logged out: go back to it now.
@@ -821,19 +826,22 @@ async function doLogin() {
       loadPageData('settings');
       setTimeout(() => pairHud(), 800);
     } else {
+      if (!isEmbed()) history.replaceState(null, '', pageUrl(state.page));
       render();
-      loadPageData('dashboard');
+      if (state.page !== 'dashboard') loadDashboard();
+      loadPageData(state.page);
     }
   } else {
     showLoginError(r.error || 'Login failed');
-    if(btn) { btn.disabled=false; btn.textContent='Sign In'; }
+    if(btn) { btn.disabled=false; btn.textContent='Log in'; }
   }
 }
 
 async function doLogout() {
   await api('web_logout');
-  state.loggedIn = false; state.player = null; state.profile = null;
-  render();
+  // Start clean: nothing of this account may stay for the next one.
+  localStorage.removeItem('osf_member');
+  location.href = '/';
 }
 
 async function sellFish(fishIds) {
@@ -953,166 +961,451 @@ async function loadRecoveryTerminals() {
 function showLoginError(msg) { const el=$('login-error'); if(el){el.textContent=msg; el.style.display='block';} }
 
 // ═══════════════════════════════════════════════
-// RENDER: LOGIN
+// PUBLIC PAGES: homepage and login
 // ═══════════════════════════════════════════════
+const LOGO = '<svg aria-hidden="true" width="40" height="34" viewBox="0 0 40 34"><path d="M2 21c5-9 18-10 26-2l9-6c-2 5-2 10 0 15l-9-5c-8 8-21 7-26-2z" fill="#7CC4FF"/><circle cx="10" cy="19.5" r="1.9" fill="#fff"/><path d="M24 2v11a4.500 4.500 0 0 1-9 0" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>OSFishing';
+const SCENE = `<svg class="scene" role="img" aria-label="Someone fishing from a wooden dock, with fish swimming below" viewBox="0 0 1280 700" preserveAspectRatio="xMaxYMax slice">
+<rect width="1280" height="700" fill="#CDE9FC"></rect><circle cx="1090" cy="120" r="52" fill="#FFF3D6"></circle>
+<path d="M0 372C180 300 330 340 520 318S880 250 1280 326V460H0z" fill="#A5D5F5"></path><path d="M560 400c160-66 420-96 720-44v90H560z" fill="#7DBEEB"></path>
+<rect y="404" width="1280" height="296" fill="#3A90F2"></rect><path d="M0 470c220 24 420-20 660 4s420 14 620-8v234H0z" fill="#1F6FE0"></path><path d="M0 590c260-26 460 22 720 0s380-10 560 8v102H0z" fill="#1452B8"></path>
+<path d="M60 424h150M300 440h90M560 426h120M760 446h70" stroke="#A9D6FB" stroke-width="4" stroke-linecap="round"></path>
+<path d="M1010 392v170M1130 392v190M1240 392v180" stroke="#6B4524" stroke-width="16"></path><path d="M960 374h320v26H960z" fill="#B57B45"></path><path d="M960 400h320v9H960z" fill="#7F5530"></path><path d="M1030 374v26M1104 374v26M1180 374v26M1250 374v26" stroke="#7F5530" stroke-width="3"></path>
+<path d="M1062 372h-66c-12 0-16 8-16 18v48" fill="none" stroke="#0B3D91" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"></path><path d="M970 440h22" stroke="#082A66" stroke-width="18" stroke-linecap="round"></path>
+<path d="M1040 384c-6-46 2-88 32-92s44 40 40 92z" fill="#F0524F"></path><path d="M1070 316c-14 18-28 24-50 22" fill="none" stroke="#D8423F" stroke-width="19" stroke-linecap="round"></path><circle cx="1017" cy="337" r="10" fill="#E9B48C"></circle>
+<circle cx="1066" cy="264" r="26" fill="#E9B48C"></circle><path d="M1028 256c4-34 70-38 76 0l-76 2z" fill="#FFB547"></path><path d="M1018 257h94" stroke="#E3962A" stroke-width="8" stroke-linecap="round"></path>
+<path d="M1036 344C960 300 880 236 800 226" fill="none" stroke="#5A3A1E" stroke-width="6" stroke-linecap="round"></path><path d="M800 226C770 300 752 350 748 414" fill="none" stroke="#FFFFFF" stroke-width="2"></path>
+<circle cx="748" cy="420" r="11" fill="#FFFFFF"></circle><path d="M737 420a11 11 0 0 0 22 0z" fill="#F0524F"></path><ellipse cx="748" cy="432" rx="34" ry="5" fill="none" stroke="#CDE9FC" stroke-width="3"></ellipse>
+<path transform="translate(690 530) scale(1.25 1.25)" d="M-40 0c14-22 46-24 66-4l22-14c-5 12-5 24 0 36l-22-14c-20 20-52 18-66-4z" fill="#A9D6FB"></path><path transform="translate(930 622) scale(-1.7 1.7)" d="M-40 0c14-22 46-24 66-4l22-14c-5 12-5 24 0 36l-22-14c-20 20-52 18-66-4z" fill="#5CA6F5"></path><path transform="translate(420 580) scale(0.8 0.8)" d="M-40 0c14-22 46-24 66-4l22-14c-5 12-5 24 0 36l-22-14c-20 20-52 18-66-4z" fill="#7CC4FF"></path><path transform="translate(500 612) scale(0.65 0.65)" d="M-40 0c14-22 46-24 66-4l22-14c-5 12-5 24 0 36l-22-14c-20 20-52 18-66-4z" fill="#7CC4FF"></path><path transform="translate(180 640) scale(-1.5 1.5)" d="M-40 0c14-22 46-24 66-4l22-14c-5 12-5 24 0 36l-22-14c-20 20-52 18-66-4z" fill="#3A7FE0"></path></svg>`;
+
+// A real link (it can be opened in a new tab) that stays on this page.
+function go(page, text, attrs) {
+  return h('a', { href: pageUrl(page), ...(attrs||{}), onClick: e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault(); setPage(page);
+  } }, text);
+}
+
+function renderTop(clear) {
+  const member = state.loggedIn, here = sectionOf(state.page);
+  const items = member
+    ? SECTIONS.map(([k, label, pages]) => [k, label, pages[0][0]])
+    : [['map','Where to fish','map'],['help','Guide','help'],['changelog','Change log','changelog']];
+  const badge = k => k==='quests' && questReady() ? h('span',{class:'dot',title:'A quest is ready to claim'})
+    : k==='community' && state.changelogUnseen > 0 ? h('span',{class:'dot',title:'New in the change log'}) : null;
+  const p = state.player || {};
+  return h('header',{class:'top'+(clear?' clear':'')},h('div',{class:'wrap'},
+    go('dashboard', [h('span',{html:LOGO,style:{display:'inline-flex',alignItems:'center',gap:'10px'}})], {class:'logo'}),
+    h('nav',{'aria-label':'Main'},...items.map(([k,label,page]) =>
+      go(page, [label, badge(k)], {class:(member?here===k:state.page===page)?'active':''}))),
+    h('div',{class:'me'},
+      member ? [
+        go('shop', [Number(p.fishing_points||0).toLocaleString(), h('span',{class:'wide'},'points')], {title:'Your fishing points'}),
+        go('settings', p.display_name || 'Account', {title:'Account and settings'}),
+        p.is_admin ? h('a',{href:'/admin/'},'Admin') : null,
+      ] : go('login','Log in'))
+  ));
+}
+
+function renderFoot() {
+  return h('footer',{class:'foot'},h('div',{class:'wrap'},
+    h('span',{class:'say'},'OSFishing. One account, every grid you visit.'),
+    go('map','Where to fish'), go('help','Guide'), go('changelog','Change log')));
+}
+
+// Fishing spots anyone can visit, from every approved grid.
+async function loadPublicSpots() {
+  if (state.publicSpots) return;
+  state.publicSpots = [];
+  const g = await api('grid_list_approved');
+  if (!g.success) return;
+  const maps = await Promise.all((g.grids||[]).slice(0,6).map(async grid => [grid, await api('grid_map',{grid_name:grid.grid_name})]));
+  maps.forEach(([grid, r]) => (r.regions||[]).forEach(reg => (reg.spots||[]).forEach(s => {
+    if (s.is_active != 1) return;
+    const at = [s.pos_x,s.pos_y,s.pos_z].map(v => Math.round(parseFloat(v)||0)).join('/');
+    state.publicSpots.push({ name:s.name, water:s.water_type, region:reg.region_name, grid:grid.nickname||grid.grid_name, buffs:Number(s.active_buffs)||0,
+      hop: r.hop_gateway && reg.region_name ? `hop://${r.hop_gateway}/${encodeURIComponent(reg.region_name)}/${at}` : null });
+  })));
+  render();
+}
+function spotTile(s) {
+  return h('div',{class:'card'},h('div',{class:'card-body'},
+    h('div',{class:'h3'},s.name),
+    h('div',{style:{color:'var(--text-secondary)'}},`${cap(s.water)} in ${s.region||'an unnamed region'}, ${s.grid}`),
+    s.hop ? h('a',{href:s.hop,class:'link'},'Go there') : null));
+}
+function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+
+function renderWelcome() {
+  loadPublicSpots();
+  if (state.changelog === undefined) { state.changelog = null; loadChangelog(); }
+  const news  = (state.changelog||[]).filter(e => e.published && e.type === 'new').slice(0,3);
+  const spots = (state.publicSpots||[]).slice(0,3);
+  const step = (t, ...c) => h('div',{class:'step'},h('h3',null,t),h('p',null,...c));
+  return [
+    h('section',{class:'hero'}, h('div',{html:SCENE}), renderTop(true),
+      h('div',{class:'wrap hero-text'},
+        h('h1',null,'Come fishing with us'),
+        h('p',null,'A fishing game for OpenSim. Cast, wait for the bite, and see what is down there.'),
+        h('a',{href:'#start',class:'btn btn-primary btn-lg'},'Start fishing'))),
+    h('section',{class:'band blue',id:'start'},h('div',{class:'wrap'},
+      h('h2',null,'Your first fish is three steps away'),
+      h('div',{class:'grid',style:{gap:'32px'}},
+        step('Get the HUD','Pick one up from an OSFishing kiosk in-world.'),
+        step('Wear it','It gives you a link. Open it and choose a name and password.'),
+        step('Click a pond','Press FISH, cast, and reel it in.')),
+      h('p',null, go('map','See where to fish')))),
+    spots.length ? h('section',{class:'band'},h('div',{class:'wrap'},
+      h('h2',null,'Places to fish'),
+      h('div',{class:'grid'},...spots.map(spotTile)),
+      (state.publicSpots.length > 3) ? h('p',null,go('map','All fishing spots')) : null)) : null,
+    news.length ? h('section',{class:'band white'},h('div',{class:'wrap'},
+      h('h2',null,'New in the game'),
+      h('div',{class:'grid',style:{gap:'32px'}},...news.map(e => h('article',null,
+        h('div',{style:{fontSize:'var(--f2)',color:'var(--text-secondary)'}},fmtDay(e.date+' 12:00:00')),
+        h('p',null,firstSentence(e.text))))),
+      h('p',null,go('changelog','All changes')))) : null,
+    h('section',{class:'band deep'},h('div',{class:'wrap'},
+      h('h2',null,'Got land? Add a fishing hole.'),
+      h('p',{style:{maxWidth:'560px'}},'Put down a fishing spot, choose its water, and your visitors can fish.'),
+      h('p',null,h('a',{href:pageUrl('help'),onClick:e=>{e.preventDefault();openGuide('land');}},'How it works')))),
+    renderFoot(),
+  ];
+}
+function firstSentence(t) { const m = String(t||'').match(/^.{20,}?[.!?](?=\s|$)/); return m ? m[0] : t; }
+
 function renderLogin() {
   if (state.recoveryTerminals === undefined) { state.recoveryTerminals = []; loadRecoveryTerminals(); }
-  const app=$('app'); app.innerHTML='';
-  app.appendChild(h('div',{class:'login-wrap'},
-    h('div',{class:'theme-btn-corner'},h('button',{class:'btn btn-secondary btn-sm',onClick:toggleTheme,html:(state.theme==='dark'?icons.sun:icons.moon)+' '+(state.theme==='dark'?'Light':'Dark')})),
-    h('div',{class:'login-card'},
-      h('div',{class:'fish-icon'},'🎣'),
-      h('h1',null,'OSFishing'),
-      h('p',{class:'sub'},'Sign in to your fishing portal'),
-      h('div',{style:{background:'var(--warning-bg,rgba(255,180,0,0.12))',border:'1px solid var(--warning,#f0a500)',borderRadius:'8px',padding:'10px 14px',marginBottom:'16px',fontSize:'13.2px',color:'var(--text-secondary)',textAlign:'left',lineHeight:'1.5'}},
-        h('span',{style:{fontWeight:700,color:'var(--warning,#f0a500)'}},'⚠️ New Account Required  '),
-        'This is a separate fishing game account — ',
-        h('strong',null,'do not use your grid login details.'),
-        ' Your HUD gives you a sign-up link to create a username and password just for OSFishing.'
-      ),
-      (state.recoveryTerminals||[]).length ? h('details',{style:{textAlign:'left',fontSize:'13.2px',color:'var(--text-secondary)',marginBottom:'12px'}},
-        h('summary',{style:{cursor:'pointer'}},'Forgot your password?'),
-        h('div',{style:{marginTop:'6px',lineHeight:'1.5'}},'Touch an Account Recovery terminal in-world with the avatar on your account. It gives you a one-time link to set a new password.'),
+  const onEnter = f => e => { if (e.key === 'Enter') f(); };
+  return h('div',{class:'login-wrap'},h('div',{class:'login-card'},
+    h('h1',null,'Log in'),
+    h('p',{class:'sub'},'Use your OSFishing name and password, not your grid login.'),
+    h('div',{style:{display:'flex',flexDirection:'column',gap:'16px'}},
+      h('div',null,h('label',{class:'input-label',for:'login-user'},'Username'),
+        h('input',{class:'input',id:'login-user','data-keep':'1',type:'text',autocomplete:'username',onKeydown:onEnter(()=>$('login-pass').focus())})),
+      h('div',null,h('label',{class:'input-label',for:'login-pass'},'Password'),
+        h('input',{class:'input',id:'login-pass','data-keep':'1',type:'password',autocomplete:'current-password',onKeydown:onEnter(doLogin)})),
+      h('div',{id:'login-error',role:'alert',style:{color:'var(--danger)',display:'none'}}),
+      h('button',{class:'btn btn-primary btn-lg',id:'login-btn',onClick:doLogin},'Log in'),
+      h('details',null,h('summary',null,'No account yet?'),
+        h('p',{style:{marginTop:'6px',color:'var(--text-secondary)'}},'Wear the OSFishing HUD in-world. It gives you a link to make one.')),
+      (state.recoveryTerminals||[]).length ? h('details',null,
+        h('summary',null,'Forgot your password?'),
+        h('p',{style:{marginTop:'6px',color:'var(--text-secondary)'}},'Touch an Account Recovery terminal in-world with the avatar on your account. It gives you a one-time link to set a new password.'),
         ...state.recoveryTerminals.map(t=>h('div',{style:{marginTop:'4px'}},
-          t.hop ? h('a',{href:t.hop,style:{color:'var(--accent)'}},t.region) : t.region, ' — ', t.grid))
-      ) : null,
-      h('div',{style:{display:'flex',flexDirection:'column',gap:'14px',textAlign:'left',marginTop:'8px'}},
-        h('div',null,h('label',{class:'input-label'},'Username'),h('input',{class:'input',id:'login-user',placeholder:'Your username',type:'text'})),
-        h('div',null,h('label',{class:'input-label'},'Password'),h('input',{class:'input',id:'login-pass',placeholder:'Your password',type:'password'})),
-        h('div',{id:'login-error',style:{color:'var(--danger)',fontSize:'14.3px',display:'none'}}),
-        h('button',{class:'btn btn-primary btn-lg',id:'login-btn',style:{width:'100%',justifyContent:'center',marginTop:'8px'},onClick:doLogin},'Sign In'),
-        h('div',{style:{textAlign:'center',fontSize:'13.2px',color:'var(--text-muted)',marginTop:'4px'}},
-          'No account? Wear the OSFishing HUD in-world. It gives you a link to create one.'
-        )
-      )
-    )
-  ));
-  $('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
-  $('login-user').addEventListener('keydown', e => { if(e.key==='Enter') $('login-pass').focus(); });
+          t.hop ? h('a',{href:t.hop},t.region) : t.region, ', ', t.grid))
+      ) : null)));
 }
 
 // ═══════════════════════════════════════════════
-// RENDER: SIDEBAR
+// SEARCH
+// Pages, guide topics, things in the shop, and the fish you know. A name you
+// haven't discovered simply finds nothing.
 // ═══════════════════════════════════════════════
-function renderSidebar(mobile) {
-  const c = state.sidebarCollapsed && !mobile;
-  const navItems = [
-    {key:'dashboard',label:'Dashboard',icon:icons.dashboard},
-    {key:'inventory',label:'Inventory',icon:'🎒'},
-    {key:'quests',label:'Quests',icon:icons.quest},
-    {key:'shop',label:'Shop',icon:icons.shop},
-    ...(state.marketsOn ? [{key:'market',label:'Market',icon:'🏪'}] : []),
-    ...(state.craftingOn ? [{key:'craft',label:'Prep Table',icon:'🔪'}] : []),
-    {key:'leaderboards',label:'Leaderboards',icon:icons.trophy},
-    {key:'map',label:'Grid Map',icon:'🗺️'},
-    {key:'journal',label:'Journal',icon:icons.journal},{key:'log',label:'Catch Log',icon:icons.log},
-    {key:'help',label:'Help',icon:icons.quest},
-    {key:'changelog',label:'Change Log',icon:'📰'},
-    {key:'settings',label:'Settings',icon:icons.settings},
-  ];
-
-  // Quest notification indicators
-  const hasClaimable = (state.quests.active||[]).some(q=>{
-    const progress = q.progress||[];
-    return progress.length > 0 && progress.every(pr=>Number(pr.current_count)>=Number(pr.required_qty));
-  });
-  const hasAvailable = (state.quests.available||[]).length > 0;
-  let questBadge = null;
-  if (hasClaimable && hasAvailable) questBadge = '!';
-  else if (hasClaimable) questBadge = '!';
-  else if (hasAvailable) questBadge = '?';
-
-  return h('div',{class:'sidebar'+(c?' collapsed':'')},
-    h('div',{class:'sidebar-brand'},h('div',{class:'brand-icon'},'🎣'),h('div',{class:'brand-text'},h('h2',null,'OSFishing'),h('span',null,'Web Portal'))),
-    h('nav',{class:'sidebar-nav'},...navItems.map(item=>h('button',{class:'nav-item'+((state.page===item.key || (item.key==='inventory' && isInvPage(state.page)))?' active':''),onClick:()=>setPage(item.key)},
-      h('span',{class:'nav-icon',html:item.icon}),
-      h('span',{class:'nav-label'},item.label),
-      item.key==='quests' && questBadge ? h('span',{style:{marginLeft:'auto',color:'#ffd700',fontWeight:900,fontSize:'15.4px',lineHeight:1}},questBadge) : null,
-      item.key==='changelog' && state.changelogUnseen > 0 ? h('span',{style:{marginLeft:'auto',width:'8px',height:'8px',borderRadius:'50%',background:'var(--accent)'}}) : null
-    )),
-      // Admins only, and not inside the HUD's media panel (too small for the
-      // admin pages). The admin API enforces this server-side regardless.
-      (state.player && state.player.is_admin && !document.documentElement.classList.contains('embed'))
-        ? h('div',{style:{borderTop:'1px solid var(--border-light)',marginTop:'8px',paddingTop:'8px'}},
-            h('a',{class:'nav-item',href:'/admin/',title:'Admin panel',style:{textDecoration:'none'}},
-              h('span',{class:'nav-icon'},'🛡️'),
-              h('span',{class:'nav-label'},'Admin Panel')))
-        : null
-    ),
-    h('div',{class:'sidebar-footer'},
-      !mobile?h('button',{onClick:()=>{state.sidebarCollapsed=!state.sidebarCollapsed;render();}},h('span',{html:c?icons.expand:icons.collapse}),...(c?[]:[' Collapse'])):null,
-      h('button',{onClick:toggleTheme},h('span',{html:state.theme==='dark'?icons.sun:icons.moon}),...(c?[]:[state.theme==='dark'?' Light Mode':' Dark Mode']))
-    )
-  );
+const SEARCH_PAGES = [
+  ['My catch','fish','sell fish inventory points money'],['Journal','journal','fish species collection rumor study'],
+  ['Where to fish','map','grid map region spot pond river lake ocean teleport hop'],['Trophies','trophy','plaque wall'],
+  ['Catch log','log','history'],['My spots','myspots','own land spot'],['Quests','quests','daily weekly reward'],
+  ['Tackle','tackle','bait line equip buffs'],['Shop','shop','buy bait line rod buff'],['Rods','rods','rod looks'],
+  ['Leaderboards','leaderboards','ranks biggest most top'],['Change log','changelog','news updates'],
+  ['Account settings','settings','password avatar pair hud title tutorial log out'],
+];
+async function loadSearchData() {
+  if (state.searchLoaded) return;
+  state.searchLoaded = true;
+  const [s, l, b] = await Promise.all([api('web_shop'), api('web_list_lines'), api('buff_items')]);
+  if (s.success) { state.shop.bait = s.bait || []; state.shop.rods = s.rods || []; }
+  if (l.success) state.myLines = l.lines || [];
+  if (b.success) state.shop.buffItems = (b.buff_items||[]).filter(i=>i.source==='shop'&&i.shop_price>0);
+  showHits();
+}
+function searchHits(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
+  const add = (name, kind, extra, act) => {
+    const n = name.toLowerCase(), all = n + ' ' + String(extra||'').toLowerCase();
+    if (words.every(w => all.includes(w))) out.push([words.every(w => n.includes(w)) ? 0 : 1, name, kind, act]);
+  };
+  journalFish().forEach(f => add(f.name, 'Fish you know', '', () => openFish(f.id)));
+  SEARCH_PAGES.forEach(([n,p,x]) => add(n, 'Page', x, () => setPage(p)));
+  if (state.craftingOn) add('Prep table','Page','craft chop mix parts recipe',() => setPage('craft'));
+  if (state.marketsOn) add('Market','Page','trade sell buy players',() => setPage('market'));
+  const shopTab = t => () => { state.shopTab = t; setPage('shop'); };
+  (state.shop.bait||[]).forEach(b => add(b.name,'Bait in the shop','bait',shopTab('bait')));
+  (state.myLines||[]).forEach(l => add(l.name,'Line','line',l.owned==1 ? () => setPage('tackle') : shopTab('lines')));
+  (state.shop.buffItems||[]).forEach(b => add(b.name,'Buff in the shop','buff',shopTab('buffs')));
+  GUIDE.forEach(([k,t,x]) => add(t,'Guide',x,() => openGuide(k)));
+  return out.sort((a,b) => a[0]-b[0]).slice(0,8);
+}
+// Only the result list is redrawn, so typing is never interrupted.
+function showHits() {
+  const box = $('hits'); if (!box) return;
+  const q = (state.search||'').trim();
+  box.innerHTML = '';
+  if (q.length < 2) return;
+  const hits = searchHits(q);
+  box.appendChild(h('div',{class:'hits'}, hits.length
+    ? hits.map(([,name,kind,act]) => h('button',{onClick:()=>{state.search='';act();}},h('b',null,name),h('span',null,kind)))
+    : h('p',null,'Nothing by that name. Some things you only find on the water.')));
 }
 
 // ═══════════════════════════════════════════════
-// PAGE: DASHBOARD
+// PAGE: HOME
 // ═══════════════════════════════════════════════
+function questDone(q) { const p = q.progress||[]; return p.length > 0 && p.every(r => Number(r.current_count) >= Number(r.required_qty)); }
+function questReady() { return (state.quests.active||[]).some(questDone); }
+function questCounts(q) {
+  const p = q.progress||[];
+  return [p.reduce((s,r)=>s+Math.min(Number(r.current_count),Number(r.required_qty)),0), p.reduce((s,r)=>s+Number(r.required_qty),0)];
+}
+
+// The one thing to do now: [heading, one line, button, action].
+function nextStep() {
+  const pr = state.profile||{}, p = state.player, active = state.quests.active||[], open = state.quests.available||[];
+  const done = active.find(questDone);
+  if (done) return ['Collect your reward', `You finished ${done.title}.`, 'Claim it', () => claimQuest(done.id)];
+  if (!pr.equipped_bait || Number(pr.equipped_bait.quantity) < 1)
+    return ['Put some bait on', 'Nothing bites on an empty hook.', 'Choose bait', () => setPage('tackle')];
+  if (!p.total_catches) return ['Catch your first fish', 'Go to a fishing spot, click it, and press FISH on your HUD.', 'Find a spot', () => setPage('map')];
+  if (!active.length && open.length) return ['Pick a quest', 'It gives you something to fish for, and pays when you are done.', 'See quests', () => setPage('quests')];
+  if (active.length) {
+    const q = [...active].sort((a,b) => { const [x,y]=questCounts(a),[u,v]=questCounts(b); return u/Math.max(1,v) - x/Math.max(1,y); })[0];
+    const [n, of] = questCounts(q);
+    return [q.title, (q.description||'') + (of ? ` ${n} of ${of} so far.` : ''), 'See quests', () => setPage('quests')];
+  }
+  return ['Go find a new fish', 'Your journal has rumors to follow.', 'Open the journal', () => setPage('journal')];
+}
+
 function renderDashboard() {
   const p = state.player;
-  if (!p) return loadingMsg();
-  const pr = state.profile || {};
-  const xpToNext = pr.xp_to_next || 0;
-  const nextLvl = pr.next_level || (p.level+1);
-  const rod = pr.equipped_rod;
-  const bait = pr.equipped_bait;
-  const col = state.collection || { caught_species:0, total_species:36, completion_pct:0 };
-  const activeQ = state.quests.active || [];
-  // XP bar: estimate progress within level
-  const xpNeeded = xpToNext > 0 ? xpToNext + 100 : 1000; // rough estimate
-  const xpInLevel = xpNeeded - xpToNext;
-  const catchRate = p.total_casts > 0 ? ((p.total_catches / p.total_casts) * 100).toFixed(1) : '0';
+  if (!p || !state.profile) return loadingMsg();
+  const pr = state.profile, rod = pr.equipped_rod, bait = pr.equipped_bait, line = pr.equipped_line;
+  const total = Number(pr.xp_level_total)||0, left = Number(pr.xp_to_next)||0;
+  const active = state.quests.active||[];
+  const col = state.collection;
+  const box = (title, page, link, ...c) => h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',height:'100%'}},
+    h('h2',{class:'h3',style:{marginBottom:'10px'}},title), h('div',{style:{flex:1}},...c), h('div',{style:{marginTop:'8px'}},go(page,link,{class:'link'}))));
+  const next = state.homeReady ? nextStep() : null;
+  const rumor = ((col&&col.journal&&col.journal.waters)||[]).flatMap(w => w.rumors)[0];
 
   return h('div',{class:'fade-in'},
-    h('div',{style:{marginBottom:'28px'}},
-      h('h1',{style:{fontSize:'30.8px',fontWeight:900,letterSpacing:'-.5px'}},`Welcome back, ${p.display_name}`),
-      h('p',{style:{color:'var(--text-secondary)',fontSize:'15.4px',marginTop:'4px'}},`${pr.active_title||''} — Level ${p.level}`)
-    ),
-    h('div',{style:{marginBottom:'24px'}},
-      h('div',{style:{display:'flex',justifyContent:'space-between',marginBottom:'6px'}},
-        h('span',{class:'stat-label',style:{marginBottom:0}},'Experience'),
-        h('span',{style:{fontSize:'13.2px',color:'var(--text-secondary)'}},`${p.xp} XP — ${xpToNext} to Level ${nextLvl}`)
-      ),
-      progressBar(xpInLevel, xpNeeded, 10)
-    ),
-    h('div',{class:'stat-grid'},
-      statCard('Fishing Points', p.fishing_points.toLocaleString(), null, 'var(--accent)'),
-      statCard('Total Catches', p.total_catches),
-      statCard('Total Casts', p.total_casts, `${catchRate}% catch rate`),
-      statCard('Fish Held', pr.held_fish || 0)
-    ),
-    h('div',{class:'two-col'},
-      h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Equipment'),
-        equipRow('Rod', rod ? rod.name : 'None'),
-        equipRow('Line', pr.equipped_line ? `${pr.equipped_line.name} (${pr.equipped_line.weight_lb}lb)` : 'None'),
-        equipRow('Bait', bait ? `${bait.name} (${bait.quantity})` : 'None equipped')
-      )),
-      h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Active Quests'),
-        ...(activeQ.length > 0 ? activeQ.slice(0,3).map((q,i) => {
-          const progress = q.progress || [];
-          // Sum all requirements for overall progress
-          const totalRequired = progress.reduce((s,p)=>s+Number(p.required_qty),0);
-          const totalCurrent = progress.reduce((s,p)=>s+Math.min(Number(p.current_count),Number(p.required_qty)),0);
-          // Use lowest % requirement as the bottleneck indicator
-          const allDone = totalRequired > 0 && totalCurrent >= totalRequired;
-          const color = allDone ? '#ffd700' : 'var(--info)';
-          return h('div',{style:{marginBottom:i<2?'12px':'0'}},
-            h('div',{style:{fontSize:'14.3px',fontWeight:600,marginBottom:'4px'}},q.title),
-            totalRequired > 0 ? progressBar(totalCurrent, totalRequired, 6, color) : null,
-            totalRequired > 0 ? h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},`${totalCurrent}/${totalRequired}`) : null
-          );
-        }) : [h('div',{style:{fontSize:'14.3px',color:'var(--text-muted)'}},'No active quests. Visit the Quest Log to accept one!')])
-      ))
-    ),
-    h('div',{class:'card',style:{marginTop:'18px'}},h('div',{class:'card-body'},
-      h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Collection Progress'),
-      progressBar(col.caught_species, col.total_species, 10, 'var(--accent)'),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)',marginTop:'6px'}},`${col.caught_species} of ${col.total_species} species discovered (${col.completion_pct||0}%)`)
-    ))
+    h('div',{class:'hello'},
+      h('div',null,h('h1',null,`Hello, ${p.display_name}`),
+        pr.active_title ? h('div',{style:{color:'var(--text-secondary)'}},pr.active_title) : null),
+      h('div',{class:'level'},
+        h('div',{style:{display:'flex',justifyContent:'space-between',gap:'12px',marginBottom:'6px'}},
+          h('b',null,`Level ${p.level}`),
+          h('span',{style:{color:'var(--text-secondary)'}}, total ? `${left.toLocaleString()} XP to level ${pr.next_level}` : 'Top level')),
+        progressBar(total ? total-left : 1, total||1, 12, 'var(--btn-bg)'))),
+    h('div',{class:'search'},
+      h('input',{class:'input',id:'site-search',type:'search',placeholder:'Search fish, bait, pages','aria-label':'Search',autocomplete:'off',value:state.search||'',
+        onFocus:loadSearchData, onInput:e=>{state.search=e.target.value;showHits();},
+        onKeydown:e=>{ if(e.key==='Enter'){const b=document.querySelector('#hits button'); if(b) b.click();} }}),
+      h('div',{id:'hits'})),
+    next ? h('section',{class:'next'},
+      h('div',null,h('small',null,'Do this next'),h('h2',null,next[0]),h('p',null,next[1])),
+      h('button',{class:'btn btn-primary btn-lg',onClick:next[3]},next[2])) : null,
+    h('div',{class:'grid'},
+      box('On your rod','tackle','Change tackle',
+        equipRow('Bait', bait ? `${bait.name}, ${bait.quantity} left` : 'None'),
+        equipRow('Line', line ? `${line.name}, ${line.weight_lb} lb` : 'None'),
+        equipRow('Rod', rod ? rod.name : 'None')),
+      box('Your quests','quests','All quests',
+        active.length ? active.slice(0,3).map(q => { const [n,of]=questCounts(q); return h('div',{style:{marginBottom:'12px'}},
+          h('div',{style:{display:'flex',justifyContent:'space-between',gap:'12px',marginBottom:'4px'}},h('span',null,q.title),of ? h('b',null,`${n}/${of}`) : null),
+          progressBar(n, of, 8, questDone(q)?'var(--success)':'var(--info)')); })
+        : h('p',{style:{color:'var(--text-secondary)'}},'None right now.')),
+      box('Your journal','journal','Open the journal',
+        col ? h('p',null,`${col.caught_species} of ${col.total_species} fish caught.`) : null,
+        rumor ? h('p',{style:{color:'var(--text-secondary)',marginTop:'8px'}},'They say: ',h('i',null,rumor)) : null)),
+    h('div',{style:{marginTop:'24px'}},fold('numbers','Your numbers so far',
+      equipRow('Fish caught', Number(p.total_catches).toLocaleString()),
+      equipRow('Casts', Number(p.total_casts).toLocaleString()),
+      equipRow('Fish you are holding', String(pr.held_fish||0)),
+      equipRow('Points', Number(p.fishing_points).toLocaleString()),
+      equipRow('Experience', Number(p.xp).toLocaleString()+' XP')))
   );
+}
+
+// ═══════════════════════════════════════════════
+// PAGE: JOURNAL, and one fish
+// The server sends only what this player has found out (FishJournal.php).
+// ═══════════════════════════════════════════════
+function journalFish() {
+  const j = (state.collection && state.collection.journal) || { waters:[], bought:[] };
+  return [...j.waters.flatMap(w => w.fish), ...j.bought];
+}
+function fishShape(color, w) {
+  return h('span',{style:{display:'inline-flex',color},html:`<svg aria-hidden="true" width="${w}" height="${Math.round(w*.44)}" viewBox="0 0 92 40"><path d="M2 20C16-2 48-4 68 16L90 2c-5 12-5 24 0 36L68 24C48 44 16 42 2 20z" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="#fff"/></svg>`});
+}
+function openFish(id) { state.fishId = parseInt(id,10)||0; state.fishDetail = null; state.fishError = ''; setPage('species'); }
+async function loadSpecies() {
+  const id = state.fishId;
+  const r = await api('web_fish_detail',{fish_id:String(id)});
+  if (id !== state.fishId) return;
+  if (r.success) state.fishDetail = r.fish; else state.fishError = r.error || 'Could not load this fish.';
+  render();
+}
+function renderJournal() {
+  const c = state.collection;
+  if (!c || !c.journal) return loadingMsg();
+  const card = f => {
+    const note = f.state==='known' ? 'Not caught yet'
+      : f.state==='studied' ? `Studied. Caught ${f.times}, best ${f.best} lbs`
+      : f.state==='caught' ? `Caught ${f.times}, best ${f.best} lbs` : `Bought, ${f.best} lbs`;
+    return h('button',{class:'fishcard',onClick:()=>openFish(f.id)},
+      fishShape(f.state==='known'?'var(--border)':`var(--rarity-${f.rarity_name})`,64),
+      h('span',{class:'n'},f.name), h('span',{class:'s'},note), rarityBadge(f.rarity_name));
+  };
+  const level = state.player ? state.player.level : 1;
+  return h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'Journal'),
+      h('span',{style:{color:'var(--text-secondary)'}},`${c.caught_species} of ${c.total_species} fish caught`)),
+    h('div',{style:{marginBottom:'28px'}},progressBar(c.caught_species,c.total_species,12,'var(--btn-bg)')),
+    ...c.journal.waters.map(w => h('section',{class:'water'},
+      h('div',{class:'water-head'},h('h2',{class:'h2'},cap(w.name)),
+        h('span',null,`${w.caught} of ${w.total}`),
+        level < w.min_level ? h('span',null,`Opens at level ${w.min_level}`) : null),
+      h('div',{class:'fishes'},
+        ...w.fish.map(card),
+        ...w.rumors.map(t => h('div',{class:'fishcard rumor'},h('span',{class:'n'},'???'),h('span',{class:'s'},t))),
+        w.unknown ? h('div',{class:'fishcard none'},h('span',{class:'n'},'???'),
+          h('span',{class:'s'},w.unknown===1?'One more to find':`${w.unknown} more to find`)) : null))),
+    c.journal.bought.length ? h('section',{class:'water'},
+      h('div',{class:'water-head'},h('h2',{class:'h2'},'Bought'),h('span',null,'You have held these, but never landed one')),
+      h('div',{class:'fishes'},...c.journal.bought.map(card))) : null);
+}
+
+const TASTES = { loves:'Loves it', likes:'Likes it', takes:'Will take it', rarely:'Only now and then' };
+const FIGHT = {
+  speed:['','Slow','Steady swimmer','Fast'],
+  power:['','Light on the line','Pulls hard','Very strong'],
+  wild:['','Easy to read','Changes its mind','Wild'],
+};
+// [from, to] in UTC hours, shown in the viewer's own time.
+function localHours([a, b]) {
+  const t = x => { const d = new Date(); d.setUTCHours(x,0,0,0); return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); };
+  return `${t(a)} to ${t(b)}`;
+}
+function renderSpecies() {
+  const back = h('div',{style:{marginBottom:'8px'}},go('journal','Back to the journal',{class:'link'}));
+  if (state.fishError) return h('div',{class:'fade-in'},back,h('div',{class:'empty-state'},h('div',{class:'title'},state.fishError)));
+  const f = state.fishDetail;
+  if (!f) return loadingMsg();
+  const layers = [];
+  const add = (title, ...c) => layers.push(h('section',{class:'layer l'+Math.min(4,layers.length+1)},h('h2',null,title),...c));
+  const times = n => n===1 ? 'once' : n===2 ? 'twice' : `${n} times`;
+  const list = a => a.length < 2 ? a.join('') : a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+  if (f.state==='known') add('What everybody knows', h('p',null,`It lives in the ${list(f.waters)}. Catch one to start your own notes.`));
+  if (f.state==='bought') add('You have only seen it for sale', h('p',null,'Where it lives and what it bites on, you will have to find out on the water.'));
+  if (f.times) {
+    add('What you caught it on', f.baits.length
+      ? h('dl',null,...f.baits.flatMap(b => [h('dt',null,b.name),h('dd',null,`${TASTES[b.taste]}. Caught ${times(b.times)}`)]))
+      : h('p',null,'Your notes don\'t say.'));
+    add('How it fights', h('p',null,['speed','power','wild'].map(k => FIGHT[k][f.fight[k]]).join('. ')+'.'));
+    add('Where you caught it',
+      f.spots.length ? h('dl',null,...f.spots.flatMap(s => [h('dt',null,s.name),h('dd',null,`${cap(s.water)}. ${cap(times(s.times))}, best ${s.best} lbs`)])) : null,
+      h('p',{style:{marginTop:f.spots.length?'10px':0}},`First one ${fmtDay(f.first_at)}, latest ${fmtDay(f.last_at)}.`));
+    if (f.study) add('What you have learned', h('dl',null,
+      h('dt',null,'Usual weight'),h('dd',null,`${f.study.min_weight} to ${f.study.max_weight} lbs`),
+      h('dt',null,'Lives in'),h('dd',null,cap(list(f.study.waters))),
+      h('dt',null,'Best time'),h('dd',null,f.study.hours ? cap(f.study.hours.name)+': '+f.study.hours.utc.map(localHours).join(' and ')+' your time' : 'Any time of day'),
+      f.study.season ? [h('dt',null,'Best season'),h('dd',null,cap(f.study.season))] : null,
+      f.study.line ? [h('dt',null,'Heaviest line it ignores'),h('dd',null,f.study.line)] : null));
+    else add('Keep studying it', h('p',null,`${f.times} of ${f.study_at} catches. Land a few more and you will know its hours, its size and which lines it shies from.`),
+      h('div',{class:'bar'},h('i',{style:{width:(100*f.times/f.study_at)+'%'}})));
+  }
+  if (f.hint) add('A rumor', h('p',null,f.hint));
+
+  return h('div',{class:'fade-in'}, back,
+    h('article',{class:'dive'},
+      h('header',{class:'layer l0',style:{display:'flex',flexWrap:'wrap',gap:'18px 32px',alignItems:'center',justifyContent:'space-between'}},
+        h('div',null,h('h1',null,f.name),h('p',null, cap(f.rarity_name)+'. ', f.times ? `Caught ${times(f.times)}, best ${f.best} lbs.`
+          : f.bought_best ? `Yours weighed ${f.bought_best} lbs.` : 'You have not caught one yet.')),
+        fishShape('#A9D6FB',150)),
+      ...layers));
+}
+
+// ═══════════════════════════════════════════════
+// PAGE: GUIDE
+// One line per topic; it opens into a few short ones. Keep it that way.
+// [key, title, search words, () => content]
+// ═══════════════════════════════════════════════
+const li = (...a) => h('ul',null,...a.map(t => h('li',null,t)));
+const keys = (...a) => h('div',{class:'keys'},...a.flatMap(([k,t]) => [h('b',null,k),h('span',null,t)]));
+const GUIDE = [
+  ['start','Your first fish','begin new tutorial how to play kiosk hud account', () => h('ol',{style:{paddingLeft:'22px'}},...[
+    'Get the OSFishing HUD from a kiosk in-world and wear it.',
+    'Open the link it gives you and make an account. Don\'t reuse your grid password.',
+    'Touch the HUD again and open the pairing link.',
+    'Tap the bait on the left of the HUD and choose one.',
+    'Click a fishing spot, press FISH, and cast.'].map(t => h('li',null,t)))],
+  ['controls','Casting and reeling','keys page up down controls hook cast', () => [keys(
+    ['Hold Page Up, E or W','Wind up. Let go to cast. A longer cast can bring heavier fish.'],
+    ['Page Down, C or S','Set the hook at BITE!, then hold to reel.'],
+    ['Page Up, E or W','Give line when the tension climbs.'],
+    ['Left and right','Steer against the way the fish runs.'])]],
+  ['fight','Reading the fight','tension struggle rush exhausted snap line', () => keys(
+    ['Exhausted','Reel hard.'],['Struggling','Stop reeling, or the line may snap.'],
+    ['Rushing left','Pull right.'],['Rushing right','Pull left.'])],
+  ['bait','Bait and line','gather worms visibility weight strength', () => li(
+    'Different fish want different bait. Your journal remembers what worked.',
+    'Heavy line is strong, but shy fish can see it. Thin line fools them, and snaps sooner.',
+    'Free bait: sit at a bait point and dig.',
+    'Buy bait and line in the shop.')],
+  ['water','Levels and water','xp level pond river lake ocean unlock', () => [
+    h('p',null,'Every catch gives experience. Rare and heavy fish give more.'),
+    keys(['Pond','From the start'],['River','Level 3'],['Lake','Level 5'],['Ocean','Level 10'])]],
+  ['journal','Your fish journal','study rumor unknown species ???', () => li(
+    'A fish is ??? until you have had one.',
+    'Follow the rumors. Some fish keep to certain hours or seasons.',
+    'Catch the same fish a few times and you have studied it.',
+    ...(state.marketsOn ? ['A bought fish shows you its name and weight. The rest you learn by catching one.'] : []))],
+  ['quests','Quests','daily weekly reward claim', () => li(
+    'Accept one on the Quests page. It counts by itself while you fish.',
+    'Claim the reward when it is done.',
+    'Daily and weekly quests come back.')],
+  ['prep','Prep table','craft chop mix parts mush recipe butcher', () => li(
+    'Sit at a prep table with your HUD on.',
+    'Chop fish into parts. Rarer and bigger fish give better ones.',
+    'Put a part in each slot and press Make. What works stays in your recipes. What doesn\'t turns to Mush.')],
+  ['buffs','Buffs','chum lure oil boost spot', () => li(
+    'A buff works on a fishing spot, for everyone fishing there.',
+    'Hold a click on the spot for a second to open its page, then use one.',
+    'The same buff again adds time, up to two hours.')],
+  ['junk','Junk and treasure','magnet object loot prize', () => li(
+    'Some spots hide real objects. Fish one up and it is yours.',
+    'Junk doesn\'t swim. Reel, ease off, and watch the tension.',
+    'A Magnet finds more junk and almost no fish. If the line snaps, the Magnet is gone.')],
+  ['trophies','Trophies','plaque wall save', () => li(
+    'Press the trophy next to a fish in My catch to keep it.',
+    'Touch a Trophy Plaque in-world to hang it on the wall, at its real size.')],
+  ['land','A fishing hole on your land','own spot sim owner region rez setup place', () => li(
+    'Rez a Fishing Spot at the water and touch it. It asks for the water, a name, and who may fish.',
+    'It counts toward your spot limit, which grows with your level.',
+    'Hold a click on it to rename it, use buffs or hide junk in it.',
+    'New grids need a quick approval before their first spot.')],
+  ['grids','Playing on other grids','hypergrid avatar pair link hop', () => li(
+    'One account works on every approved grid.',
+    'Another avatar? Wear the HUD on it and open its link while logged in here.',
+    'See your HUDs and avatars under your name, top right.')],
+  ['password','Forgot your password?','reset recover login', () => li(
+    'Touch an Account Recovery terminal in-world. It gives you a one-time link.')],
+];
+function openGuide(k) { state.open['g-'+k] = true; setPage('help'); setTimeout(() => { const el = $('g-'+k); if (el) el.scrollIntoView({block:'center'}); }, 60); }
+
+function renderHelp() {
+  const faqs = state.faqs || [];
+  const topics = GUIDE.filter(([k]) => k !== 'prep' || state.craftingOn || !state.loggedIn);
+  return h('div',{class:'fade-in',style:{maxWidth:'760px'}},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'Guide')),
+    h('p',{style:{marginBottom:'20px',color:'var(--text-secondary)'}},'Open what you need. The rest can wait.'),
+    ...topics.map(([k,t,,body]) => { const d = fold('g-'+k, t, body()); d.id = 'g-'+k; return d; }),
+    faqs.length ? h('h2',{class:'h2',style:{margin:'32px 0 14px'}},'Questions people asked') : null,
+    ...faqs.map((f,i) => fold('faq-'+(f.id||i), f.question, h('p',{style:{whiteSpace:'pre-line'}},f.answer))),
+    h('h2',{class:'h2',style:{margin:'32px 0 14px'}},'Ask us'),
+    state.questionSent ? h('p',null,'Thanks, we got it. The answer will show up here.') : [
+      h('textarea',{id:'help-question','data-keep':'1',class:'input','aria-label':'Your question',placeholder:'What would you like to know?',style:{minHeight:'96px',marginBottom:'12px',resize:'vertical'}}),
+      h('button',{class:'btn btn-primary btn-md',onClick:submitQuestion},'Send')]);
 }
 
 // ═══════════════════════════════════════════════
@@ -1125,22 +1418,22 @@ function renderFishInventory() {
   else if (sort === 'value') fish.sort((a,b) => (b.point_value||0) - (a.point_value||0));
   const totalValue = fish.reduce((s,f) => s + (f.system_price||0), 0);
 
-  if (state.fishInventory.length === 0 && !state.loading) return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Fish Inventory')),emptyMsg('No fish in your inventory'));
+  if (state.fishInventory.length === 0 && !state.loading) return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'My catch')),emptyMsg('No fish in your inventory'));
 
   const filterBtns = ['all','common','uncommon','rare','epic','legendary'].map(r => h('button',{class:'btn btn-sm '+(filter===r?'btn-primary':'btn-secondary'),onClick:()=>{state.fishFilter=r;render();}},r==='all'?'All':r.charAt(0).toUpperCase()+r.slice(1)));
   const sortBtns = ['caught_at','weight','value'].map(s => h('button',{class:'btn btn-sm '+(sort===s?'btn-primary':'btn-secondary'),onClick:()=>{state.fishSort=s;render();}},s==='caught_at'?'Recent':s.charAt(0).toUpperCase()+s.slice(1)));
 
   return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Fish Inventory'),h('span',{style:{fontSize:'14.3px',color:'var(--text-secondary)'}},'Total value: ',h('strong',{style:{color:'var(--accent)'}},totalValue+' pts'))),
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},'My catch'),h('span',{style:{fontSize:'var(--f3)',color:'var(--text-secondary)'}},'Total value: ',h('strong',{style:{color:'var(--accent)'}},totalValue+' pts'))),
     h('div',{class:'filter-bar'},...filterBtns,h('div',{style:{marginLeft:'auto',display:'flex',gap:'6px'}},...sortBtns)),
     h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
       h('thead',null,h('tr',null,...['Species','Weight','Rarity','Spot','Bait','Value','Actions'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...fish.map(f=>h('tr',null,
-        h('td',{style:{fontWeight:600}},f.species_name, f.traded==1 ? h('span',{style:{fontSize:'11px',color:'var(--text-muted)',marginLeft:'6px'}},'bought') : null),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
+        h('td',{style:{fontWeight:600}},f.species_name, f.traded==1 ? h('span',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginLeft:'6px'}},'bought') : null),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
         h('td',{style:{color:'var(--text-secondary)'}},f.spot_name||'—'),h('td',{style:{color:'var(--text-secondary)'}},f.bait_name||'—'),
-        h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},(f.system_price||0)+' pts'), f.system_price < f.point_value ? h('div',{style:{fontSize:'11px',color:'var(--text-muted)'}},'Market: '+f.point_value) : null),
+        h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},(f.system_price||0)+' pts'), f.system_price < f.point_value ? h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'Market: '+f.point_value) : null),
         h('td',null,h('button',{class:'btn btn-ghost btn-sm',onClick:()=>sellFish([f.id])},'Sell'),
-          f.traded==1 ? null : h('button',{class:'btn btn-ghost btn-sm',style:{color:'#ffd700'},onClick:()=>saveFish(f.id)},'🏆')
+          f.traded==1 ? null : h('button',{class:'btn btn-ghost btn-sm',style:{color:'var(--gold)'},onClick:()=>saveFish(f.id)},'🏆')
         )
       )))
     ))),
@@ -1161,34 +1454,34 @@ function renderTackle() {
 
   return h('div',{class:'fade-in'},
     h('div',{class:'section-header'},h('h2',{class:'section-title'},'Tackle')),
-    h('p',{style:{color:'var(--text-muted)',fontSize:'14.3px',marginBottom:'24px'}},'Equip your bait and fishing line. Buy new lines from the Shop.'),
+    h('p',{style:{color:'var(--text-muted)',fontSize:'var(--f3)',marginBottom:'24px'}},'Equip your bait and fishing line. Buy new lines from the Shop.'),
 
     // ── BAIT SECTION ──
-    h('div',{style:{fontSize:'17.6px',fontWeight:700,marginBottom:'12px'}},'Bait'),
+    h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'12px'}},'Bait'),
     bait.length === 0 ? emptyMsg('No bait yet. Gather some in-world or buy from the shop!') :
     h('div',{class:'card-grid',style:{marginBottom:'28px'}},...bait.map(b=>h('div',{class:'card',style:{border:equipped==b.id?'2px solid var(--accent)':''}},h('div',{class:'card-body'},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
-        h('div',null,h('div',{style:{fontSize:'16.5px',fontWeight:700}},b.name),h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'2px'}},b.description||'')),
-        h('div',{style:{fontSize:'24.2px',fontWeight:800,color:'var(--accent)',minWidth:'50px',textAlign:'right'}},String(b.quantity))
+        h('div',null,h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},b.name),h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginTop:'2px'}},b.description||'')),
+        h('div',{style:{fontSize:'var(--f5)',fontWeight:800,color:'var(--accent)',minWidth:'50px',textAlign:'right'}},String(b.quantity))
       ),
-      b.gather_location ? h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'10px'}},'Found at: '+b.gather_location) : null,
+      b.gather_location ? h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'10px'}},'Found at: '+b.gather_location) : null,
       h('button',{class:'btn btn-sm '+(equipped==b.id?'btn-primary':'btn-secondary'),style:{width:'100%'},onClick:()=>equipBait(b.id)},equipped==b.id?'✓ Equipped':'Equip')
     )))),
 
     // ── LINE SECTION (owned only, card grid matching bait) ──
-    h('div',{style:{fontSize:'17.6px',fontWeight:700,marginBottom:'12px'}},'Fishing Line'),
+    h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'12px'}},'Fishing Line'),
     ownedLines.length === 0 ? emptyMsg('No lines owned. Buy one from the Shop!') :
     h('div',{class:'card-grid'},...ownedLines.map(l => {
       const isEquipped = l.equipped == 1;
       return h('div',{class:'card',style:{border:isEquipped?'2px solid var(--accent)':''}},h('div',{class:'card-body'},
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
           h('div',null,
-            h('div',{style:{fontSize:'16.5px',fontWeight:700}},l.name),
-            h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'2px'}},l.description||'')
+            h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},l.name),
+            h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginTop:'2px'}},l.description||'')
           ),
-          h('div',{style:{textAlign:'right',fontSize:'13.2px',whiteSpace:'nowrap'}},
+          h('div',{style:{textAlign:'right',fontSize:'var(--f2)',whiteSpace:'nowrap'}},
             h('div',{style:{fontWeight:700,color:'var(--accent)'}},l.weight_lb+'lb'),
-            h('div',{style:{fontSize:'11px',color:'var(--text-muted)'}},'Vis: '+l.visibility)
+            h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'Vis: '+l.visibility)
           )
         ),
         h('button',{class:'btn btn-sm '+(isEquipped?'btn-primary':'btn-secondary'),style:{width:'100%'},onClick:()=>equipLine(l.id)},isEquipped?'✓ Equipped':'Equip')
@@ -1196,18 +1489,18 @@ function renderTackle() {
     })),
 
     // ── BUFF ITEMS SECTION ──
-    h('div',{style:{fontSize:'17.6px',fontWeight:700,marginBottom:'12px',marginTop:'28px'}},'Buff Items'),
-    h('p',{style:{color:'var(--text-muted)',fontSize:'13.2px',marginBottom:'12px'}},'Use these on fishing spots to boost everyone fishing there.'),
-    (!state.buffInventory || state.buffInventory.length === 0) ? emptyMsg('No buff items. Craft them at the butchering table, earn from quests, or buy from the shop.') :
+    h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'12px',marginTop:'28px'}},'Buff Items'),
+    h('p',{style:{color:'var(--text-muted)',fontSize:'var(--f2)',marginBottom:'12px'}},'Use these on fishing spots to boost everyone fishing there.'),
+    (!state.buffInventory || state.buffInventory.length === 0) ? emptyMsg('No buff items. Make them at a prep table, earn them from quests, or buy them in the shop.') :
     h('div',{class:'card-grid'},...state.buffInventory.map(b=>h('div',{class:'card'},h('div',{class:'card-body'},
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
         h('div',null,
-          h('div',{style:{fontSize:'16.5px',fontWeight:700}},b.name),
-          h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'2px'}},b.description||'')
+          h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},b.name),
+          h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginTop:'2px'}},b.description||'')
         ),
-        h('div',{style:{fontSize:'24.2px',fontWeight:800,color:'var(--accent)',minWidth:'50px',textAlign:'right'}},String(b.quantity))
+        h('div',{style:{fontSize:'var(--f5)',fontWeight:800,color:'var(--accent)',minWidth:'50px',textAlign:'right'}},String(b.quantity))
       ),
-      h('div',{style:{display:'flex',gap:'8px',fontSize:'12.1px',color:'var(--text-muted)',marginTop:'4px'}},
+      h('div',{style:{display:'flex',gap:'8px',fontSize:'var(--f1)',color:'var(--text-muted)',marginTop:'4px'}},
         h('span',null,'⏱ '+b.duration_mins+'min'),
         h('span',null,'Source: '+b.source)
       )
@@ -1218,16 +1511,16 @@ function renderTackle() {
 function renderRodGallery() {
   const rods = state.rodGallery || [];
   return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Rod Collection')),
-    h('p',{style:{color:'var(--text-muted)',fontSize:'14.3px',marginBottom:'24px'}},'Fishing rods are cosmetic — they change the look of the rod your avatar holds but don\'t affect stats. Collect them all!'),
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Rods')),
+    h('p',{style:{color:'var(--text-muted)',fontSize:'var(--f3)',marginBottom:'24px'}},'Fishing rods are cosmetic — they change the look of the rod your avatar holds but don\'t affect stats. Collect them all!'),
     rods.length === 0 ? emptyMsg('No rods available') :
     h('div',{class:'card-grid',style:{gridTemplateColumns:'repeat(auto-fill,minmax(240px,1fr))'}},...rods.map(r=>h('div',{class:'card'},h('div',{class:'card-body',style:{textAlign:'center'}},
-      h('div',{style:{fontSize:'39.6px',marginBottom:'8px'}},'🎣'),
-      h('div',{style:{fontSize:'17.6px',fontWeight:700}},r.name),
-      h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'4px'}},
+      h('div',{style:{fontSize:'var(--f6)',marginBottom:'8px'}},'🎣'),
+      h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},r.name),
+      h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginTop:'4px'}},
         'Tier '+(r.tier||1)+' — Lvl '+(r.min_level||1)+'+'),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)',marginTop:'10px'}},r.description||''),
-      h('div',{style:{fontSize:'12.1px',marginTop:'14px',padding:'8px 12px',background:'var(--bg-input)',borderRadius:'6px',color:'var(--text-muted)'}},
+      h('div',{style:{fontSize:'var(--f2)',color:'var(--text-secondary)',marginTop:'10px'}},r.description||''),
+      h('div',{style:{fontSize:'var(--f1)',marginTop:'14px',padding:'8px 12px',background:'var(--bg-input)',borderRadius:'6px',color:'var(--text-muted)'}},
         (r.cost_points||0) > 0
           ? '💰 Available at in-world shop — '+(r.cost_points||0)+' pts'
           : '🎁 Quest reward or rare drop')
@@ -1254,11 +1547,11 @@ function renderQuests() {
   const tabBar = h('div',{class:'tab-bar'},
     h('button',{class:'tab-btn'+(tab==='active'?' active':''),onClick:()=>{state.questTab='active';render();}},
       'Active ('+activeQuests.length+')',
-      hasClaimable ? h('span',{style:{color:'#ffd700',fontWeight:900,marginLeft:'4px'}},'!') : null
+      hasClaimable ? h('span',{style:{color:'var(--gold)',fontWeight:900,marginLeft:'4px'}},'!') : null
     ),
     h('button',{class:'tab-btn'+(tab==='available'?' active':''),onClick:()=>{state.questTab='available';render();}},
       'Available',
-      hasAvailable ? h('span',{style:{color:'#ffd700',fontWeight:900,marginLeft:'4px'}},'?') : null
+      hasAvailable ? h('span',{style:{color:'var(--gold)',fontWeight:900,marginLeft:'4px'}},'?') : null
     ),
     h('button',{class:'tab-btn'+(tab==='completed'?' active':''),onClick:()=>{state.questTab='completed';render();}},'Completed')
   );
@@ -1273,21 +1566,21 @@ function renderQuests() {
   // ── Helpers ──
   function repeatBadge(q) {
     if (q.is_daily || q.repeat_type === 'daily')
-      return h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'rgba(100,160,255,0.18)',color:'#7ec8e3',marginRight:'6px'}},'DAILY');
+      return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--info-soft)',color:'var(--info)',marginRight:'6px'}},'DAILY');
     if (q.is_weekly || q.repeat_type === 'weekly')
-      return h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'rgba(100,180,140,0.18)',color:'#81c784',marginRight:'6px'}},'WEEKLY');
+      return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)',marginRight:'6px'}},'WEEKLY');
     return null;
   }
   function questCardStyle(q) {
     if (q.is_daily || q.repeat_type === 'daily')
-      return {marginBottom:'14px',borderLeft:'3px solid #7ec8e3',background:'rgba(100,160,255,0.04)'};
+      return {marginBottom:'14px'};
     if (q.is_weekly || q.repeat_type === 'weekly')
-      return {marginBottom:'14px',borderLeft:'3px solid #81c784',background:'rgba(100,180,140,0.04)'};
+      return {marginBottom:'14px'};
     return {marginBottom:'14px'};
   }
   function tierBadge(q) {
     if (!q.quest_tier || q.quest_tier < 2) return null;
-    return h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'rgba(212,136,78,0.18)',color:'var(--accent)',marginRight:'4px'}},'T'+q.quest_tier);
+    return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)',marginRight:'4px'}},'T'+q.quest_tier);
   }
 
   let content;
@@ -1296,14 +1589,14 @@ function renderQuests() {
     content = qs.length ? qs.map(q => {
       const progress = q.progress || [];
       const allDone = progress.length > 0 && progress.every(pr => Number(pr.current_count) >= Number(pr.required_qty));
-      return h('div',{class:'card',style:{...questCardStyle(q),border:allDone?'2px solid #ffd700':''}},h('div',{class:'card-body'},
+      return h('div',{class:'card',style:{...questCardStyle(q),border:allDone?'2px solid var(--btn-bg)':''}},h('div',{class:'card-body'},
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'10px'}},
           h('div',null,
             h('div',{style:{display:'flex',alignItems:'center',gap:'4px',marginBottom:'4px'}},
               repeatBadge(q), tierBadge(q),
-              h('span',{style:{fontSize:'17.6px',fontWeight:700}},q.title)
+              h('span',{style:{fontSize:'var(--f4)',fontWeight:700}},q.title)
             ),
-            h('div',{style:{fontSize:'14.3px',color:'var(--text-secondary)'}},q.description)
+            h('div',{style:{fontSize:'var(--f3)',color:'var(--text-secondary)'}},q.description)
           ),
           h('div',{style:{display:'flex',gap:'6px'}},
             allDone ? h('button',{class:'btn btn-primary btn-sm',style:{fontWeight:700},onClick:()=>claimQuest(q.id)},'✨ Claim!') : null,
@@ -1311,7 +1604,7 @@ function renderQuests() {
           )
         ),
         ...progress.map(pr=>h('div',{style:{marginBottom:'8px'}},
-          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'4px'}},
+          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'4px'}},
             h('span',null,pr.req_description || pr.fish_name || 'Requirement'),
             h('span',{style:{fontWeight:700,color:Number(pr.current_count)>=Number(pr.required_qty)?'var(--success)':''}},`${pr.current_count} / ${pr.required_qty}`)
           ),
@@ -1321,21 +1614,17 @@ function renderQuests() {
       ));
     }) : [emptyMsg('No active quests')];
   } else if (tab === 'available') {
-    const qs = state.quests.available || [];
-    content = qs.length ? qs.map(q => h('div',{class:'card',style:questCardStyle(q)},h('div',{class:'card-body'},
-      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}},
-        h('div',null,
-          h('div',{style:{display:'flex',alignItems:'center',gap:'4px',marginBottom:'4px'}},
-            repeatBadge(q), tierBadge(q),
-            h('span',{style:{fontSize:'17.6px',fontWeight:700}},q.title)
-          ),
-          h('div',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginTop:'2px'}},q.description),
-          h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'4px'}},`Requires Level ${q.min_level}`),
-          q.rewards ? h('div',{style:{display:'flex',gap:'6px',marginTop:'8px',flexWrap:'wrap'}},...(Array.isArray(q.rewards)?q.rewards:[]).map(r=>h('span',{class:'reward-tag success'},typeof r==='string'?r:r.description||'Reward'))) : null
-        ),
-        h('button',{class:'btn btn-primary btn-sm',onClick:()=>acceptQuest(q.id),...(state.player&&state.player.level<q.min_level?{disabled:'true'}:{})},'Accept')
-      )
-    ))) : [emptyMsg('No quests available at your level')];
+    const lvl = state.player ? state.player.level : 1;
+    const card = q => h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',gap:'8px',height:'100%'}},
+      h('h3',{class:'h3'},q.title),
+      h('p',{style:{color:'var(--text-secondary)',flex:1}},q.description),
+      q.rewards ? h('div',{style:{display:'flex',flexWrap:'wrap'}},...(Array.isArray(q.rewards)?q.rewards:[]).map(r=>h('span',{class:'reward-tag success'},typeof r==='string'?r:r.description||'Reward'))) : null,
+      h('div',null,h('button',{class:'btn btn-primary btn-sm',disabled:lvl<q.min_level,onClick:()=>acceptQuest(q.id)}, lvl<q.min_level?`Level ${q.min_level}`:'Accept'))));
+    const kind = q => q.is_daily||q.repeat_type==='daily' ? 0 : q.is_weekly||q.repeat_type==='weekly' ? 1 : 2;
+    content = availableQuests.length ? ['Today','This week','Any time'].map((name,i) => {
+      const qs = availableQuests.filter(q => kind(q) === i);
+      return qs.length ? h('section',{class:'water'},h('div',{class:'water-head'},h('h2',{class:'h2'},name)),h('div',{class:'card-grid'},...qs.map(card))) : null;
+    }) : [emptyMsg('No quests for you right now')];
   } else {
     const qs = state.quests.completed || [];
     content = qs.length ? [h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
@@ -1351,11 +1640,11 @@ function renderQuests() {
           (q.repeat_type && q.repeat_type !== 'none' && q.times_completed > 1)
             ? '×'+q.times_completed : '—'
         ),
-        h('td',{style:{color:'var(--text-muted)',fontSize:'13.2px'}},q.completed_at ? fmtTime(q.completed_at) : '—')
+        h('td',{style:{color:'var(--text-muted)',fontSize:'var(--f2)'}},q.completed_at ? fmtTime(q.completed_at) : '—')
       )))
     )))] : [emptyMsg('No completed quests yet')];
   }
-  return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Quest Log')),tabBar,...content);
+  return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Quests')),tabBar,...content);
 }
 
 // ═══════════════════════════════════════════════
@@ -1370,10 +1659,10 @@ function renderShop() {
   if (tab === 'bait') {
     const items = state.shop.bait || [];
     content = items.length ? h('div',{class:'card-grid'},...items.map(b=>h('div',{class:'card'},h('div',{class:'card-body'},
-      h('div',{style:{fontSize:'16.5px',fontWeight:700,marginBottom:'4px'}},b.name),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'12px'}},`${b.shop_quantity} per bundle`),
+      h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'4px'}},b.name),
+      h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'12px'}},`${b.shop_quantity} per bundle`),
       h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center'}},
-        h('span',{style:{fontSize:'19.8px',fontWeight:800,color:'var(--accent)'}},`${b.shop_price} pts`),
+        h('span',{style:{fontSize:'var(--f5)',fontWeight:800,color:'var(--accent)'}},`${b.shop_price} pts`),
         h('div',{style:{display:'flex',gap:'6px'}},
           h('button',{class:'btn btn-primary btn-sm',onClick:()=>buyBait(b.id,1)},'Buy x1'),
           h('button',{class:'btn btn-secondary btn-sm',onClick:()=>buyBait(b.id,5)},'Buy x5')))
@@ -1388,16 +1677,16 @@ function renderShop() {
       return h('div',{class:'card',style:{opacity:(!owned&&!levelOk)?'.5':'1'}},h('div',{class:'card-body'},
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
           h('div',null,
-            h('div',{style:{fontSize:'16.5px',fontWeight:700}},l.name),
-            h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},l.description||'')
+            h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},l.name),
+            h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginTop:'2px'}},l.description||'')
           ),
-          owned ? h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)'}},'OWNED') : null
+          owned ? h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)'}},'OWNED') : null
         ),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)',marginBottom:'10px'}},
+        h('div',{style:{fontSize:'var(--f2)',color:'var(--text-secondary)',marginBottom:'10px'}},
           l.weight_lb+'lb strength • Visibility: '+l.visibility+' • Lvl '+l.min_level+'+'),
         !owned
           ? h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center'}},
-              h('span',{style:{fontSize:'19.8px',fontWeight:800,color:'var(--accent)'}},l.cost_points+' pts'),
+              h('span',{style:{fontSize:'var(--f5)',fontWeight:800,color:'var(--accent)'}},l.cost_points+' pts'),
               h('button',{class:'btn btn-primary btn-sm',...((!affordable||!levelOk)?{disabled:true}:{}),onClick:()=>buyLine(l.id)},
                 !levelOk?'Requires Lvl '+l.min_level:!affordable?'Need '+l.cost_points+' pts':'Buy'))
           : null
@@ -1412,8 +1701,8 @@ function renderShop() {
       const owned = ownedIds.includes(r.id);
       return h('div',{class:'card',style:{opacity:locked?'.5':'1'}},h('div',{class:'card-body'},
         h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
-          h('div',null,h('div',{style:{fontSize:'17.6px',fontWeight:700}},r.name),h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},`Tier ${r.tier} — Requires Lvl ${r.min_level}`)),
-          owned ? h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)'}},'Owned') : null
+          h('div',null,h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},r.name),h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},`Tier ${r.tier} — Requires Lvl ${r.min_level}`)),
+          owned ? h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--success-soft)',color:'var(--success)'}},'Owned') : null
         ),
         h('div',{class:'rod-stats'},h('div',null,'Range: ',h('strong',null,r.cast_range+'m')),h('div',null,'Reel: ',h('strong',null,r.reel_speed+'x')),h('div',null,'Line: ',h('strong',null,r.line_strength+' str'))),
         !owned
@@ -1427,9 +1716,9 @@ function renderShop() {
     content = items.length ? h('div',{class:'card-grid'},...items.map(b=>{
       const locked = lvl < (b.min_level||1);
       return h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'16.5px',fontWeight:700,marginBottom:'4px'}},b.name),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'8px'}},b.description||''),
-        h('div',{style:{display:'flex',gap:'8px',fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'12px'}},
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'4px'}},b.name),
+        h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'8px'}},b.description||''),
+        h('div',{style:{display:'flex',gap:'8px',fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'12px'}},
           h('span',null,'⏱ '+b.duration_mins+'min'),
           h('span',null,'Lvl '+b.min_level+'+')
         ),
@@ -1445,7 +1734,7 @@ function renderShop() {
     content = txns.length ? h('div',{class:'card'},h('div',{style:{overflowX:'auto'}},h('table',null,
       h('thead',null,h('tr',null,...['When','Shop','Item','Action','Qty','Points'].map(x=>h('th',null,x)))),
       h('tbody',null,...txns.map(t=>h('tr',null,
-        h('td',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},t.created_at ? fmtTime(t.created_at) : '—'),
+        h('td',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},t.created_at ? fmtTime(t.created_at) : '—'),
         h('td',null,t.shop_name||'—'),
         h('td',{style:{fontWeight:600}},t.item_name),
         h('td',null,h('span',{style:{color:t.action==='buy'?'var(--danger)':'var(--success)',fontWeight:700}},t.action==='buy'?'Bought':'Sold')),
@@ -1455,7 +1744,7 @@ function renderShop() {
       )))
     ))) : emptyMsg('No transactions yet.');
   }
-  return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Shop'),h('span',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--accent)'}},`${pts.toLocaleString()} pts`)),tabBar,content);
+  return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Shop'),h('span',{style:{fontSize:'var(--f4)',fontWeight:700,color:'var(--accent)'}},`${pts.toLocaleString()} pts`)),tabBar,content);
 }
 
 // ═══════════════════════════════════════════════
@@ -1734,7 +2023,7 @@ function marketPlaces(locs) {
 }
 
 function renderMarket() {
-  const pts = p => h('span',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--accent)'}}, Number(p||0).toLocaleString() + ' pts');
+  const pts = p => h('span',{style:{fontSize:'var(--f4)',fontWeight:700,color:'var(--accent)'}}, Number(p||0).toLocaleString() + ' pts');
   const tabs = state.popup ? null : h('div',{class:'tab-bar'}, ...[['mine','My Market'],['browse','Browse']].map(([k,l]) =>
     h('button',{class:'tab-btn'+(!state.marketId && state.marketTab===k?' active':''),onClick:()=>marketTabTo(k)},l)));
   const page = (title, right, ...body) => h('div',{class:'fade-in'},
@@ -1773,7 +2062,7 @@ function renderMarket() {
     const dir = state.marketDir;
     if (!dir) return page('Market', null, loadingMsg());
     return page('Markets', null, dir.length ? h('div',{class:'card-grid'}, ...dir.map(m => h('div',{class:'card'}, h('div',{class:'card-body'},
-      h('div',{style:{fontSize:'16.5px',fontWeight:700}}, m.name),
+      h('div',{style:{fontSize:'var(--f4)',fontWeight:700}}, m.name),
       h('div',{style:marketMuted}, `${m.owner_name} · ${m.listing_count} listing${m.listing_count == 1 ? '' : 's'}`),
       marketPlaces(m.locations)))))
       : spotCard('No markets yet', h('div',{style:marketMuted},'Nobody has anything for sale right now.')));
@@ -1844,7 +2133,7 @@ function renderLeaderboards() {
     table = data.length ? h('table',null,
       h('thead',null,h('tr',null,...['#','Player','Species','Weight','Rarity'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...data.map((e,i)=>h('tr',null,
-        h('td',{style:{fontWeight:800,fontSize:'17.6px'}},String(medals(i))),
+        h('td',{style:{fontWeight:800,fontSize:'var(--f4)'}},String(medals(i))),
         h('td',{style:{fontWeight:600,color:state.player&&e.display_name===state.player.display_name?'var(--accent)':''}},e.display_name),
         h('td',null,e.fish_name||e.species_name||'—'),h('td',{style:{fontWeight:700}},e.weight+' lbs'),h('td',null,rarityBadge(e.rarity_name||'common'))
       )))) : null;
@@ -1853,7 +2142,7 @@ function renderLeaderboards() {
     table = data.length ? h('table',null,
       h('thead',null,h('tr',null,...['#','Player','Total Catches','Level'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...data.map((e,i)=>h('tr',null,
-        h('td',{style:{fontWeight:800,fontSize:'17.6px'}},String(medals(i))),h('td',{style:{fontWeight:600}},e.display_name),
+        h('td',{style:{fontWeight:800,fontSize:'var(--f4)'}},String(medals(i))),h('td',{style:{fontWeight:600}},e.display_name),
         h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},String(e.total_catches))),h('td',null,'Lvl '+e.level)
       )))) : null;
   } else {
@@ -1861,13 +2150,13 @@ function renderLeaderboards() {
     table = data.length ? h('table',null,
       h('thead',null,h('tr',null,...['#','Spot','Type','Level','Owner','Catches','Region'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...data.map((e,i)=>h('tr',null,
-        h('td',{style:{fontWeight:800,fontSize:'17.6px'}},String(medals(i))),
+        h('td',{style:{fontWeight:800,fontSize:'var(--f4)'}},String(medals(i))),
         h('td',{style:{fontWeight:600}},e.name),
         h('td',null,e.water_type),
         h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},'Lvl '+e.spot_level)),
         h('td',null,e.owner_name||'—'),
         h('td',null,String(e.total_catches||0)),
-        h('td',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},e.region_name||'—')
+        h('td',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},e.region_name||'—')
       )))) : null;
   }
   return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Leaderboards')),tabBar,
@@ -1875,39 +2164,19 @@ function renderLeaderboards() {
 }
 
 // ═══════════════════════════════════════════════
-// PAGE: JOURNAL
-// ═══════════════════════════════════════════════
-function renderJournal() {
-  const c = state.collection || { total_species:36, caught_species:0, completion_pct:0, species:[] };
-  const sp = c.species || [];
-  const unknownCount = Math.min(12, c.total_species - c.caught_species);
-  return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Fish Journal'),h('span',{style:{fontSize:'14.3px',color:'var(--text-secondary)'}},`${c.caught_species} / ${c.total_species} species (${c.completion_pct||0}%)`)),
-    h('div',{style:{marginBottom:'20px'}},progressBar(c.caught_species, c.total_species, 12, 'var(--accent)')),
-    h('div',{class:'card-grid',style:{gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))'}},
-      ...sp.map(s=>h('div',{class:'card'},h('div',{class:'card-body',style:{padding:'16px'}},
-        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'6px'}},h('span',{style:{fontSize:'15.4px',fontWeight:700}},s.name),rarityBadge(s.rarity_name||'common')),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)'}},'Caught: ',h('strong',null,s.times_caught+'x'),' — Best: ',h('strong',null,s.best_weight+' lbs'))
-      ))),
-      ...Array.from({length:unknownCount},()=>h('div',{class:'card journal-unknown'},h('div',{class:'card-body',style:{padding:'16px'}},h('div',{style:{fontSize:'15.4px',fontWeight:700,color:'var(--text-muted)'}},'???'),h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'Undiscovered species'))))
-    )
-  );
-}
-
-// ═══════════════════════════════════════════════
 // PAGE: CATCH LOG
 // ═══════════════════════════════════════════════
 function renderCatchLog() {
   const log = state.catchLog || [];
-  if (!log.length) return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Catch History')),emptyMsg('No catches recorded yet'));
+  if (!log.length) return h('div',{class:'fade-in'},h('div',{class:'section-header'},h('h2',{class:'section-title'},'Catch log')),emptyMsg('No catches recorded yet'));
   return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Catch History')),
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Catch log')),
     h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
       h('thead',null,h('tr',null,...['Species','Weight','Rarity','Spot','Bait','Date'].map(hd=>h('th',null,hd)))),
       h('tbody',null,...log.map(f=>h('tr',null,
         h('td',{style:{fontWeight:600}},f.species_name),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name||'common')),
         h('td',{style:{color:'var(--text-secondary)'}},f.spot_name||'—'),h('td',{style:{color:'var(--text-secondary)'}},f.bait_name||'—'),
-        h('td',{style:{color:'var(--text-muted)',fontSize:'13.2px'}},f.caught_at ? fmtTime(f.caught_at) : '—')
+        h('td',{style:{color:'var(--text-muted)',fontSize:'var(--f2)'}},f.caught_at ? fmtTime(f.caught_at) : '—')
       )))
     )))
   );
@@ -1919,12 +2188,12 @@ function renderCatchLog() {
 function renderMySpots() {
   return h('div',{class:'fade-in'},
     h('div',{class:'section-header'},
-      h('h2',{class:'section-title'},'My Fishing Spots'),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'2px'}},`${state.spotStats.used} of ${state.spotStats.limit} spots used`)
+      h('h2',{class:'section-title'},'My spots'),
+      h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginTop:'2px'}},`${state.spotStats.used} of ${state.spotStats.limit} spots used`)
     ),
     (state.mySpots||[]).length === 0
       ? h('div',{class:'card'},h('div',{class:'card-body'},
-          h('div',{style:{fontSize:'14.3px',color:'var(--text-muted)'}},'You haven\'t placed any spots yet. Rez a fishing spot object in-world to register it.')
+          h('div',{style:{fontSize:'var(--f3)',color:'var(--text-muted)'}},'You haven\'t placed any spots yet. Rez a fishing spot object in-world to register it.')
         ))
       : h('div',{style:{display:'flex',flexDirection:'column',gap:'12px'}},
           ...(state.mySpots||[]).map(s => {
@@ -1937,17 +2206,17 @@ function renderMySpots() {
                 h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'10px'}},
                   h('div',null,
                     h('div',{style:{display:'flex',alignItems:'center',gap:'8px',marginBottom:'4px'}},
-                      h('div',{style:{fontSize:'16.5px',fontWeight:700}},s.name),
-                      h('span',{style:{fontSize:'11px',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Lvl ${s.spot_level||1}`)
+                      h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},s.name),
+                      h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 7px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Lvl ${s.spot_level||1}`)
                     ),
-                    h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},`${s.water_type} — ${s.region_name || 'unknown region'}`),
-                    h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},`<${Math.round(s.pos_x)}, ${Math.round(s.pos_y)}, ${Math.round(s.pos_z)}>`)
+                    h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},`${s.water_type} — ${s.region_name || 'unknown region'}`),
+                    h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginTop:'2px'}},`<${Math.round(s.pos_x)}, ${Math.round(s.pos_y)}, ${Math.round(s.pos_z)}>`)
                   ),
-                  h('span',{style:{fontSize:'12.1px',fontWeight:700,padding:'3px 9px',borderRadius:'5px',background:s.is_active==1?'var(--success-soft)':'var(--danger-soft)',color:s.is_active==1?'var(--success)':'var(--danger)'}},s.is_active==1?'ACTIVE':'INACTIVE')
+                  h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'3px 9px',borderRadius:'5px',background:s.is_active==1?'var(--success-soft)':'var(--danger-soft)',color:s.is_active==1?'var(--success)':'var(--danger)'}},s.is_active==1?'ACTIVE':'INACTIVE')
                 ),
                 !s.is_system
                   ? h('div',{style:{marginBottom:'10px'}},
-                      h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'4px'}},
+                      h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'4px'}},
                         h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : null, lvlReady ? 'LEVEL UP READY' : `XP: ${xp} / ${xpNext}`),
                         h('span',null,`${xpPct}%`)
                       ),
@@ -1974,26 +2243,26 @@ function renderMySpots() {
 // PAGE: ONE FISHING SPOT (opened by clicking the spot in-world)
 // ═══════════════════════════════════════════════
 function spotBadge(text, fg, bg) {
-  return h('span',{style:{fontSize:'12.1px',fontWeight:700,padding:'3px 9px',borderRadius:'5px',background:bg,color:fg}},text);
+  return h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'3px 9px',borderRadius:'5px',background:bg,color:fg}},text);
 }
 function spotCard(title, ...body) {
   return h('div',{class:'card',style:{marginTop:'14px'}},h('div',{class:'card-body'},
-    h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'12px'}},title), ...body));
+    h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'12px'}},title), ...body));
 }
 function minsLeft(m) { m = Math.max(0, parseInt(m,10)||0); return m >= 60 ? `${Math.floor(m/60)}h ${m%60}m` : `${m}m`; }
 
 function renderSpot() {
   if (state.spotError) return h('div',{class:'fade-in'},
     h('div',{class:'card'},h('div',{class:'card-body'},
-      h('div',{style:{fontSize:'16.5px',fontWeight:700,marginBottom:'6px'}},'Fishing spot'),
-      h('div',{style:{fontSize:'14.3px',color:'var(--text-muted)'}},state.spotError))));
+      h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'6px'}},'Fishing spot'),
+      h('div',{style:{fontSize:'var(--f3)',color:'var(--text-muted)'}},state.spotError))));
   const d = state.spotDetail;
   if (!d) return loadingMsg();
   const s = d.spot, st = d.stats || {};
   const isSys = s.is_system == 1, archived = s.archived == 1, active = s.is_active == 1, pub = s.is_public == 1;
   const lvlReady = s.spot_level_ready == 1;
   const xp = parseInt(s.spot_xp,10)||0, xpNext = parseInt(s.spot_xp_to_next,10)||100;
-  const muted = {fontSize:'13.2px',color:'var(--text-muted)'};
+  const muted = {fontSize:'var(--f2)',color:'var(--text-muted)'};
   const pos = `${Math.round(s.pos_x)}, ${Math.round(s.pos_y)}, ${Math.round(s.pos_z)}`;
   const hop = s.hop_gateway && s.region_name
     ? `hop://${s.hop_gateway}/${encodeURIComponent(s.region_name)}/${Math.round(s.pos_x)}/${Math.round(s.pos_y)}/${Math.round(s.pos_z)}` : null;
@@ -2004,7 +2273,7 @@ function renderSpot() {
     h('div',null,
       h('div',{style:{display:'flex',alignItems:'center',gap:'8px',flexWrap:'wrap'}},
         h('h2',{class:'section-title'},s.name),
-        h('span',{style:{fontSize:'12.1px',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Lvl ${s.spot_level||1}`)
+        h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Lvl ${s.spot_level||1}`)
       ),
       h('div',{style:Object.assign({marginTop:'3px'},muted)},
         `${cap(s.water_type)} · ${isSys ? 'System spot' : 'Owned by ' + (s.owner_name || 'someone')}${d.is_owner ? ' (you)' : ''}`)
@@ -2032,7 +2301,7 @@ function renderSpot() {
     isSys
       ? h('div',{style:muted},'System spots don\'t level up.')
       : h('div',null,
-          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'13.2px',marginBottom:'5px'}},
+          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f2)',marginBottom:'5px'}},
             h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : {style:{color:'var(--text-secondary)'}},
               lvlReady ? 'Ready to level up!' : `XP ${xp.toLocaleString()} / ${xpNext.toLocaleString()}`),
             h('span',{style:muted},`${Math.min(100,Math.round(xp/Math.max(1,xpNext)*100))}%`)
@@ -2064,11 +2333,11 @@ function renderSpot() {
     buffs.length
       ? h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
           ...buffs.map(b => h('div',null,
-            h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'14.3px'}},
+            h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f3)'}},
               h('span',{style:{fontWeight:600}},b.buff_name),
               h('span',{style:muted},`${minsLeft(b.mins_remaining)} left`)),
             progressBar(b.mins_remaining, b.max_mins||120, 5, 'var(--info)'),
-            b.activated_by ? h('div',{style:Object.assign({marginTop:'2px',fontSize:'12.1px'},muted)},`by ${b.activated_by}`) : null
+            b.activated_by ? h('div',{style:Object.assign({marginTop:'2px',fontSize:'var(--f1)'},muted)},`by ${b.activated_by}`) : null
           )))
       : h('div',{style:muted},'No buffs active.'),
     !archived && active
@@ -2087,7 +2356,7 @@ function renderSpot() {
   const myFishCard = spotCard(`You have caught these fish here (${caughtN} of ${mine.length})`,
     mine.length
       ? h('div',{style:{display:'flex',flexDirection:'column',gap:'6px'}},
-          ...mine.map(f => h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',fontSize:'14.3px',
+          ...mine.map(f => h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',fontSize:'var(--f3)',
               padding:'6px 0',borderBottom:'1px solid var(--border-light)',opacity:f.caught?'1':'.55'}},
             h('span',{style:{display:'flex',alignItems:'center',gap:'8px'}},
               h('span',{style:{fontWeight:600}}, f.caught ? f.name : '??'),
@@ -2116,7 +2385,7 @@ function renderSpot() {
     junk.length
       ? h('div',{style:{display:'flex',flexDirection:'column',gap:'6px'}},
           ...junk.map(j => h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px'}},
-            h('span',{style:{fontSize:'14.3px'}},j.item_name,' ',rarityBadge(String(j.rarity_label||'common').toLowerCase())),
+            h('span',{style:{fontSize:'var(--f3)'}},j.item_name,' ',rarityBadge(String(j.rarity_label||'common').toLowerCase())),
             d.can_manage && !archived ? h('button',{class:'btn btn-secondary btn-sm',onClick:()=>spotRemoveJunk(j.id)},'Remove') : null)))
       : h('div',{style:muted},'No junk items here.'),
     d.can_manage && !archived
@@ -2167,55 +2436,47 @@ function renderSettings() {
   const p = state.player || {};
   const titles = state.titles || [];
   return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Settings')),
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Account')),
     state.recoveryMode ? h('div',{class:'card',style:{maxWidth:'500px',marginBottom:'18px',borderLeft:'3px solid var(--accent)'}},h('div',{class:'card-body'},
       h('div',{style:{fontWeight:700,marginBottom:'6px'}},'You logged in with a recovery link'),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'10px'}},'Set a new password now. For the next 15 minutes you can do it without the old one.'),
+      h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'10px'}},'Set a new password now. For the next 15 minutes you can do it without the old one.'),
       h('button',{class:'btn btn-primary btn-sm',onClick:changePassword},'Set a new password')
     )) : null,
-    h('div',{style:{display:'grid',gap:'18px',maxWidth:'500px'}},
-      h('div',{class:'card theme-card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Appearance'),
-        h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center'}},
-          h('div',null,h('div',{style:{fontSize:'14.3px',fontWeight:600}},'Theme'),h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'Switch between light and dark mode')),
-          h('button',{class:'theme-switch',style:{background:state.theme==='dark'?'var(--accent)':'var(--bg-badge)'},onClick:toggleTheme},
-            h('div',{class:'knob',style:{left:state.theme==='dark'?'29px':'3px'},html:state.theme==='dark'?'🌙':'☀️'}))
-        )
-      )),
+    h('div',{style:{display:'grid',gap:'18px',maxWidth:'640px'}},
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Account'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Account'),
         equipRow('Username', p.username || p.display_name || '—'),
         equipRow('Member since', p.created_at ? fmtDay(p.created_at) : '—'),
         h('div',{style:{borderTop:'1px solid var(--border-light)',paddingTop:'12px',marginTop:'12px'}},
           h('button',{class:'btn btn-secondary btn-sm',onClick:changePassword},'Change Password'))
       )),
       titles.length > 0 ? h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Active Title'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Active Title'),
         h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}},...titles.map(t=>
           h('button',{class:'btn btn-sm '+(t.is_active?'btn-primary':'btn-secondary'),onClick:()=>activateTitle(t.id)},t.title)
         ))
       )) : null,
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Pair HUD'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'12px'}},'Enter the 6-digit code shown on your in-world HUD to pair it.'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Pair HUD'),
+        h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'12px'}},'Enter the 6-digit code shown on your in-world HUD to pair it.'),
         h('div',{style:{display:'flex',gap:'8px'}},
           h('input',{class:'input',placeholder:'XXX-XXX',style:{flex:'1',letterSpacing:'2px',textAlign:'center',fontWeight:700},value:state.pairingCode,onInput:e=>{state.pairingCode=e.target.value;}}),
           h('button',{class:'btn btn-primary btn-md',onClick:pairHud},'Pair')
         )
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'8px'}},'Linked Avatars'),
-        h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'12px'}},
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'8px'}},'Linked Avatars'),
+        h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'12px'}},
           'Avatars that play on this account. To add one (for example your avatar on another grid), wear the HUD on it and open its pairing link while logged in here.'),
         (state.linkedAvatars||[]).length === 0
-          ? h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'Loading…')
+          ? h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},'Loading…')
           : h('div',{style:{display:'flex',flexDirection:'column',gap:'8px'}},
               ...(state.linkedAvatars||[]).map(a=>
                 h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'8px',padding:'10px 12px',background:'var(--bg-input)',borderRadius:'8px'}},
                   h('div',{style:{minWidth:0}},
-                    h('div',{style:{fontSize:'14.3px',fontWeight:600}},(a.avatar_name||'Avatar')+(a.is_primary==1?'  ·  primary':'')),
-                    h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},(a.grid_nickname||a.grid_identity||'grid unknown')+' — last used '+(a.last_used_at?fmtTime(a.last_used_at):'never')),
-                    h('div',{style:{fontSize:'11px',color:'var(--text-muted)',fontFamily:'monospace',wordBreak:'break-all'}},a.uuid)
+                    h('div',{style:{fontSize:'var(--f3)',fontWeight:600}},(a.avatar_name||'Avatar')+(a.is_primary==1?'  ·  primary':'')),
+                    h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},(a.grid_nickname||a.grid_identity||'grid unknown')+' — last used '+(a.last_used_at?fmtTime(a.last_used_at):'never')),
+                    h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',fontFamily:'monospace',wordBreak:'break-all'}},a.uuid)
                   ),
                   (state.linkedAvatars||[]).length > 1 ? h('button',{class:'btn btn-secondary btn-sm',onClick:()=>unlinkAvatar(a.uuid, a.avatar_name)},'Remove') : null
                 )
@@ -2223,17 +2484,17 @@ function renderSettings() {
             )
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Paired Devices'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Paired Devices'),
         (state.pairedDevices||[]).filter(d=>d.is_active==1).length === 0
-          ? h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'No devices paired yet.')
+          ? h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},'No devices paired yet.')
           : h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
               ...(state.pairedDevices||[]).filter(d=>d.is_active==1).map(d=>
                 h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 12px',background:'var(--bg-input)',borderRadius:'8px'}},
                   h('div',null,
-                    h('div',{style:{fontSize:'14.3px',fontWeight:600}}, (d.grid_name ? d.grid_name + ' ' : '') + (d.device_name || 'HUD')),
-                    (()=>{ const av=(state.linkedAvatars||[]).find(a=>a.uuid===d.avatar_uuid); return av ? h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},'Avatar: '+(av.avatar_name||av.uuid)) : null; })(),
-                    h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},'Last used: '+(d.last_used ? fmtTime(d.last_used) : 'never')),
-                    h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)'}},'HUD version: '+(d.hud_version || 'older HUD (before versions)'))
+                    h('div',{style:{fontSize:'var(--f3)',fontWeight:600}}, (d.grid_name ? d.grid_name + ' ' : '') + (d.device_name || 'HUD')),
+                    (()=>{ const av=(state.linkedAvatars||[]).find(a=>a.uuid===d.avatar_uuid); return av ? h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'Avatar: '+(av.avatar_name||av.uuid)) : null; })(),
+                    h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'Last used: '+(d.last_used ? fmtTime(d.last_used) : 'never')),
+                    h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'HUD version: '+(d.hud_version || 'older HUD (before versions)'))
                   ),
                   h('button',{class:'btn btn-danger btn-sm',onClick:()=>revokeDevice(d.id)},'Revoke')
                 )
@@ -2241,20 +2502,20 @@ function renderSettings() {
             )
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'8px'}},'Pairing Activity'),
-        h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'12px'}},
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'8px'}},'Pairing Activity'),
+        h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'12px'}},
           'Recent attempts to pair a HUD to this account. Helps you spot unauthorized access.'),
         (state.pairAttempts||[]).length === 0
-          ? h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},'No pairing activity yet.')
+          ? h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},'No pairing activity yet.')
           : h('div',{style:{display:'flex',flexDirection:'column',gap:'6px',maxHeight:'320px',overflowY:'auto'}},
               ...(state.pairAttempts||[]).slice(0,20).map(a=>
-                h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 10px',background:'var(--bg-input)',borderRadius:'6px',fontSize:'12.1px'}},
+                h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 10px',background:'var(--bg-input)',borderRadius:'6px',fontSize:'var(--f1)'}},
                   h('div',null,
                     h('div',{style:{fontWeight:600}},
                       (a.avatar_name || a.attempted_uuid.substring(0,8)+'…') +
                       (a.grid_name ? ' on ' + a.grid_name : '')
                     ),
-                    h('div',{style:{color:'var(--text-muted)',fontSize:'11px'}},fmtTime(a.attempted_at))
+                    h('div',{style:{color:'var(--text-muted)',fontSize:'var(--f1)'}},fmtTime(a.attempted_at))
                   ),
                   h('span',{style:{color:a.succeeded==1?'var(--success)':'var(--text-muted)',fontWeight:600}},
                     a.succeeded==1 ? '✓ paired' : '— attempted'
@@ -2264,13 +2525,13 @@ function renderSettings() {
             )
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'8px'}},'Tutorial'),
-        h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginBottom:'12px'}},
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'8px'}},'Tutorial'),
+        h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'12px'}},
           'Restart the in-world tutorial walkthrough. After clicking, touch your HUD to begin again.'),
         h('button',{class:'btn btn-secondary',onClick:restartTutorial},'Restart Tutorial')
       )),
       h('div',{class:'card'},h('div',{class:'card-body'},
-        h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'14px'}},'Session'),
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700,marginBottom:'14px'}},'Session'),
         h('button',{class:'btn btn-danger btn-sm',onClick:doLogout},'Log Out')
       ))
     )
@@ -2297,382 +2558,28 @@ function renderChangelog() {
   const card = (...c) => h('div',{class:'card',style:{maxWidth:'760px',marginBottom:'12px'}},h('div',{class:'card-body'},...c));
 
   return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Change Log')),
-    h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',margin:'-4px 0 12px',maxWidth:'760px'}},
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Change log')),
+    h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',margin:'-4px 0 12px',maxWidth:'760px'}},
       'Updates to the HUD and the website. Entries in ', h('strong',null,'bold'), ' are new since your last visit.'),
-    isAdmin ? card(h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)'}},
+    isAdmin ? card(h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},
       '🛡️ Admin view: tick ', h('strong',null,'Published'), ' to show an entry to players. New entries start hidden. ',
       h('span',{id:'cl-hidden-count',style:{fontWeight:700,color:'var(--text-primary)'}},String(hidden)), ' hidden.')) : null,
-    entries.length === 0 ? card(h('div',{style:{color:'var(--text-muted)',fontSize:'14.3px'}},'No updates posted yet.')) :
+    entries.length === 0 ? card(h('div',{style:{color:'var(--text-muted)',fontSize:'var(--f3)'}},'No updates posted yet.')) :
     card(...byDate.map((day, di) => h('section',{style:{marginTop: di ? '18px' : '0'}},
-      h('h3',{style:{fontSize:'12.1px',textTransform:'uppercase',letterSpacing:'.06em',color:'var(--text-muted)',margin:'0 0 6px',fontWeight:600}},
+      h('h3',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',margin:'0 0 6px',fontWeight:600}},
         fmtDay(day.date + ' 12:00:00')),
       ...day.items.map((e, i) => {
         const [label, color] = typeStyle[e.type] || [e.type, 'var(--text-muted)'];
         return h('div',{class:'cl-item',style:{display:'flex',gap:'10px',alignItems:'flex-start',padding:'8px 0',
             borderTop: i ? '1px solid var(--border)' : '0', opacity: e.published ? '1' : '0.5'}},
-          h('span',{style:{flex:'0 0 auto',minWidth:'70px',textAlign:'center',fontSize:'11px',fontWeight:700,textTransform:'uppercase',
+          h('span',{style:{flex:'0 0 auto',minWidth:'70px',textAlign:'center',fontSize:'var(--f1)',fontWeight:700,textTransform:'uppercase',
             padding:'2px 8px',borderRadius:'999px',border:'1px solid ' + color,color}},label),
-          h('span',{style:{flex:'1 1 auto',minWidth:0,fontSize:'14.3px',lineHeight:'1.55',fontWeight:e.unseen?700:400}},e.text),
-          isAdmin ? h('label',{style:{flex:'0 0 auto',display:'flex',alignItems:'center',gap:'6px',fontSize:'12.1px',whiteSpace:'nowrap',cursor:'pointer'}},
+          h('span',{style:{flex:'1 1 auto',minWidth:0,fontSize:'var(--f3)',lineHeight:'1.55',fontWeight:e.unseen?700:400}},e.text),
+          isAdmin ? h('label',{style:{flex:'0 0 auto',display:'flex',alignItems:'center',gap:'6px',fontSize:'var(--f1)',whiteSpace:'nowrap',cursor:'pointer'}},
             h('input',{type:'checkbox',checked:!!e.published,onChange:ev=>setChangelogPublished(e.id, ev.target)}),'Published') : null
         );
       })
     )))
-  );
-}
-
-// ═══════════════════════════════════════════════
-// PAGE: HELP & TUTORIAL
-// ═══════════════════════════════════════════════
-function renderHelp() {
-  const faqs = state.faqs || [];
-
-  function section(icon, title, ...content) {
-    return h('div',{class:'card',style:{marginBottom:'16px'}},h('div',{class:'card-body'},
-      h('div',{style:{display:'flex',gap:'12px',alignItems:'flex-start'}},
-        h('div',{style:{fontSize:'35.2px',flexShrink:0,lineHeight:1}},icon),
-        h('div',{style:{flex:1}},
-          h('h3',{style:{fontSize:'17.6px',fontWeight:700,marginBottom:'8px'}},title),
-          ...content
-        )
-      )
-    ));
-  }
-
-  function tip(text) {
-    return h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)',marginBottom:'6px',paddingLeft:'12px',borderLeft:'2px solid var(--accent)'}},text);
-  }
-
-  function controlRow(key, action) {
-    return h('div',{style:{display:'flex',justifyContent:'space-between',padding:'6px 0',borderBottom:'1px solid var(--border-light)'}},
-      h('div',null,h('span',{style:{background:'var(--bg-badge)',padding:'3px 10px',borderRadius:'4px',fontSize:'13.2px',fontWeight:700,fontFamily:'monospace',color:'var(--accent)'}},key)),
-      h('span',{style:{fontSize:'13.2px',color:'var(--text-secondary)'}},action)
-    );
-  }
-
-  function badge(color, text) {
-    return h('span',{style:{background:color,color:'#fff',padding:'2px 8px',borderRadius:'4px',fontSize:'12.1px',fontWeight:700,marginRight:'6px'}},text);
-  }
-
-  return h('div',{class:'fade-in'},
-    h('div',{class:'section-header'},h('h2',{class:'section-title'},'Help & Guide')),
-    h('p',{style:{color:'var(--text-muted)',fontSize:'14.3px',marginBottom:'20px'}},'Everything you need to know to get started and master OSFishing.'),
-
-    // ── GETTING STARTED ──
-    section('🎣', 'Getting Started',
-      tip('1. Get a Fishing HUD from a kiosk in-world and attach it'),
-      tip('2. The HUD will tell you to register an account on this website — click the link it offers'),
-      tip('3. Create your account (separate username/password — never reuse your grid password)'),
-      tip('4. Touch your HUD again — it offers a one-click pair link. Click it; pairing is automatic'),
-      tip('5. The HUD asks "Start tutorial?" — if you say yes, it walks you through everything step by step'),
-      tip('6. The tutorial covers quests, equipping bait, finding spots, casting, reeling, and selling fish'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '💡 You can replay the tutorial any time from Settings → Restart Tutorial, or by saying /tutorial in chat with the HUD attached.'
-      )
-    ),
-
-    // ── HUD OVERVIEW ──
-    section('🎮', 'Your HUD',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'The HUD has five buttons across the bottom and three status bars on top.'),
-      h('div',{style:{marginBottom:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Buttons (left to right)'),
-        controlRow('Tackle ⚓', 'Equip rods, lines, and bait'),
-        controlRow('Fish 🐟', 'View your fish inventory'),
-        controlRow('Play ▶', 'Start fishing (when near a spot with bait equipped)'),
-        controlRow('Quests 📋', 'Browse and accept quests'),
-        controlRow('Shop 🛒', 'Buy and sell items')
-      ),
-      h('div',null,
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Status bars'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          'Only the relevant bar is visible at any given time:', h('br'),
-          '• ', h('strong',null,'XP bar'), ' (default) — shows progress to next level', h('br'),
-          '• ', h('strong',null,'Power bar'), ' (charging cast) — hold E or PgUp to charge', h('br'),
-          '• ', h('strong',null,'Tension bar'), ' (fighting fish) — keeps the line from snapping'
-        ])
-      )
-    ),
-
-    // ── PAIRING & ACCOUNT ──
-    section('🔐', 'Account & Pairing',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Your HUD pairs to your account once per grid.'),
-      tip('Pair from any approved grid — your HUD remembers each grid you\'ve paired on'),
-      tip('Re-visit a grid you\'ve paired on before? Just attach the HUD — it logs in automatically'),
-      tip('Manual pairing code is always available as a fallback if the auto-pair link doesn\'t work'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '🔍 You can see all paired devices and pairing activity in Settings.'
-      )
-    ),
-
-    section('🎮', 'Controls',
-      h('div',{style:{marginBottom:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Casting'),
-        controlRow('Page Up / E', 'Hold to charge cast power — longer hold = further cast (+10% max fish weight at full power)'),
-        controlRow('Release', 'Cast the line')
-      ),
-      h('div',{style:{marginBottom:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Hooking'),
-        controlRow('Page Down / C', 'Set the hook when you see BITE!')
-      ),
-      h('div',{style:{marginBottom:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Fighting a Fish'),
-        controlRow('Page Down / C', 'Hold to reel in'),
-        controlRow('Page Up / E', 'Let line out — reduces tension, fish stays put'),
-        controlRow('← / A', 'Pull left (counter fish rushing right)'),
-        controlRow('→ / D', 'Pull right (counter fish rushing left)')
-      ),
-      h('div',{style:{marginBottom:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Junk Fights'),
-        controlRow('Page Down / C', 'Reel in — tension builds fast, watch the bar!'),
-        controlRow('Page Up / E', 'Let line out — relieves tension, item stays put'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'6px',fontStyle:'italic'}},'Junk has no fight states — it\'s pure dead weight. Reel and release to manage tension.')
-      ),
-      h('div',null,
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--accent)',marginBottom:'8px',textTransform:'uppercase',letterSpacing:'1px'}},'Waiting'),
-        controlRow('Page Down / C', 'Reel in your line (cancel cast)')
-      )
-    ),
-
-    // ── FISH STATES ──
-    section('🐟', 'Reading the Fight',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'10px'}},'Fish cycle through four states. Watch the HUD display and react accordingly.'),
-      h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'10px'}},
-        h('div',{style:{background:'var(--bg-input)',padding:'10px',borderRadius:'8px'}},
-          h('div',{style:{fontSize:'14.3px',fontWeight:700,color:'var(--success)'}},'EXHAUSTED'),
-          h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},'Reel hard! Best chance to gain distance.')
-        ),
-        h('div',{style:{background:'var(--bg-input)',padding:'10px',borderRadius:'8px'}},
-          h('div',{style:{fontSize:'14.3px',fontWeight:700,color:'var(--danger)'}},'STRUGGLING'),
-          h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},'Stop reeling! Tension spikes fast.')
-        ),
-        h('div',{style:{background:'var(--bg-input)',padding:'10px',borderRadius:'8px'}},
-          h('div',{style:{fontSize:'14.3px',fontWeight:700,color:'#7ec8e3'}},'RUSHING LEFT'),
-          h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},'Pull RIGHT to counter and tire it out.')
-        ),
-        h('div',{style:{background:'var(--bg-input)',padding:'10px',borderRadius:'8px'}},
-          h('div',{style:{fontSize:'14.3px',fontWeight:700,color:'#7ec8e3'}},'RUSHING RIGHT'),
-          h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',marginTop:'2px'}},'Pull LEFT to counter and tire it out.')
-        )
-      ),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',fontStyle:'italic'}},'Watch the bobber too — it moves in the direction the fish is pulling.')
-    ),
-
-    // ── LINE & BAIT ──
-    section('🧵', 'Line & Bait Strategy',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Matching your gear to the water type dramatically increases your catch rate.'),
-      tip('Heavy lines are strong but visible — small fish will see them and refuse to bite'),
-      tip('Light lines are stealthy but snap easily on large fish — check the tension bar'),
-      tip('Each fish species has favourite bait — check affinities on the Fish page'),
-      tip('Longer casts give heavier fish — up to +10% weight at maximum cast distance'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '💡 Use Twine or Thin Mono in ponds, Standard Mono in rivers, Braided Nylon+ in lakes, Heavy Braid or better in the ocean.'
-      ),
-      h('div',{style:{marginTop:'10px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--text-secondary)',marginBottom:'6px'}},'Line Strength Caps:'),
-        h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          'Twine (2.5 lb) → Thin Mono (3 lb) → Standard Mono (6 lb) → Braided Nylon (12 lb)',
-          h('br'), 'Heavy Braid (25 lb) → Deep Sea Cable (50 lb) → Titanium Leader (100 lb)'
-        ])
-      )
-    ),
-
-    // ── JUNK FISHING ──
-    section('🎁', 'Junk Fishing',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Fishing spots can contain physical objects hidden in the water — fish them up and keep them!'),
-      tip('Some spots have junk items registered — you may hook one instead of a fish'),
-      tip('Junk fights are different: no fish states, just dead weight. Reel carefully and manage tension'),
-      tip('Heavier junk in deeper water needs much stronger line — ocean junk can snap anything lighter than Heavy Braid'),
-      tip('The Magnet bait (Level 8) gives +30% junk chance and almost never catches fish'),
-      tip('Treasure Scent buff adds +50% junk chance on top of your base rate'),
-      tip('Long-press a fishing spot to see what junk items it contains and their rarity'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '⚠️ Only the Magnet bait is lost when your line breaks — regular bait is always safe.'
-      )
-    ),
-
-    // ── GATHERING BAIT ──
-    section('🪱', 'Gathering Bait',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Find bait gather points around the world and sit to collect free bait.'),
-      tip('Sit on a gather point to start — bait appears every 10-30 seconds'),
-      tip('Each spot has limited stock — it replenishes automatically over time'),
-      tip('You can also buy bait from in-world shops or the Shop page (limited to 20/day on the web)'),
-      tip('Magnets are always available in the web shop — no daily limit')
-    ),
-
-    // ── BUTCHERING ──
-    state.craftingOn ? section('🔪', 'Prep Table',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Sit at a prep table with your HUD on to chop fish into parts and mix parts into baits and buffs.'),
-      tip('Every fish gives Fish Chunks and one part: oil, scales, bones or roe'),
-      tip('Parts are Plain, Fine or Prime. Rarer fish give better ones, and a big fish for its kind gives one grade better'),
-      tip('Other parts turn up while you fish and gather bait'),
-      tip('Put one part in each slot and press Make. A mix you got right stays in your recipes; a wrong one turns into Mush'),
-      state.marketsOn ? tip('Fish parts can\'t be sold, but fish can. Need Prime Fish Oil? Buy the right fish') : null
-    ) : section('🔪', 'Butchering & Crafting',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Sit at a Butchering Table to break down your catch into useful materials.'),
-      tip('Butchering fish produces Fish Chunks — great bait for predator fish'),
-      tip('Rare fish occasionally yield special baits: Shimmering Minnow, River Pearl, Deep Lake Grub, or Abyssal Eye — each attracts legendary fish of that water type'),
-      h('div',{style:{marginTop:'8px',marginBottom:'8px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--text-secondary)',marginBottom:'6px'}},'Crafting (Level 5+):'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          badge('#d4884e','Chum Bucket'), '2× rare fish → +25% bite chance on a spot',
-          h('br'),
-          badge('#d4884e','Lucky Lure Oil'), '1× legendary fish → +15% rare fish chance on a spot'
-        ])
-      ),
-      tip('Craft items from the "Craft Item" option when sitting at the Butchering Table')
-    ),
-
-    // ── BUFFS ──
-    section('✨', 'Spot Buffs',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Activate buff items on fishing spots to boost everyone fishing there.'),
-      h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'2',marginBottom:'8px'}},[
-        badge('#d4884e','Chum Bucket'), '+25% bite chance — craft at butchering table', h('br'),
-        badge('#d4884e','Lucky Lure Oil'), '+15% rarity boost — craft at butchering table', h('br'),
-        badge('#66bb6a','Growth Tonic'), '+20% fish weight — quest reward (Lvl 4+)', h('br'),
-        badge('#66bb6a','Angler\'s Blessing'), '+25% XP — quest reward (Lvl 4+)', h('br'),
-        badge('#66bb6a','Treasure Scent'), '+50% junk chance — quest reward (Lvl 4+)', h('br'),
-        badge('#7ec8e3','Calm Waters'), '-20% fight difficulty — buy from shop (Lvl 3+)', h('br'),
-        badge('#7ec8e3','Bait Saver'), '25% chance bait not consumed — shop (Lvl 3+)', h('br'),
-        badge('#ffd700','Double Hook'), '30% double catch — admin reward only', h('br'),
-        badge('#ffd700','Golden Hour'), '+10% everything — admin reward only'
-      ]),
-      tip('Long-press any fishing spot and select "Use Buff" to activate an item from your inventory'),
-      tip('Same buff type stacks duration (up to 2 hours max per type)'),
-      tip('All buff types can be active simultaneously — stack them for maximum effect'),
-      tip('Anyone can buff any spot — share the love!')
-    ),
-
-    // ── QUESTS ──
-    section('📋', 'Quests',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Complete quests for bonus rewards including buff items, points, and XP.'),
-      tip('One-time quests unlock as you level up — check the Quests page'),
-      tip('Daily quests reset at midnight — complete them every day for bonus rewards'),
-      tip('Weekly quests reset every Monday — bigger challenges, bigger rewards'),
-      tip('Quest progress tracks automatically as you fish and gather — just claim when complete'),
-      h('div',{style:{marginTop:'8px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--text-secondary)',marginBottom:'6px'}},'Daily Quest Rewards (Lvl 4+):'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          '• Rare Haul (3 rare fish) → Growth Tonic', h('br'),
-          '• Bait Collector (20 gathered bait) → Angler\'s Blessing', h('br'),
-          '• Big Fish Day (fish over 5 lbs) → Treasure Scent'
-        ])
-      )
-    ),
-
-    // ── FISHING SPOTS ──
-    section('📍', 'Fishing Spots',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Place your own fishing spots in the world and manage them from the spot menu.'),
-      tip('Rez a Fishing Spot prim and touch it to begin the setup wizard'),
-      tip('Choose water type (unlocked by level), name, visibility (public/private), and whether to activate it'),
-      tip('Your spot limit increases with your level'),
-      tip('Spots remember their setup across region restarts using LinksetData'),
-      tip('Short tap a spot = refresh display and ping nearby HUDs'),
-      tip('Long press (3 seconds) a spot = open menu'),
-      h('div',{style:{marginTop:'8px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--text-secondary)',marginBottom:'6px'}},'Owner Menu:'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          '• Use Buff — activate a buff item from your inventory', h('br'),
-          '• Add Junk — register an object from the prim\'s inventory as fishable loot', h('br'),
-          '• Edit — rename, activate/deactivate, set public/private, delete'
-        ])
-      ),
-      h('div',{style:{marginTop:'8px'}},
-        h('div',{style:{fontSize:'13.2px',fontWeight:700,color:'var(--text-secondary)',marginBottom:'6px'}},'Water Type Requirements:'),
-        h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',lineHeight:'1.8'}},[
-          '🟢 Pond — Level 1  ', h('br'),
-          '🔵 River — Level 3  ', h('br'),
-          '🔷 Lake — Level 5  ', h('br'),
-          '🌊 Ocean — Level 10'
-        ])
-      )
-    ),
-
-    // ── SHOPS ──
-    section('🏪', 'Bait Shops',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Buy and sell bait at in-world shops or on the web portal Shop page.'),
-      tip('Web shop: limited to 20 bait purchases per day (Magnets are always available)'),
-      tip('In-world vendors: no daily limit — buy or sell any quantity, touch to open menu'),
-      tip('Sell bait back to shops for half the buy price to earn fishing points'),
-      tip('System shops auto-restock 10 units per hour up to their maximum'),
-      tip('Player-owned shops don\'t auto-restock — stock grows from player sell-backs'),
-      tip('Check the Grid Map page to find shops in each region')
-    ),
-
-    // ── LEVELING ──
-    section('⭐', 'Leveling & Progression',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Earn XP from every catch, junk haul, and line break. Higher levels unlock more of the game.'),
-      tip('Rarer fish give significantly more XP — chase epics and legendaries for fast progression'),
-      tip('Heavier fish give bonus XP — cast distance matters, longer casts can yield heavier fish'),
-      tip('Junk items give XP scaled by water type — ocean junk gives the most'),
-      tip('Even line breaks give a small XP reward for the effort'),
-      tip('The XP curve steepens sharply after level 10 — stock up on rare bait and buffs'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '💡 Stack Angler\'s Blessing buff at a buffed spot with rare bait for the fastest XP gains.'
-      )
-    ),
-
-    // ── MULTI-GRID ──
-    section('🌐', 'Multi-Grid Support',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'OSFishing supports playing across multiple OpenSim grids with one account.'),
-      tip('Set your home grid from the Map page — it loads first when you visit the Map'),
-      tip('Each grid you pair on stores its own pairing token — no need to re-pair when revisiting'),
-      tip('Public fishing spots from approved grids appear on the Map'),
-      tip('Region names in the Map are clickable hop:// URLs — your viewer teleports you there'),
-      tip('Your username/password works the same on every grid')
-    ),
-
-    // ── TROPHIES ──
-    section('🏆', 'Trophy Wall',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'Save your most prized catches as trophies you can display in-world.'),
-      tip('From your Fish Inventory, click "Save as Trophy" on any fish you want to keep'),
-      tip('Saved fish appear on the Trophy page — separate from your sellable inventory'),
-      tip('Add notes to each trophy (e.g. where/when you caught it)'),
-      tip('Rez a Trophy Plaque in-world and touch it — pick a saved fish to display on the wall'),
-      tip('The plaque shows the fish at its actual caught size with rarity-tinted lighting'),
-      tip('You can return a trophy from the plaque back to your saved list any time'),
-      h('div',{style:{marginTop:'10px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '💡 Saved fish stay in their own collection — they don\'t count toward your sellable inventory and never expire.'
-      )
-    ),
-
-    // ── PASSWORD ──
-    section('🔑', 'Forgot Your Password?',
-      h('p',{style:{fontSize:'14.3px',color:'var(--text-secondary)',marginBottom:'8px'}},'No email needed — reset your password in-world.'),
-      tip('Find the Password Reset kiosk in-world and touch it'),
-      tip('Your avatar identity (UUID) verifies who you are — no email required'),
-      tip('Enter and confirm a new password — it updates instantly'),
-      h('div',{style:{marginTop:'8px',padding:'10px',background:'var(--accent-soft)',borderRadius:'8px',fontSize:'13.2px',color:'var(--accent)'}},
-        '⚠️ Remember: your OSFishing password is separate from your grid login. Never use the same password.'
-      )
-    ),
-
-    // ── FAQ ──
-    faqs.length > 0 ? h('div',{style:{marginTop:'28px'}},
-      h('h2',{style:{fontSize:'19.8px',fontWeight:800,marginBottom:'14px'}},'Frequently Asked Questions'),
-      h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
-        ...faqs.map(f => h('div',{class:'card'},h('div',{class:'card-body'},
-          h('div',{style:{fontSize:'15.4px',fontWeight:700,marginBottom:'6px'}},f.question),
-          h('div',{style:{fontSize:'14.3px',color:'var(--text-secondary)'}},f.answer)
-        )))
-      )
-    ) : null,
-
-    // ── ASK A QUESTION ──
-    h('div',{style:{marginTop:'28px'}},
-      h('h2',{style:{fontSize:'19.8px',fontWeight:800,marginBottom:'14px'}},'Have a Question?'),
-      state.questionSent
-        ? h('div',{class:'card'},h('div',{class:'card-body',style:{textAlign:'center'}},
-            h('div',{style:{fontSize:'30.8px',marginBottom:'8px'}},'✅'),
-            h('div',{style:{fontSize:'15.4px',fontWeight:600}},'Your question has been submitted!'),
-            h('div',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginTop:'4px'}},'Check back later for an answer in the FAQ section.')
-          ))
-        : h('div',{class:'card'},h('div',{class:'card-body'},
-            h('p',{style:{fontSize:'13.2px',color:'var(--text-muted)',marginBottom:'12px'}},'Can\'t find what you need? Ask here and we\'ll get back to you.'),
-            h('textarea',{id:'help-question',class:'input',placeholder:'Type your question here...',style:{minHeight:'80px',marginBottom:'10px',resize:'vertical'}}),
-            h('button',{class:'btn btn-primary',onClick:submitQuestion},'Submit Question')
-          ))
-    )
   );
 }
 
@@ -2770,27 +2677,27 @@ function renderGridMap() {
   return h('div',null,
     // Grid selector
     h('div',{style:{display:'flex',gap:'10px',alignItems:'center',marginBottom:'16px',flexWrap:'wrap'}},
-      h('span',{style:{fontWeight:700,fontSize:'19.8px'}},'🗺️ Grid Map'),
-      h('select',{style:{padding:'6px 12px',borderRadius:'6px',background:'var(--card)',color:'var(--text)',border:'1px solid var(--border)'},
+      h('h1',{class:'section-title',style:{marginRight:'auto'}},'Where to fish'),
+      h('select',{style:{padding:'6px 12px',borderRadius:'6px',background:'var(--bg-card)',color:'var(--text-primary)',border:'1px solid var(--border)'},
         value:mapSelectedGrid,onChange:e=>{mapSelectedGrid=e.target.value;loadMapData();}},
         ...sortedGrids.map(g=>h('option',{value:g.grid_name},
           (g.grid_name === homeGrid ? '🏠 ' : '') + (g.nickname||g.grid_name)
         ))
       ),
-      h('span',{style:{color:'var(--text-secondary)',fontSize:'14.3px'}},mapRegions.length+' regions'),
-      mapSelectedGrid && mapSelectedGrid !== homeGrid
+      h('span',{style:{color:'var(--text-secondary)',fontSize:'var(--f3)'}},mapRegions.length===1?'1 region':mapRegions.length+' regions'),
+      state.loggedIn && mapSelectedGrid && mapSelectedGrid !== homeGrid
         ? h('button',{class:'btn btn-ghost btn-sm',onClick:()=>setHomeGrid(mapSelectedGrid)},'Set as home')
         : null
     ),
     // Map + sidebar
     h('div',{style:{display:'flex',gap:'16px',flexWrap:'wrap'}},
       // Visual map
-      h('div',{class:'card',style:{flex:'1',minWidth:'300px',padding:'0',position:'relative',aspectRatio:'1',overflow:'hidden'}},
+      h('div',{class:'card',style:{flex:'1',minWidth:'300px',padding:'0',position:'relative',minHeight:mapRegions.length?'320px':0,aspectRatio:mapRegions.length?'4/3':'auto',overflow:'hidden'}},
         mapRegions.length === 0
           ? h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',height:'100%',minHeight:'300px',color:'var(--text-muted)',textAlign:'center',padding:'24px'}},
               mapGrids.length === 0
                 ? 'No public fishing spots have been set up yet anywhere.'
-                : 'No public spots on ' + (mapSelectedGrid || 'this grid') + ' yet.'
+                : 'No public spots on ' + (displayName || 'this grid') + ' yet.'
             )
           : h('div',{
               style:{position:'relative',width:'100%',height:'100%',minHeight:'300px',cursor:mapDragging?'grabbing':'grab',userSelect:'none',overflow:'hidden'},
@@ -2830,13 +2737,13 @@ function renderGridMap() {
                 const sampleSpot = r.spots[0];
                 const hopUrl = buildHopUrl(r.region_name, sampleSpot);
                 const labelEl = hopUrl
-                  ? h('a',{href:hopUrl,target:'_blank',rel:'noopener',style:{fontSize:'9.9px',color:'var(--accent)',whiteSpace:'nowrap',marginTop:'2px',textDecoration:'underline',display:'block'},onClick:e=>e.stopPropagation()},r.region_name)
-                  : h('div',{style:{fontSize:'9.9px',color:'var(--text-muted)',whiteSpace:'nowrap',marginTop:'2px'}},r.region_name);
+                  ? h('a',{href:hopUrl,target:'_blank',rel:'noopener',style:{fontSize:'var(--f0)',color:'var(--accent)',whiteSpace:'nowrap',marginTop:'2px',textDecoration:'underline',display:'block'},onClick:e=>e.stopPropagation()},r.region_name)
+                  : h('div',{style:{fontSize:'var(--f0)',color:'var(--text-muted)',whiteSpace:'nowrap',marginTop:'2px'}},r.region_name);
                 return h('div',{style:{position:'absolute',left:px+'%',top:py+'%',transform:'translate(-50%,-50%)',textAlign:'center'},
                   title:r.region_name+' ('+r.region_x+','+r.region_y+')\n'+spotCount+' spot(s): '+waterTypes.join(', ')+(hasJunk?' 🎁':'')+(hasBuffs?' ✨':'')},
                   h('div',{style:{width:'14px',height:'14px',borderRadius:'50%',background:wtColor,border:'2px solid var(--text-primary)',margin:'0 auto',position:'relative'}},
-                    hasJunk?h('span',{style:{position:'absolute',top:'-8px',right:'-8px',fontSize:'11px'}},'🎁'):null,
-                    hasBuffs?h('span',{style:{position:'absolute',bottom:'-8px',right:'-8px',fontSize:'11px'}},'✨'):null
+                    hasJunk?h('span',{style:{position:'absolute',top:'-8px',right:'-8px',fontSize:'var(--f1)'}},'🎁'):null,
+                    hasBuffs?h('span',{style:{position:'absolute',bottom:'-8px',right:'-8px',fontSize:'var(--f1)'}},'✨'):null
                   ),
                   labelEl
                 );
@@ -2847,24 +2754,24 @@ function renderGridMap() {
                 const py=(1-(parseInt(s.region_y)-minY)/rangeY)*100;
                 return h('div',{style:{position:'absolute',left:px+'%',top:py+'%',transform:'translate(-50%,-100%)',cursor:'pointer',textAlign:'center'},
                   title:'🏪 '+s.name+(s.is_system?'\n(System Shop)':'\n(Player Shop)')},
-                  h('span',{style:{fontSize:'17.6px'}},'🏪'),
-                  h('div',{style:{fontSize:'8.8px',color:'var(--text-muted)',whiteSpace:'nowrap'}},s.name)
+                  h('span',{style:{fontSize:'var(--f4)'}},'🏪'),
+                  h('div',{style:{fontSize:'var(--f0)',color:'var(--text-muted)',whiteSpace:'nowrap'}},s.name)
                 );
               })
             ),
             // Zoom controls
-            h('div',{style:{position:'absolute',bottom:'10px',right:'10px',display:'flex',flexDirection:'column',gap:'4px',background:'var(--card)',border:'1px solid var(--border)',borderRadius:'6px',padding:'4px',boxShadow:'0 2px 8px rgba(0,0,0,0.3)'}},
-              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 8px',fontSize:'15.4px',fontWeight:700},onClick:e=>{e.stopPropagation();mapZoom=Math.min(5,mapZoom*1.25);render();}},'+'),
-              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 8px',fontSize:'15.4px',fontWeight:700},onClick:e=>{e.stopPropagation();mapZoom=Math.max(0.5,mapZoom*0.8);render();}},'−'),
-              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 6px',fontSize:'11px'},onClick:e=>{e.stopPropagation();mapZoom=1;mapPanX=0;mapPanY=0;render();},title:'Reset view'},'⊙')
+            h('div',{style:{position:'absolute',bottom:'10px',right:'10px',display:'flex',flexDirection:'column',gap:'4px',background:'var(--bg-card)',border:'1px solid var(--border)',borderRadius:'6px',padding:'4px',boxShadow:'0 2px 8px rgba(0,0,0,0.3)'}},
+              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 8px',fontSize:'var(--f4)',fontWeight:700},onClick:e=>{e.stopPropagation();mapZoom=Math.min(5,mapZoom*1.25);render();}},'+'),
+              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 8px',fontSize:'var(--f4)',fontWeight:700},onClick:e=>{e.stopPropagation();mapZoom=Math.max(0.5,mapZoom*0.8);render();}},'−'),
+              h('button',{class:'btn btn-sm btn-ghost',style:{padding:'2px 6px',fontSize:'var(--f1)'},onClick:e=>{e.stopPropagation();mapZoom=1;mapPanX=0;mapPanY=0;render();},title:'Reset view'},'⊙')
             )
           )
       ),
       // Sidebar: region list
-      h('div',{style:{width:'280px',maxHeight:'500px',overflowY:'auto'}},
+      h('div',{style:{flex:'1 1 280px',maxWidth:isEmbed()?'none':'340px'}},
         ...mapRegions.map(r=>{
           return h('div',{class:'card',style:{marginBottom:'8px',padding:'10px'}},
-            h('div',{style:{fontWeight:700,fontSize:'15.4px',marginBottom:'4px'}},
+            h('div',{style:{fontWeight:700,fontSize:'var(--f4)',marginBottom:'4px'}},
               r.region_name + (r.region_x!==null ? ' ('+r.region_x+','+r.region_y+')' : '')
             ),
             ...r.spots.map(s=>{
@@ -2884,9 +2791,9 @@ function renderGridMap() {
                 junk>0?' 🎁':'',
                 buffs>0?' ✨':''
               );
-              return h('div',{style:{fontSize:'13.2px',color:'var(--text-secondary)',padding:'2px 0',display:'flex',justifyContent:'space-between',alignItems:'center'}},
+              return h('div',{style:{fontSize:'var(--f2)',color:'var(--text-secondary)',padding:'2px 0',display:'flex',justifyContent:'space-between',alignItems:'center'}},
                 spotLabel,
-                s.owner_name?h('span',{style:{fontSize:'11px',color:'var(--text-muted)'}},s.owner_name):null
+                s.owner_name?h('span',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},s.owner_name):null
               );
             })
           );
@@ -2894,8 +2801,8 @@ function renderGridMap() {
       )
     ),
     // Legend
-    h('div',{style:{display:'flex',gap:'16px',marginTop:'12px',fontSize:'13.2px',color:'var(--text-muted)',flexWrap:'wrap'}},
-      h('span',null,'🟢 Active  🔴 Inactive'),
+    h('div',{style:{display:'flex',gap:'16px',marginTop:'12px',fontSize:'var(--f2)',color:'var(--text-muted)',flexWrap:'wrap'}},
+      h('span',null,'🟢 Open  🔴 Closed'),
       h('span',null,'🎁 Has junk loot'),
       h('span',null,'✨ Active buffs'),
       h('span',null,h('span',{style:{display:'inline-block',width:'10px',height:'10px',borderRadius:'50%',border:'1px solid var(--text-primary)',background:'#5aaa6e',marginRight:'3px'}}), 'Pond'),
@@ -2915,10 +2822,10 @@ function renderTrophy() {
 
   return h('div',{class:'fade-in'},
     h('div',{class:'section-header'},
-      h('h2',{class:'section-title'},'🏆 Trophy Collection'),
-      h('span',{style:{fontSize:'14.3px',color:'var(--text-muted)'}},fish.length+' saved fish')
+      h('h2',{class:'section-title'},'Trophies'),
+      h('span',{style:{fontSize:'var(--f3)',color:'var(--text-muted)'}},fish.length+' saved fish')
     ),
-    h('p',{style:{fontSize:'14.3px',color:'var(--text-muted)',marginBottom:'20px'}},
+    h('p',{style:{fontSize:'var(--f3)',color:'var(--text-muted)',marginBottom:'20px'}},
       'Your prized catches. Save fish from your inventory, add notes, and mount them on wall plaques in-world.'
     ),
     fish.length === 0 ? emptyMsg('No trophy fish yet. Click 🏆 on a fish in your inventory to save it here.') :
@@ -2931,15 +2838,15 @@ function renderTrophy() {
             // Species + rarity
             h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'8px'}},
               h('div',null,
-                h('div',{style:{fontSize:'17.6px',fontWeight:700}},f.species_name),
-                h('div',{style:{fontSize:'13.2px',fontWeight:700,color:rarityColor}},f.rarity_name.toUpperCase())
+                h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},f.species_name),
+                h('div',{style:{fontSize:'var(--f2)',fontWeight:700,color:rarityColor}},f.rarity_name.toUpperCase())
               ),
-              h('div',{style:{fontSize:'24.2px',fontWeight:800,color:'var(--accent)',textAlign:'right'}},
+              h('div',{style:{fontSize:'var(--f5)',fontWeight:800,color:'var(--accent)',textAlign:'right'}},
                 f.weight.toFixed(2)+' lb'
               )
             ),
             // Details
-            h('div',{style:{fontSize:'12.1px',color:'var(--text-muted)',lineHeight:'1.8',marginBottom:'10px'}},
+            h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',lineHeight:'1.8',marginBottom:'10px'}},
               h('div',null,'📍 '+( f.caught_region||'Unknown')),
               h('div',null,'📅 '+date),
               f.bait_name ? h('div',null,'🪱 '+f.bait_name) : null
@@ -2947,7 +2854,7 @@ function renderTrophy() {
             // Note
             h('div',{style:{
               background:'var(--bg-input)',borderRadius:'6px',padding:'8px 10px',
-              fontSize:'13.2px',color:f.note?'var(--text-secondary)':'var(--text-muted)',
+              fontSize:'var(--f2)',color:f.note?'var(--text-secondary)':'var(--text-muted)',
               fontStyle:f.note?'normal':'italic',marginBottom:'12px',minHeight:'32px',
               cursor:'pointer'
             },onClick:()=>updateTrophyNote(f.saved_id),title:'Click to edit note'},
@@ -2956,7 +2863,7 @@ function renderTrophy() {
             // Actions
             h('div',{style:{display:'flex',gap:'8px'}},
               h('button',{class:'btn btn-ghost btn-sm',onClick:()=>returnFishToInventory(f.saved_id)},'↩ Return'),
-              h('div',{style:{fontSize:'11px',color:'var(--text-muted)',marginLeft:'auto',alignSelf:'center'}},
+              h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginLeft:'auto',alignSelf:'center'}},
                 'ID #'+f.fish_id
               )
             )
@@ -2970,60 +2877,61 @@ function renderTrophy() {
 // ═══════════════════════════════════════════════
 // MAIN RENDER
 // ═══════════════════════════════════════════════
-const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
+const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, species:renderSpecies, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog };
 
-function renderInventory(inner) {
-  return h('div',null,
-    h('div',{class:'tab-bar',style:{flexWrap:'wrap'}},...INV_TABS.map(([k,l]) =>
-      h('button',{class:'tab-btn'+(state.page===k?' active':''),onClick:()=>setPage(k)},l))),
-    inner);
+function renderSubnav() {
+  const s = SECTIONS.find(s => s[0] === sectionOf(state.page));
+  const pages = s ? s[2].filter(([k]) => (k !== 'market' || state.marketsOn) && (k !== 'craft' || state.craftingOn)) : [];
+  if (pages.length < 2) return null;
+  const here = state.page === 'species' ? 'journal' : state.page;
+  return h('nav',{class:'subnav','aria-label':s[1]},...pages.map(([k,l]) => go(k,
+    [l, k==='changelog' && state.changelogUnseen > 0 && here !== k ? h('span',{class:'dot',style:{marginLeft:'8px'}}) : null],
+    {class:here===k?'active':''})));
 }
 
 function render() {
-  setTheme(state.theme);
   const app = $('app');
-  if (!state.loggedIn) { renderLogin(); return; }
+  // A redraw replaces every element: carry over what is being typed.
+  const typed = {}, el = document.activeElement, focus = el && el.id;
+  app.querySelectorAll('[data-keep]').forEach(i => { typed[i.id] = i.value; });
+  const caret = focus && el.selectionStart !== undefined ? el.selectionStart : null;
+
   app.innerHTML = '';
+  app.className = state.entering ? 'enter' : '';
+  state.entering = false;
+  app.append(...(state.loggedIn ? memberPage() : visitorPage()).filter(Boolean));
 
-  const isEmbed = document.documentElement.classList.contains('embed');
-  const baseRenderer = pageRenderers[state.page] || renderDashboard;
-  const pageRenderer = isInvPage(state.page) ? () => renderInventory(baseRenderer()) : baseRenderer;
-
-  if (isEmbed) {
-    // Embed mode: inline nav bar at top, no sidebar
-    const embedNav = h('div',{class:'nav-embed'},
-      ...[ ['dashboard','Home'], ['inventory','Inventory'],
-           ['quests','Quests'], ['shop','Shop'],
-           ...(state.marketsOn ? [['market','Market']] : []),
-           ...(state.craftingOn ? [['craft','Prep Table']] : []),
-           ['leaderboards','Ranks'], ['map','Map'], ['journal','Journal'],
-           ['log','Log'], ['help','Help'], ['settings','Settings']
-      ].map(([k,l]) => h('button',{
-        class:'nav-embed-btn'+((state.page===k || (k==='inventory' && isInvPage(state.page)))?' active':''),
-        onClick:()=>setPage(k)
-      },l))
-    );
-    const content = h('div',{class:'main-content'}, state.popup ? null : embedNav, pageRenderer());
-    app.appendChild(content);
-  } else {
-    // Normal desktop mode
-    const sidebarDesktop = h('div',{class:'sidebar-desktop'},renderSidebar(false));
-    const overlay = h('div',{class:'mobile-overlay'+(state.mobileOpen?' show':''),onClick:()=>{state.mobileOpen=false;render();}});
-    const sidebarMobile = h('div',{class:'sidebar-mobile'+(state.mobileOpen?' show':'')},renderSidebar(true));
-    const mobileHeader = h('div',{class:'mobile-header'},h('button',{onClick:()=>{state.mobileOpen=true;render();},html:icons.menu}),h('span',{style:{fontWeight:700}},'Fishing Game'));
-    const mainContent = h('div',{class:'main-area'}, mobileHeader, h('div',{class:'main-content'}, pageRenderer()));
-
-    app.appendChild(sidebarDesktop);
-    app.appendChild(overlay);
-    app.appendChild(sidebarMobile);
-    app.appendChild(mainContent);
+  Object.entries(typed).forEach(([id,v]) => { const i = $(id); if (i) i.value = v; });
+  if (focus && $(focus) && focus !== document.activeElement.id) {
+    $(focus).focus({preventScroll:true});
+    try { if (caret !== null) $(focus).setSelectionRange(caret, caret); } catch (e) {}
   }
+  showHits();
+  document.title = state.page === 'dashboard' ? 'OSFishing' : `${PAGE_NAMES[state.page]} - OSFishing`;
 
-  // Toast notification
-  if (state.toast) {
-    const toast = h('div',{style:{position:'fixed',bottom:'20px',right:'20px',padding:'12px 20px',borderRadius:'10px',background:state.toast.isError?'var(--danger)':'var(--success)',color:'var(--text-on-accent)',fontSize:'14.3px',fontWeight:600,boxShadow:'var(--shadow-lg)',zIndex:1000,animation:'fadeIn .2s ease'}},state.toast.msg);
-    app.appendChild(toast);
-  }
+  if (state.toast) app.appendChild(h('div',{role:'status',style:{position:'fixed',bottom:'20px',right:'20px',left:isEmbed()?'20px':'auto',padding:'14px 22px',borderRadius:'16px',background:state.toast.isError?'#C0322F':'#18713F',color:'#fff',fontWeight:600,boxShadow:'var(--shadow-lg)',zIndex:1000}},state.toast.msg));
+}
+
+function visitorPage() {
+  if (state.restoring) return [renderTop(), h('div',{class:'main-content'},loadingMsg())];
+  if (isEmbed()) return [renderLogin()];
+  if (PUBLIC_PAGES.includes(state.page)) return [renderTop(), h('main',{class:'main-content'},pageRenderers[state.page]()), renderFoot()];
+  if (state.page === 'dashboard' && !state.wantLogin) return renderWelcome();
+  return [renderTop(), renderLogin(), renderFoot()];
+}
+
+function memberPage() {
+  const page = (pageRenderers[state.page] || renderDashboard)();
+  if (!isEmbed()) return [renderTop(), h('main',{class:'main-content'}, renderSubnav(), page), renderFoot()];
+  if (state.popup) return [h('div',{class:'main-content'}, page)];
+  // The HUD's panel: the same menu as buttons, big enough to hit.
+  const here = sectionOf(state.page);
+  return [h('div',{class:'main-content'},
+    h('nav',{class:'nav-embed','aria-label':'Main'},
+      ...SECTIONS.map(([k,label,pages]) => h('button',{class:'nav-embed-btn'+(here===k?' active':''),onClick:()=>setPage(pages[0][0])},
+        label, k==='quests' && questReady() ? h('span',{class:'dot'}) : null)),
+      h('button',{class:'nav-embed-btn'+(state.page==='settings'?' active':''),onClick:()=>setPage('settings')},'Account')),
+    renderSubnav(), page)];
 }
 
 // ═══════════════════════════════════════════════
@@ -3062,11 +2970,7 @@ function render() {
         state.player = r.player;
         state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
         state.loading = false;
-        const pageParam = params.get('page');
-        if (pageParam) state.page = normPage(pageParam);
-        if (isInvPage(state.page)) state.invTab = state.page;
-        if (params.get('spot_id')) state.spotId = parseInt(params.get('spot_id'), 10) || 0;
-        if (params.get('market_id')) state.marketId = parseInt(params.get('market_id'), 10) || 0;
+        state.page = readUrl();
         render();
         loadPageData(state.page);
       } else {
@@ -3079,47 +2983,47 @@ function render() {
     return; // Skip normal init — auto-login handles render
   }
 
+  state.page = readUrl();
+  if (state.page === 'login') state.wantLogin = true;
   const pairCode = params.get('pair');
   if (pairCode) {
     state.pairingCode = pairCode;
     state.page = 'settings';
     sessionStorage.setItem('pendingPairCode', pairCode);
-    history.replaceState({}, '', window.location.pathname);
   }
   // Flash: came back from /pair after successful auto-pair
   if (params.get('paired') === '1') {
     sessionStorage.setItem('flashPaired', '1');
-    history.replaceState({}, '', window.location.pathname);
   }
   // Sent here by /pair while logged out: return there after login.
   const pairNext = params.get('pair_next');
   if (pairNext && /^\/pair\?/.test(pairNext)) {
     sessionStorage.setItem('pairNext', pairNext);
-    history.replaceState({}, '', window.location.pathname);
+    state.wantLogin = true;
   }
   if (params.get('recovery') === '1') state.recoveryMode = true;
-  const pageParam = params.get('page');
-  if (pageParam) {
-    const validPages = ['dashboard','inventory','fish','tackle','rods','trophy','myspots','quests','shop','leaderboards','map','journal','log','help','settings','changelog','spot','market','craft'];
-    if (validPages.includes(pageParam)) {
-      state.page = normPage(pageParam);
-      if (isInvPage(state.page)) state.invTab = state.page;
-    }
-    if (params.get('spot_id')) state.spotId = parseInt(params.get('spot_id'), 10) || 0;
-    if (params.get('market_id')) state.marketId = parseInt(params.get('market_id'), 10) || 0;
-    history.replaceState({}, '', window.location.pathname);
-  }
+  // Keep the page in the address bar, drop the one-time parameters.
+  if (!isEmbed()) history.replaceState(null, '', pageUrl(state.page));
+  // Logged in last time: wait for the cookie check instead of flashing the
+  // public homepage first.
+  if (localStorage.getItem('osf_member') === '1' || state.recoveryMode || params.get('paired') === '1') state.restoring = true;
 })();
 
 render();
+if (!state.loggedIn && !state.loading && !isEmbed() && PUBLIC_PAGES.includes(state.page)) loadPageData(state.page);
 // Restore a logged-in session from the cookie, e.g. after /pair or a
 // recovery link, instead of asking for the password again.
 (async function() {
   if (state.loggedIn || state.loading) return;
   const r = await api('web_dashboard');
+  state.restoring = false;
+  if (!r.success && !state.loggedIn) { localStorage.removeItem('osf_member'); render(); return; }
   if (r.success && !state.loggedIn) {
+    localStorage.setItem('osf_member', '1');
+    if (state.page === 'login') { state.page = 'dashboard'; history.replaceState(null, '', '/'); }
     state.loggedIn = true; state.profile = r; state.player = r.player; state.marketsOn = !!r.markets; state.craftingOn = !!r.crafting;
     render();
+    if (state.page !== 'dashboard') loadDashboard();   // menu badges
     loadPageData(state.page);
     loadChangelogUnseen();
   }

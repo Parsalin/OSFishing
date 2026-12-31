@@ -26,17 +26,18 @@ function pair_page(string $title, string $bodyHtml, int $status = 200): void {
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{$t} — OSFishing</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--text:#1d2430;--muted:#667085;--accent:#1f7ae0;--danger:#c0392b;--border:#dde3ea}
-@media (prefers-color-scheme: dark){:root{--bg:#12161c;--card:#1b222c;--text:#e8edf3;--muted:#9aa6b5;--accent:#4ea1ff;--danger:#ff6b5b;--border:#2a3441}}
-body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:40px 16px}
-.card{max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px}
-h1{font-size:20px;margin:0 0 12px}p{line-height:1.55;color:var(--muted)}strong{color:var(--text)}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.btn{display:inline-block;padding:10px 16px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.who{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:14px 0;font-size:14px}
-.who div{margin:2px 0}.mono{font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.5;background:#E4F1FC;color:#082A66;margin:0;padding:48px 16px}
+.card{max-width:520px;margin:0 auto;background:#fff;border-radius:20px;padding:32px}
+h1{font-family:Fredoka,'Trebuchet MS',sans-serif;font-weight:600;font-size:28px;line-height:1.15;margin:0 0 12px}p{color:#3D5A85}strong{color:#082A66}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;border:0;background:#DCEBFA;color:#082A66;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.btn-primary{background:#FFB547}
+:focus-visible{outline:3px solid #0B3D91;outline-offset:3px}
+.who{background:#EAF4FD;border-radius:14px;padding:14px 18px;margin:16px 0}
+.who div{margin:2px 0}.mono{font-size:14px;color:#54709A;overflow-wrap:anywhere}
 </style></head><body><div class="card">{$bodyHtml}</div></body></html>
 HTML;
     exit;
@@ -48,7 +49,7 @@ $uuid = strtolower(trim((string)($_GET['uuid'] ?? $_POST['uuid'] ?? '')));
 $code = trim((string)($_GET['code'] ?? $_POST['code'] ?? ''));
 
 if ($uuid === '' || $code === '' || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $uuid)) {
-    pair_page('Invalid pairing link', '<h1>Invalid pairing link</h1><p>This link is missing its avatar or code. Touch your HUD for a new one.</p><div class="row"><a class="btn" href="/">Go to the portal</a></div>', 400);
+    pair_page('Invalid pairing link', '<h1>Invalid pairing link</h1><p>This link is missing its avatar or code. Touch your HUD for a new one.</p><div class="row"><a class="btn" href="/">Go to OSFishing</a></div>', 400);
 }
 
 $back = '/pair?uuid=' . rawurlencode($uuid) . '&code=' . rawurlencode($code);
@@ -79,7 +80,7 @@ try {
     $info = PairingAuth::describeCode($uuid, $code, $playerId);
     if (!$info) {
         Throttle::hit('claim:' . $playerId);
-        pair_page('Pairing link expired', '<h1>This pairing link has expired</h1><p>Pairing codes last 5 minutes. Touch your HUD to get a new one.</p><div class="row"><a class="btn" href="/">Go to the portal</a></div>', 410);
+        pair_page('Pairing link expired', '<h1>This pairing link has expired</h1><p>Pairing codes last 5 minutes. Touch your HUD to get a new one.</p><div class="row"><a class="btn" href="/">Go to OSFishing</a></div>', 410);
     }
 
     $accountLabel = $player['display_name'] ?: $player['username'];
@@ -91,7 +92,7 @@ try {
             '<h1>This avatar belongs to a different account</h1>'
             . '<p><strong>' . $h($avatarLabel) . '</strong> is already linked to another OSFishing account, not <strong>' . $h($accountLabel) . '</strong>.</p>'
             . '<p>Log out and log in with that account to pair this HUD.</p>'
-            . '<div class="row"><a class="btn" href="/">Go to the portal</a></div>', 403);
+            . '<div class="row"><a class="btn" href="/">Go to OSFishing</a></div>', 403);
     }
 
     if ($info['effect'] === 'link') {
@@ -107,7 +108,7 @@ try {
                 . '<div>Grid: <strong>' . $h($gridLabel) . '</strong></div>'
                 . '<div class="mono">' . $h($uuid) . '</div>'
                 . '<div style="margin-top:8px">Your account: <strong>' . $h($accountLabel) . '</strong></div></div>'
-                . '<p>Only do this if this avatar is yours. It will share this account\'s fish, points, gear and quests, and you can remove it later under Settings → Linked Avatars.</p>'
+                . '<p>Only do this if this avatar is yours. It will share this account\'s fish, points, gear and quests, and you can remove it later under your name, Linked Avatars.</p>'
                 . '<form method="post" action="/pair" class="row">'
                 . '<input type="hidden" name="uuid" value="' . $h($uuid) . '"><input type="hidden" name="code" value="' . $h($code) . '">'
                 . '<input type="hidden" name="confirm" value="' . $h($expect) . '">'
@@ -125,5 +126,5 @@ try {
 
 } catch (\Throwable $e) {
     error_log('Auto-pair error: ' . $e->getMessage());
-    pair_page('Pairing failed', '<h1>Pairing failed</h1><p>Something went wrong. Try entering the code from your HUD on the portal\'s Settings page.</p><div class="row"><a class="btn" href="/">Go to the portal</a></div>', 500);
+    pair_page('Pairing failed', '<h1>Pairing failed</h1><p>Something went wrong. Try entering the code from your HUD on the website, under your name.</p><div class="row"><a class="btn" href="/">Go to OSFishing</a></div>', 500);
 }

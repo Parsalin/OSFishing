@@ -235,6 +235,28 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - `player_saved_fish` — separate trophy collection (referenced by status='saved' in player_fish)
 - `tutorial_completed`, `tutorial_step` columns on `players`
 
+## Website (redesigned 2026-12-31)
+
+`web/public/index.html` is one file serving four looks: visitors (homepage,
+map, guide, change log), members, the HUD panel (`?embed=1`, 640x724) and the
+HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
+
+- **Menu = `SECTIONS`** (Home, Fish, Quests, Gear, Community, Guide). Page keys
+  (`?page=tackle`) are compiled into HUDs: never rename or drop one. `inventory`
+  still opens My catch.
+- **Less first, more on opening:** `fold()` for detail, one "Do this next" on
+  Home (`nextStep`), Guide topics (`GUIDE`) of a few short lines. No walls of
+  text. Nothing on the site is hidden from new accounts except fish they
+  haven't discovered.
+- **Text sizes are `var(--f0)`..`var(--f6)`, colours are variables**, so the HUD
+  panel can scale and recolour them. One theme (water blue); no dark mode yet.
+- `render()` rebuilds the page. Inputs that must survive a redraw need an `id`
+  and `data-keep`.
+- **Fish knowledge: `includes/FishJournal.php`.** Undiscovered fish never leave
+  the server: only "???" counts and rumors (`HINTS`). A bought fish gives name,
+  rarity and weight, never its water or bait. New species: add a hint if it
+  deserves one, and keep `HOURS` in step with `Fishing`'s time of day.
+
 ## Game features
 
 ### Quests
