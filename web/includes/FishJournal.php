@@ -12,9 +12,12 @@
  *             water it came from or the bait that worked
  *   Caught    what your own catches showed you: where, when, on what bait
  *   Studied   caught STUDY_CATCHES times: the rest of what there is to know
+ *
+ * Lore notes (Lore.php) add single facts, or more rumors, on top of this.
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/Lore.php';
 
 class FishJournal
 {
@@ -59,13 +62,20 @@ class FishJournal
         $species = self::species($pdo);
         $caught  = self::caught($pdo, $playerId);
         $bought  = self::bought($pdo, $playerId);
-        $rumors  = self::rumors($species, $caught, $bought);
+        $clues   = [];   // fish id => what they have heard about it, still ???
+        foreach (self::rumors($species, $caught, $bought) as $id => $text) $clues[$id][] = ['text' => $text, 'utc' => null, 'source' => null];
+        $notes = Lore::notes($playerId, 0, true);
+        foreach ($notes as &$n) {
+            if (!$n['fish']) $clues[$n['_fish_id']][] = ['text' => $n['text'], 'utc' => $n['utc'], 'source' => $n['source']];
+            unset($n['_fish_id']);
+        }
+        unset($n);
 
         $waters = [];
         foreach ($pdo->query('SELECT id, name, min_level FROM water_types ORDER BY id') as $w) {
             $waters[(int)$w['id']] = [
                 'name' => $w['name'], 'min_level' => (int)$w['min_level'],
-                'total' => 0, 'caught' => 0, 'fish' => [], 'rumors' => [], 'unknown' => 0,
+                'total' => 0, 'caught' => 0, 'fish' => [], 'clues' => [], 'unknown' => 0,
             ];
         }
 
@@ -79,7 +89,7 @@ class FishJournal
             $g['total']++;
             if ($mine) {
                 $g['caught']++;
-                $need = self::STUDY_CATCHES[$f['rarity_id']] ?? 5;
+                $need = self::studyAt($f);
                 $g['fish'][] = [
                     'id' => $id, 'name' => $f['name'], 'rarity_name' => $f['rarity_name'],
                     'state' => $mine['times'] >= $need ? 'studied' : 'caught',
@@ -90,8 +100,8 @@ class FishJournal
                     'id' => $id, 'name' => $f['name'], 'rarity_name' => $f['rarity_name'],
                     'state' => 'known', 'times' => 0, 'best' => $bought[$id] ?? null, 'study_at' => 0,
                 ];
-            } elseif (isset($rumors[$id])) {
-                $g['rumors'][] = $rumors[$id];
+            } elseif (isset($clues[$id])) {
+                $g['clues'][] = $clues[$id];
             } else {
                 $g['unknown']++;
             }
@@ -100,7 +110,7 @@ class FishJournal
                 $had[] = ['id' => $id, 'name' => $f['name'], 'rarity_name' => $f['rarity_name'], 'best' => $bought[$id]];
             }
         }
-        return ['waters' => array_values($waters), 'bought' => $had];
+        return ['waters' => array_values($waters), 'bought' => $had, 'notes' => $notes];
     }
 
     /** One fish's page. Refused for a fish the player has never had. */
@@ -122,6 +132,7 @@ class FishJournal
             'state' => $mine ? 'caught' : ($starter ? 'known' : 'bought'),
             'bought_best' => $bought[$fishId] ?? null,
             'hint' => null,
+            'notes' => array_values(array_filter(Lore::notes($playerId), static fn($n) => $n['fish'] && $n['fish']['id'] === $fishId)),
         ];
         // Its hint, until you have caught the fish it is about.
         $hint = self::HINTS[$f['name']] ?? null;
@@ -132,7 +143,7 @@ class FishJournal
         if ($starter && !$mine) $out['waters'] = self::waterNames($pdo, $fishId);
         if (!$mine) return $out;
 
-        $need = self::STUDY_CATCHES[$f['rarity_id']] ?? 5;
+        $need = self::studyAt($f);
         $out['times']    = $mine['times'];
         $out['best']     = $mine['best'];
         $out['study_at'] = $need;
@@ -210,7 +221,13 @@ class FishJournal
 
     // ── Helpers ──
 
-    private static function species(PDO $pdo): array
+    /** Catches it takes to study this fish. */
+    public static function studyAt(array $f): int
+    {
+        return self::STUDY_CATCHES[$f['rarity_id']] ?? 5;
+    }
+
+    public static function species(PDO $pdo): array
     {
         $out = [];
         $rows = $pdo->query('
@@ -229,7 +246,7 @@ class FishJournal
         return $out;
     }
 
-    private static function caught(PDO $pdo, int $playerId): array
+    public static function caught(PDO $pdo, int $playerId): array
     {
         $st = $pdo->prepare('
             SELECT cl.fish_species_id AS id, COUNT(*) AS times, MAX(cl.weight) AS best, MIN(s.water_type_id) AS water_id

@@ -140,6 +140,9 @@ button.fishcard:hover{background:var(--bg-card-hover)}
 .fishcard .n{font-family:var(--head);font-weight:600;font-size:var(--f4);line-height:1.2}
 .fishcard .s{font-size:var(--f2);color:var(--text-secondary)}
 .fishcard.rumor{background:var(--bg-secondary)}
+.fishcard.rumor .s+.s{margin-top:8px}
+.note .s{font-size:var(--f2);opacity:.8}
+.dive .note+.note{margin-top:12px}
 .fishcard.none{background:none;border:2px dashed var(--border);color:var(--text-muted)}
 .water{margin-bottom:36px}
 .water-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:14px}
@@ -1202,7 +1205,8 @@ function renderDashboard() {
   const box = (title, page, link, ...c) => h('div',{class:'card'},h('div',{class:'card-body',style:{display:'flex',flexDirection:'column',height:'100%'}},
     h('h2',{class:'h3',style:{marginBottom:'10px'}},title), h('div',{style:{flex:1}},...c), h('div',{style:{marginTop:'8px'}},go(page,link,{class:'link'}))));
   const next = state.homeReady ? nextStep() : null;
-  const rumor = ((col&&col.journal&&col.journal.waters)||[]).flatMap(w => w.rumors)[0];
+  const heard = ((col&&col.journal&&col.journal.waters)||[]).flatMap(w => w.clues).flat()[0];
+  const note = ((col&&col.journal&&col.journal.notes)||[])[0];
 
   return h('div',{class:'fade-in'},
     h('div',{class:'hello'},
@@ -1233,7 +1237,7 @@ function renderDashboard() {
         : h('p',{style:{color:'var(--text-secondary)'}},'None right now.')),
       box('Your journal','journal','Open the journal',
         col ? h('p',null,`${col.caught_species} of ${col.total_species} fish caught.`) : null,
-        rumor ? h('p',{style:{color:'var(--text-secondary)',marginTop:'8px'}},'They say: ',h('i',null,rumor)) : null)),
+        note || heard ? h('p',{style:{color:'var(--text-secondary)',marginTop:'8px'}}, note ? 'Your newest note: ' : 'They say: ',h('i',null,noteText(note||heard))) : null)),
     on.events.length || on.news.length ? h('section',{style:{marginTop:'36px'}},
       h('div',{class:'water-head'},h('h2',{class:'h2'},'What is on')),
       h('div',{class:'card-grid'},...on.events.slice(0,2).map(e => eventCard(e,true)),...on.news.slice(0,1).map(postTile))) : null,
@@ -1463,6 +1467,24 @@ async function loadSpecies() {
   if (r.success) state.fishDetail = r.fish; else state.fishError = r.error || 'Could not load this fish.';
   render();
 }
+// Lore notes (Lore.php): found while fishing, gathering or chopping.
+const NOTE_FROM = { catch:'Found in a bottle', gather:'Found while gathering bait', chop:'Seen while chopping' };
+function noteText(n) { return n.text + (n.utc ? ` (${n.utc.map(localHours).join(' and ')} your time)` : ''); }
+// In a list a note says which fish it is about; on the fish's own page it needn't.
+function noteRow(n, inList) {
+  return h('div',{class:'note'}, h('p',null,noteText(n)),
+    h('div',{class:'s'}, `${NOTE_FROM[n.source]||'Found'}, ${fmtDay(n.found_at)}`, inList && !n.fish ? '. About a fish you have not caught' : null),
+    inList && n.fish ? h('button',{class:'link',onClick:()=>openFish(n.fish.id)},n.fish.name) : null);
+}
+// The newest note in full, a few older ones folded away. Every note is also with its fish.
+function renderNotes(notes) {
+  if (!notes || !notes.length) return null;
+  return h('section',{class:'water'},
+    h('div',{class:'water-head'},h('h2',{class:'h2'},'Your notes'),h('span',null,`${notes.length} found`)),
+    h('div',{class:'card'},h('div',{class:'card-body'},noteRow(notes[0],true))),
+    notes.length > 1 ? h('div',{style:{marginTop:'10px'}},fold('notes','Older notes',...notes.slice(1,10).map(n => noteRow(n,true)),
+      notes.length > 10 ? h('p',{style:{color:'var(--text-secondary)'}},'Even older ones are with the fish they are about.') : null)) : null);
+}
 function renderJournal() {
   const c = state.collection;
   if (!c || !c.journal) return loadingMsg();
@@ -1479,13 +1501,14 @@ function renderJournal() {
     h('div',{class:'section-header'},h('h1',{class:'section-title'},'Journal'),
       h('span',{style:{color:'var(--text-secondary)'}},`${c.caught_species} of ${c.total_species} fish caught`)),
     h('div',{style:{marginBottom:'28px'}},progressBar(c.caught_species,c.total_species,12,'var(--btn-bg)')),
+    renderNotes(c.journal.notes),
     ...c.journal.waters.map(w => h('section',{class:'water'},
       h('div',{class:'water-head'},h('h2',{class:'h2'},cap(w.name)),
         h('span',null,`${w.caught} of ${w.total}`),
         level < w.min_level ? h('span',null,`Opens at level ${w.min_level}`) : null),
       h('div',{class:'fishes'},
         ...w.fish.map(card),
-        ...w.rumors.map(t => h('div',{class:'fishcard rumor'},h('span',{class:'n'},'???'),h('span',{class:'s'},t))),
+        ...w.clues.map(clue => h('div',{class:'fishcard rumor'},h('span',{class:'n'},'???'),...clue.map(t => h('span',{class:'s'},noteText(t))))),
         w.unknown ? h('div',{class:'fishcard none'},h('span',{class:'n'},'???'),
           h('span',{class:'s'},w.unknown===1?'One more to find':`${w.unknown} more to find`)) : null))),
     c.journal.bought.length ? h('section',{class:'water'},
@@ -1533,6 +1556,7 @@ function renderSpecies() {
     else add('Keep studying it', h('p',null,`${f.times} of ${f.study_at} catches. Land a few more and you will know its hours, its size and which lines it shies from.`),
       h('div',{class:'bar'},h('i',{style:{width:(100*f.times/f.study_at)+'%'}})));
   }
+  if (f.notes && f.notes.length) add('From your notes', ...f.notes.map(n => noteRow(n,false)));
   if (f.hint) add('A rumor', h('p',null,f.hint));
 
   return h('div',{class:'fade-in'}, back,
@@ -1578,6 +1602,7 @@ const GUIDE = [
     'A fish is ??? until you have had one.',
     'Follow the rumors. Some fish keep to certain hours or seasons.',
     'Catch the same fish a few times and you have studied it.',
+    'Old notes turn up while you fish, gather bait or chop fish. Each one tells you something true.',
     ...(state.marketsOn ? ['A bought fish shows you its name and weight. The rest you learn by catching one.'] : []))],
   ['quests','Quests','daily weekly reward board story chain', () => li(
     'Accept one on the Quests page. It counts by itself, and pays the moment you finish.',
@@ -2053,7 +2078,8 @@ function craftLastChop(last) {
   if (last.error) return last.error;
   if (!last.got) return null;
   return h('div',null, h('strong',{style:{color:'var(--success)'}}, last.message + ': '),
-    last.got.map((g, n) => [n ? ', ' : '', g.special ? h('strong',{style:{color:'var(--accent)'}}, `${g.qty} ${g.name}!`) : [`${g.qty} `, g.grade ? CRAFT_GRADES[g.grade] + ' ' : '', g.name]]));
+    last.got.map((g, n) => [n ? ', ' : '', g.special ? h('strong',{style:{color:'var(--accent)'}}, `${g.qty} ${g.name}!`) : [`${g.qty} `, g.grade ? CRAFT_GRADES[g.grade] + ' ' : '', g.name]]),
+    last.note && last.note.fish ? h('div',{style:{marginTop:'6px'}}, h('strong',null,`You notice something about ${last.note.fish.name}: `), noteText(last.note)) : null);
 }
 
 function craftRecipes(c) {

@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-lore-notes', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'Old notes now turn up while you fish, gather bait or chop fish. Each one tells you something true about a fish: one you know, or one you still have to find. They are kept in your journal, and on the page of the fish they are about.'],
         ['id' => '2026-12-31-first-catch-guide', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'New to fishing? Your HUD now walks you through your first catch. It puts a yellow ring on the button to press, tells you what to do as you do it, and helps when a cast misses or the line snaps. Say /skip in chat to hide it, or /tutorial to see it again. (Needs the updated HUD.)'],
         ['id' => '2026-12-31-first-fish', 'date' => '2026-12-31', 'type' => 'changed',

@@ -266,6 +266,11 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
   the server: only "???" counts and rumors (`HINTS`). A bought fish gives name,
   rarity and weight, never its water or bait. New species: add a hint if it
   deserves one, and keep `HOURS` in step with `Fishing`'s time of day.
+- **Lore notes: `includes/Lore.php`, `player_lore`.** Found on a catch, a gather or a
+  chop (3 a UTC day). Only fish + topic + bait are stored; the words are made on read,
+  so they stay true. Uncaught fish (bought ones too) only ever give a nameless rumor. A
+  new bait is a secret until it is added to `OPEN_BAITS`. No trading; guilds will later
+  let a member share a note found that day, by choice.
 
 - **Events (`includes/FishingEvents.php`):** hosted at a spot the host owns or a
   system spot, on an approved grid that isn't `map_hidden`. "Host an event here"

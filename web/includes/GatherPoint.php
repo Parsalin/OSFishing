@@ -10,6 +10,9 @@
  * - Full regen: restore to max after 30-60 min if depleted
  */
 
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/Lore.php';
+
 class GatherPoint
 {
     public static function computeLimit(int $level): int {
@@ -257,6 +260,9 @@ class GatherPoint
             $part = Crafting::rollGatherFind($playerId, $point['bait_name']);
             if ($part) $questMsg = "You also found: {$part}!\n" . $questMsg;
         } catch (\Throwable $e) { error_log('Part find error: ' . $e->getMessage()); }
+
+        $note = Lore::onGather($playerId);
+        if ($note !== '') $questMsg = $note . "\n" . $questMsg;
 
         return [
             'gathered' => $amount, 'bait_name' => $point['bait_name'], 'bait_id' => $baitId,

@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/Lore.php';
 
 class Fishing {
 
@@ -765,6 +766,11 @@ class Fishing {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $e;
         }
+
+        // A lore note may come up too. It travels in quest_msg, the line
+        // every HUD already shows under the catch.
+        $note = Lore::onCatch($playerId, $waterTypeId);
+        if ($note !== '') $result['quest_msg'] = trim($note . "\n" . $result['quest_msg']);
         return $result;
     }
 

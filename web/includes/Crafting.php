@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/Butcher.php';
+require_once __DIR__ . '/Lore.php';
 
 class Crafting
 {
@@ -232,10 +233,10 @@ class Crafting
         if (!$ids) json_error('Choose a fish first.');
         if (count($ids) > self::MAX_CHOP) json_error('Chop at most ' . self::MAX_CHOP . ' fish at once.');
 
-        return self::withQuests($pid, 'chop', self::transact(function (\PDO $pdo) use ($pid, $ids) {
+        $res = self::withQuests($pid, 'chop', self::transact(function (\PDO $pdo) use ($pid, $ids) {
             $in = implode(',', $ids);
             $s = $pdo->prepare("
-                SELECT pf.id, pf.weight, pf.rarity_id, fs.min_weight, fs.max_weight, fs.craft_part, sp.water_type_id
+                SELECT pf.id, pf.fish_species_id, pf.weight, pf.rarity_id, fs.min_weight, fs.max_weight, fs.craft_part, sp.water_type_id
                 FROM player_fish pf
                 JOIN fish_species fs ON fs.id = pf.fish_species_id
                 LEFT JOIN fishing_spots sp ON sp.id = pf.spot_id
@@ -273,8 +274,12 @@ class Crafting
                 if ($name === null) self::fail($pdo, "You can't carry any more of the parts from these fish. Use some up first.");
                 $got[] = ['name' => $name, 'qty' => $qty, 'grade' => (int)$grade, 'special' => false];
             }
-            return ['got' => $got, 'message' => count($fish) === 1 ? 'Chopped 1 fish' : 'Chopped ' . count($fish) . ' fish'];
+            return ['got' => $got, 'species' => array_column($fish, 'fish_species_id'),
+                    'message' => count($fish) === 1 ? 'Chopped 1 fish' : 'Chopped ' . count($fish) . ' fish'];
         }), count($ids));
+        $res['note'] = Lore::onChop($pid, $res['species']);
+        unset($res['species']);
+        return $res;
     }
 
     // ═══════════════════════════════════════
