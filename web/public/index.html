@@ -2721,7 +2721,7 @@ function renderSpot() {
     statCard('Catches', (st.catches||0).toLocaleString()),
     statCard('Anglers', st.anglers||0),
     statCard('Last 24h', st.today||0),
-    statCard('Biggest', best ? `${best.weight} lb` : '—', best ? `${best.fish_name} · ${best.angler}` : null)
+    statCard('Biggest', best ? `${best.weight} lb` : '—', best ? `${best.fish_name || '???'} · ${best.angler}` : null)
   );
 
   // ── Buffs ──
@@ -2771,8 +2771,8 @@ function renderSpot() {
       ? h('div',{class:'table-wrap'},h('table',null,
           h('thead',null,h('tr',null,h('th',null,'Fish'),h('th',null,'Weight'),h('th',null,'Rarity'),h('th',null,'Angler'),h('th',null,'When'))),
           h('tbody',null,...recent.map(c => h('tr',null,
-            h('td',{style:{fontWeight:600}},c.fish_name), h('td',null,c.weight+' lb'),
-            h('td',null,rarityBadge(String(c.rarity_name||'common').toLowerCase())),
+            h('td',{style:{fontWeight:600}},c.fish_name || '???'), h('td',null,c.weight+' lb'),
+            h('td',null,c.rarity_name ? rarityBadge(String(c.rarity_name).toLowerCase()) : ''),
             h('td',null,c.angler), h('td',{style:muted},fmtTime(c.caught_at)))))))
       : h('div',{style:muted},'Nothing caught here yet.')
   );

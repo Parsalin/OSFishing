@@ -1153,6 +1153,7 @@ class PairingAuth {
         require_once __DIR__ . '/Buff.php';
         require_once __DIR__ . '/FishingEvents.php';
         require_once __DIR__ . '/Land.php';
+        require_once __DIR__ . '/FishJournal.php';
         $pdo = db();
         $stmt = $pdo->prepare('
             SELECT fs.id, fs.name, fs.player_id, wt.name AS water_type,
@@ -1206,7 +1207,7 @@ class PairingAuth {
         $stats = $st->fetch();
 
         $best = $pdo->prepare('
-            SELECT fsp.name AS fish_name, cl.weight, rt.name AS rarity_name, p.display_name AS angler, cl.caught_at
+            SELECT fsp.id AS fish_id, fsp.name AS fish_name, cl.weight, rt.name AS rarity_name, p.display_name AS angler, cl.caught_at
             FROM catch_log cl
             JOIN fish_species fsp ON fsp.id = cl.fish_species_id
             JOIN rarity_tiers rt ON rt.id = cl.rarity_id
@@ -1216,7 +1217,7 @@ class PairingAuth {
         $best->execute([':id' => $spotId]);
 
         $recent = $pdo->prepare('
-            SELECT fsp.name AS fish_name, cl.weight, rt.name AS rarity_name, p.display_name AS angler, cl.caught_at
+            SELECT fsp.id AS fish_id, fsp.name AS fish_name, cl.weight, rt.name AS rarity_name, p.display_name AS angler, cl.caught_at
             FROM catch_log cl
             JOIN fish_species fsp ON fsp.id = cl.fish_species_id
             JOIN rarity_tiers rt ON rt.id = cl.rarity_id
@@ -1224,6 +1225,14 @@ class PairingAuth {
             WHERE cl.spot_id = :id ORDER BY cl.caught_at DESC LIMIT 8
         ');
         $recent->execute([':id' => $spotId]);
+
+        // A fish the viewer hasn't met: weight and angler only.
+        $unspoil = function (array $c) use ($player): array {
+            if (!FishJournal::knows((int)$player['id'], (int)$c['fish_id'])) $c['fish_name'] = $c['rarity_name'] = null;
+            unset($c['fish_id']);
+            return $c;
+        };
+        $bestCatch = $best->fetch();
 
         // Every fish this water can give, with what the viewer has caught
         // HERE. Fish they haven't caught come back nameless ("??" on the
@@ -1263,9 +1272,9 @@ class PairingAuth {
                 'catches' => (int)$stats['catches'],
                 'anglers' => (int)$stats['anglers'],
                 'today'   => (int)$stats['today'],
-                'best'    => $best->fetch() ?: null,
+                'best'    => $bestCatch ? $unspoil($bestCatch) : null,
             ],
-            'recent'     => $recent->fetchAll(),
+            'recent'     => array_map($unspoil, $recent->fetchAll()),
             'buffs'      => Buff::getSpotBuffs($spotId)['buffs'],
             'events'     => FishingEvents::atSpot($spotId),
             'can_host'   => FishingEvents::canHost((int)$player['id'], $spotId),

@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-spot-page-names', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'A fishing spot\'s page no longer gives away fish you haven\'t met. Other people\'s catches there show as ??? until you know that fish.'],
         ['id' => '2026-12-31-land-page', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'Own a sim, or a parcel with fishing spots on it? Your land now has its own page under My spots. It shows every spot there, how many people came to fish, the busiest time, the top fish and the buffs running. (Needs the updated HUD for sim owners, and the updated fishing spot for parcel owners.)'],
         ['id' => '2026-12-31-spot-levels', 'date' => '2026-12-31', 'type' => 'changed',
