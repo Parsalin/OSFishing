@@ -382,13 +382,21 @@ def shrimp_trap():
     fr.append(tube([(-L, W*.98*math.cos(q), H/2+H/2*.98*math.sin(q)) for q in [2*math.pi*i/20 for i in range(21)]], .004, 5, metal, cap=False))
     T = Matrix.Translation((.06, .04, z)) @ Matrix.Rotation(math.radians(24), 4, 'Z')
     for o in fr+[cage]: o.data.transform(T)
-    top = T @ Vector((-L, -W, H)); rope = rope_coil(-.28, -.34, tail=[(-.3, -.2, kit.ground_z(-.3, -.2)+.01), (top.x-.04, top.y-.03, z+.09), tuple(top)])
-    base = fr+[rope, put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 500, (1.5, 1.45, 1.35), .5), .1, .5, rot=(0, 0, 80), scale=.8, sink=.03)]+stones(9, .4, .65, (.3, .7))+seaweed(.42, -.3, 18)+seaweed(-.3, .36, 12)
+    top = T @ Vector((-L, -W, H)); m = mat_noise((.24, .18, .10), (.42, .33, .2), 60, 60, (.13, .09, .05)); rope = rope_coil(-.28, -.34, mat=m); g = kit.ground_z; coil = (-.361, -.287, g(-.361, -.287)+.012)
+    tail = tube([tuple(p) for p in spline([coil, (-.3, -.2, g(-.3, -.2)+.01), (top.x-.04, top.y-.03, z+.09), tuple(top)], 16)], .0075, 6, m)      # goes and comes with the trap
+    line = tube([tuple(p) for p in spline([coil, (-.37, -.19, .16), (-.33, -.07, .47), (-.26, .0, .50), (-.16, .04, .47), (.16, .05, .24), (.52, .05, .075), (.84, .06, .012), (1.02, .07, -.10)], 44)], .0075, 6, m)   # through their hands and out into the water, while the trap is down there
+    base = [rope, put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 500, (1.5, 1.45, 1.35), .5), .1, .5, rot=(0, 0, 80), scale=.8, sink=.03)]+stones(9, .4, .65, (.3, .7))+seaweed(.42, -.3, 18)+seaweed(-.3, .36, 12)
     item = []
     for i in range(9): p = T @ Vector((R(-.06, .22), R(-.12, .12), .006+R(0, .01))); item.append(shrimp(p.x, p.y, R(0, 360), 1.35, p.z+.008))
     item += [shrimp(-.2, -.12, 40, 1.35), shrimp(-.13, -.2, 190, 1.3)]
     shell = [put(asset('lambis_shell', tris=900), -.36, .1, rot=(0, 0, 50), scale=.8, sink=.008)]
-    return gr, {'Base': base, 'Item': item, 'Find_Shell': shell, 'Find_Clay': clay_lump(-.02, -.36)}, {'Plants': [('wire', [cage])]}, {}
+    home = [(e, a_, l, h+('Line',)) for e, a_, l, h in (FRONT, PLAYER, CLOSE)]
+    return gr, {'Base': base, 'Trap': fr+[tail], 'Line': [line], 'Item': item, 'Find_Shell': shell, 'Find_Clay': clay_lump(-.02, -.36)}, {'Trap': [('wire', [cage])]}, {'shots': home+[PLAYER[:3]+(('Trap', 'Item', 'Find_Shell', 'Find_Clay'),)], 'sizes': {'Line': 256}}
+
+def hand_shell():
+    """A seashell to hold and listen to."""
+    s = asset('lambis_shell', tris=2400); bpy.context.view_layer.update(); P = [v.co for v in s.data.vertices]; k = .15/max(max(p[i] for p in P)-min(p[i] for p in P) for i in range(3))
+    return None, {'Tool': [put(s, 0, 0, 0, scale=k)]}, {}, {'sizes': {'Tool': 1024}, 'ao': .5}
 
 def bread_picnic():
     gr = ground('sparse_grass', lambda x, y: .01, .72, gain=1.9, tint=(.72, 1, .62), ragged=.3)

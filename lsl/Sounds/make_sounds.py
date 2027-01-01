@@ -564,6 +564,50 @@ def roll_bite(rng):
     return out
 
 
+# ── Shrimp trap ─────────────────────────────────────────────
+def rope_creak(rng):
+    """A wet rope taking the strain: a few dry grunts of fibre, close together."""
+    out = silence(1.0)
+    for i in range(13):
+        at = .03 + i * .045 + rng.uniform(-.008, .008); g = math.sin(math.pi * (i + 1) / 14)
+        mix(out, shape(bandpass(noise(.05, rng), 330 + 26 * i + rng.uniform(-25, 25), 9), decay(.011, .001)), at, 1.5 * g)
+        mix(out, shape(bandpass(noise(.03, rng), 1500 + 60 * i, 4), decay(.005, .0005)), at, .25 * g)
+    return out
+
+def trap_splash(rng):
+    """Something big and hollow goes through the surface, and water runs off it."""
+    out = silence(2.4)
+    mix(out, shape(bandpass(noise(1.0, rng), lambda t: 700 + 500 * math.exp(-t * 4), .7), hump(.10, .05, .22)), 0, 1.5)
+    mix(out, shape(bandpass(noise(.5, rng), 190, 1.0), hump(.07, .03, .10)), .02, 1.6)
+    mix(out, shape(bandpass(noise(2.0, rng), 3000, .6), hump(.25, .12, .55)), .1, .34)
+    for _ in range(46): mix(out, bubble(rng.uniform(450, 1500), rng.uniform(.008, .022), rng.uniform(.1, .5)), .15 + 1.9 * rng.random() ** 1.5, rng.uniform(.06, .24))
+    return out
+
+def shrimp_flick(rng):
+    """Shrimp kicking about in a wire trap: wet little slaps and a tick of wire, and two warm notes."""
+    out = silence(1.9)
+    for at in (.02, .07, .11, .30, .34, .39, .43, .66, .70):
+        g = rng.uniform(.5, 1); mix(out, shape(bandpass(noise(.06, rng), rng.uniform(900, 1700), 1.6), decay(.009, .0006)), at, 1.2 * g)
+        mix(out, ring([(rng.uniform(2300, 3100), .12, .03), (rng.uniform(4100, 5200), .05, .02)], .12), at + .004, g)
+    for k, f in enumerate((440.0, 554.4)): mix(out, ring([(f, .6, .32), (f * 2, .15, .16), (f * 3.01, .04, .07)], 1.0), .84 + .15 * k, .5)
+    return out
+
+def shell_find(rng):
+    """Something hard turned over in wet sand, and three light notes."""
+    out = silence(1.6)
+    for at, f in ((.03, 1250), (.15, 1480)): mix(out, ring([(f, .5, .018), (f * 2.3, .25, .01)], .1), at, .7); mix(out, shape(bandpass(noise(.1, rng), 2100, 1), decay(.02, .002)), at, .3)
+    for k, f in enumerate((587.3, 740.0, 880.0)): mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .30 + .12 * k, .55)
+    return out
+
+def shell_sea(rng):
+    """The sea in a shell: three slow breaths of hollow surf."""
+    n = 5.4; out = silence(n); src = noise(n, rng)
+    swell = lambda t: (.22 + sum(math.exp(-((t - p) / (.55 if t < p else .85)) ** 2) for p in (1.0, 2.8, 4.3))) * min(1, t / .5) * min(1, (n - t) / .7)
+    mix(out, shape(bandpass(src, lambda t: 480 + 130 * math.sin(t * 1.9), 1.3), swell), 0, 1.0)
+    mix(out, shape(bandpass(src, 1150, 2.2), swell), 0, .45); mix(out, shape(bandpass(src, 240, 1.2), swell), 0, .7)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -614,6 +658,11 @@ SOUNDS = {
     "dough_pat":        (dough_pat,        .60, False),
     "picnic_find":      (picnic_find,      .55, False),
     "roll_bite":        (roll_bite,        .60, False),
+    "rope_creak":       (rope_creak,       .50, False),
+    "trap_splash":      (trap_splash,      .60, False),
+    "shrimp_flick":     (shrimp_flick,     .55, False),
+    "shell_find":       (shell_find,       .55, False),
+    "shell_sea":        (shell_sea,        .45, False),
 }
 
 

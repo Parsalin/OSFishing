@@ -1129,6 +1129,63 @@ def anim_roll_eat():
             (1.0, at(-3.4, MOUTH[1] - 3.6, MOUTH[2] + 2.6, (-1, 5, -9), over)), (1.9, down)]
 
 
+# ── Shrimp: on the knees at the water's edge, a rope through both bare hands ─
+# The rope (piece `Line`) passes 16 in above the knees: right hand near, left hand ahead.
+HAULER = dict(hip=(0, 17, 0), abdomen=(0, 10, 0), chest=(0, 7, 0), neck=(0, -2, 0))
+
+
+def rope(left, right, **kw):
+    return dough(left, right, -25, 25, (-0.8, -0.3, -0.6), **{**HAULER, **kw})
+
+
+def anim_rope_idle():
+    # Feeling the line: it is drawn in a little and let out again, the eyes on the water. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c = math.sin(a), math.sin(2 * a)
+        return rope((3.1, 15.4 + 0.5 * c, 20.2 - 0.9 * s), (-1.8, 16.2 + 0.4 * c, 15.6 - 0.8 * s),
+                    hip=(0, 17 - 1.0 * s, 0), head=(3 * s, 5 + 2 * c, 1.5 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_rope_haul():
+    # Hand over hand, three long pulls, leaning back into each. The trap breaks the surface at 1.7 s and is in at 2.5 s.
+    start = anim_rope_idle()[0][1]
+    out, back = dict(hip=(0, 30, 0), head=(0, 2, 0)), dict(hip=(0, 6, 0), head=(0, 10, 0))
+    far, near = 24.5, 12.5
+    return [(0.0, start),
+            (0.40, rope((3.0, 15.6, far), (-1.9, 16.0, near + 2), **out)),
+            (0.85, rope((3.2, 17.0, near), (-1.7, 17.0, far - 7), **back)),
+            (1.25, rope((3.3, 16.6, near + 1), (-1.7, 15.8, far), **out)),
+            (1.70, rope((3.0, 16.6, far - 7), (-2.0, 17.4, near), **back)),
+            (2.05, rope((3.0, 15.0, far), (-2.1, 16.4, near + 1), **{**out, "hip": (0, 32, 0)})),
+            (2.50, rope((3.2, 16.6, near + 2), (-2.0, 17.2, near), **{**back, "hip": (0, 8, 0)})),
+            (3.20, start)]
+
+
+def anim_rope_take():
+    # Reaches down into the trap with the right hand at 0.8 s, lifts what is there to the light and looks it over.
+    start = anim_rope_idle()[0][1]
+    low = dict(hip=(0, 42, 0), abdomen=(0, 20, 0), chest=(0, 12, 0), neck=(0, -14, 0))
+    up = dict(hip=(0, 12, 0), abdomen=(0, 6, 0), chest=(0, 4, 0), neck=(0, 2, 0))
+    rest = (4.0, 14.4, 18.5)
+    return [(0.0, start),
+            (0.80, rope(rest, (-3.5, 7.6, 24.5), head=(-4, 8, 0), **low)),
+            (1.10, rope(rest, (-2.9, 6.6, 24.8), head=(-4, 9, 0), **low)),
+            (1.80, rope((4.2, 14.2, 16.0), (-3.6, 25.0, 15.0), head=(-4, 12, -4), **up)),
+            (2.50, rope((4.2, 14.2, 16.0), (-3.3, 25.8, 15.0), head=(-4, 13, -7), **up)),
+            (3.30, start)]
+
+
+def anim_shell_listen():
+    # Standing or anything else: only the right arm and the head. Up to the ear at 0.9 s, listening, and down.
+    def at(x, y, z, head):
+        return reach(pose(STAND, head=head, neck=(0, 2, 0)), "r", (x, y, z), (-0.9, -0.7, 0.0), 20)
+    down, ear = at(-9.5, 45.0, 10.0, (0, 2, 0)), (-5.0, MOUTH[1] + 1.2, -0.6)
+    return [(0.0, down), (0.9, at(*ear, (-9, 3, -4))), (2.2, at(ear[0], ear[1] + 0.3, ear[2], (-11, 5, -2))),
+            (3.6, at(ear[0], ear[1], ear[2] + 0.2, (-10, 2, -6))), (4.8, at(*ear, (-11, 4, -3))), (5.8, down)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1174,6 +1231,10 @@ ANIMS = {
     "dough_ball":               (anim_dough_ball, None),
     "dough_pick":               (anim_dough_pick, None),
     "roll_eat":                 (anim_roll_eat, MUNCH),
+    "rope_idle":                (anim_rope_idle, None),
+    "rope_haul":                (anim_rope_haul, None),
+    "rope_take":                (anim_rope_take, None),
+    "shell_listen":             (anim_shell_listen, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1237,6 +1298,10 @@ SETTINGS = {
     "dough_ball":               (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
     "dough_pick":               (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
     "roll_eat":                 (5, False, 0.0,  0.3, 0.4, HAND_FIST),
+    "rope_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "rope_haul":                (5, False, 0.0,  0.3, 0.4, HAND_FIST),
+    "rope_take":                (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "shell_listen":             (5, False, 0.0,  0.4, 0.6, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

@@ -28,7 +28,7 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 | bread_picnic | dough | Berries, Beeswax |
 | cricket_log | – | Herbs, Beeswax |
 | minnow_shallows * | minnows | River Glass |
-| shrimp_trap * | shrimp | Clay, Shell ** |
+| shrimp_trap * | shrimp | Clay, Shell. Pieces `Trap` and `Line` take turns; mask `Trap`'s wire face |
 | leech_bog * | leeches | Clay |
 | glow_grubs | grubs (set full bright) | Clay ** |
 | clay_bank | clay | Worms ** |
@@ -66,6 +66,7 @@ stalk: faces 0, 1, 2 the kernels from the tip down, 3 cob and husk.
 
 `dough_film.py` makes the bread game's pictures (`dough_*`; `python dough_film.py sheet` joins the 25 doughs).
 `hand_roll` is the bread roll alone, to keep and eat: faces 0, 1, 2 the bites from the tip down, 3 the last bit.
+`hand_shell` is the seashell alone, to keep and listen to. Pictures for the page: `rope_film.py`.
 
 `grub_film.py` makes the glow grub game's pictures (`grub_*`). `hand_lamp` is the brass lantern alone, to hold:
 face 0 flame (full bright), 1 glass (alpha blending), 2 brass (give it some shine). The importer sorts a

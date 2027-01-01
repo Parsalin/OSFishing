@@ -14,6 +14,7 @@
  *   lights a lantern covered and uncovered to find what glows (LightsOut.php).
  *   shuck  husks pulled off ears of corn to see which is worth it (Shuck.php).
  *   dough  bread dough folded until it feels right (Dough.php).
+ *   rope   a shrimp trap out of sight, felt through its rope (RopeTrap.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -32,6 +33,7 @@ require_once __DIR__ . '/HatTrick.php';
 require_once __DIR__ . '/LightsOut.php';
 require_once __DIR__ . '/Shuck.php';
 require_once __DIR__ . '/Dough.php';
+require_once __DIR__ . '/RopeTrap.php';
 
 class Gathering
 {
@@ -96,6 +98,11 @@ class Gathering
             'name' => 'Bread Picnic', 'game' => 'dough', 'digs' => 8, 'bait' => 'Bread Dough', 'cost' => 1,
             'keep' => 'roll',
             'finds' => ['berries' => 22, 'wax' => 22],   // % chance that one lies beside the bowl
+        ],
+        'shrimp_trap' => [
+            'name' => 'Shrimp Trap', 'game' => 'rope', 'digs' => 8, 'bait' => 'Shrimp', 'cost' => 1,
+            'keep' => 'seashell',
+            'finds' => ['clay' => 30, 'shell' => 40],   // % chance that one gets into the trap, if it is out for long enough
         ],
     ];
 
@@ -266,7 +273,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), 'rope' => RopeTrap::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -546,6 +553,47 @@ class Gathering
         return ['dough' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /** Let the trap sit a little longer, or haul it in: free, and the end of the round. */
+    public static function rope(array $player, int $roundId, bool $haul): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'rope') json_error('There is no trap here.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $haul, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            $left = (int)$round['digs_left'];
+            $r = ['haul' => $haul, 'n' => 0, 'why' => '', 'find' => null, 'part' => '', 'full' => false];
+            if (!$haul) {
+                if ($left < 1) self::fail($pdo, 'The bait is long gone. Haul it in.', 409);
+                $left--;
+                $layout = RopeTrap::sit($layout);
+            } else {
+                if (!$layout['feels']) self::fail($pdo, 'It has only just gone in. Let it sit first.', 409);
+                for ($i = $layout['in']; $i > 0; $i--) {
+                    if (self::giveBait($pdo, $pid, $kind['bait']) === null) { $r['full'] = true; break; }
+                    $r['n']++;
+                }
+                if (!empty($layout['find']['in'])) {
+                    $r['find'] = Crafting::giveFoundPart($pdo, $pid, $layout['find']['part']);
+                    if ($r['find'] !== null) $r['part'] = $layout['find']['part'];
+                }
+                $r['why'] = RopeTrap::why($layout);
+                $layout['got'] = $layout['in'];
+            }
+            $new = ['layout' => json_encode($layout), 'digs_left' => $haul ? 0 : $left, 'is_open' => $haul ? 0 : 1];
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => $new['layout'], ':d' => $new['digs_left'], ':o' => $new['is_open'], ':i' => $roundId]);
+            return $r + ['round' => $new + $round];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['rope' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
     /** A hand between the stones by lamplight. $darks: how long the lamp was covered each time since the last one (LightsOut::readDarks). */
     public static function lights(array $player, int $roundId, string $darks, int $x, int $y): array {
         $pid = (int)$player['id'];
@@ -659,6 +707,7 @@ class Gathering
         if (isset($layout['grubs'])) return $base + LightsOut::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['ears'])) return $base + Shuck::shown($layout, $open);
         if (isset($layout['need'])) return $base + Dough::shown($layout);
+        if (isset($layout['food'])) return $base + RopeTrap::shown($layout);
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {

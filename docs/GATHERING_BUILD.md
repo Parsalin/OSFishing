@@ -257,6 +257,23 @@ count on the HUD, standing up puts the tool away.
 - The bread roll is 1.67 times its model in-world (18.7 cm long): Matthew's size and grip.
   `roll_eat` is aimed for that size. Uploading the model again means resizing it again.
 
+## Shrimp, "Feel the Line" (built 2027-01-01)
+
+- A trap out of sight, only its rope to go by. Eight waits, no clock: each one the server
+  lets one thing happen (in, out, heavy, nothing) and the rope shows it, wrong 8% of the
+  time. Hauling is free and ends the round, also with no waits left. 3 at most.
+- **Something must warn ahead.** Counting shrimp alone was no better than always waiting four
+  times. Now the rope also trembles with nibbling that fades as the bait goes (it lasts 1 to 8
+  waits, differently each round), and with the bait gone they leave fast.
+- Measured over 30,000 rounds each: reading the rope 1.7, always four waits 1.5, at random
+  1.0, to the end 0.7. Clay or a shell gets in if it is out long enough: 23% for a careful player.
+- Rules: `web/includes/RopeTrap.php`; page `web/public/hud/rope.js` (water and rope are drawn,
+  the bank, trap and catch are pictures: `rope_film.py`).
+- Pieces `Trap` (frame, wire, its end of the rope) and `Line` (the rope out to the water) take
+  turns (`setTrap()`), and `Item` goes with the trap. `part` = `out`, `rope`, `haul`.
+- `Line` runs below the ground at the water's edge, so that is the bottom the seat is measured from.
+- To keep: a seashell (`hand_shell`), lifted to the ear: `shell_listen` and `shell_sea` go inside it.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

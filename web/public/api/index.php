@@ -1654,7 +1654,12 @@ try {
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);
             if ($action === 'web_gather_view') json_success(Gathering::view($player));
-            if ($action === 'web_gather_start') json_success(Gathering::start($player));
+            if ($action === 'web_gather_start') {
+                $res = Gathering::start($player);
+                // The trap leaves the scene: it is down in the water now
+                if (($res['game'] ?? '') === 'rope') PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act', 'result' => 'none', 'part' => 'out']);
+                json_success($res);
+            }
             $res = Gathering::dig($player, (int)require_param('round_id'), (int)require_param('place'));
             // The avatar digs at the spot, and the scene shows what came up
             PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
@@ -1720,6 +1725,16 @@ try {
             PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
                 'result' => $dg['find'] !== null ? 'find' : ($dg['n'] ? 'bait' : 'none'), 'part' => $dg['part'] ?: ($dg['do'] === 'fold' || $dg['do'] === 'find' ? '' : $dg['do'])]);
             if ($dg['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
+        case 'web_gather_rope':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::rope($player, (int)require_param('round_id'), require_param('do') === 'haul');
+            $rp = $res['rope'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $rp['find'] !== null ? 'find' : ($rp['n'] ? 'bait' : 'none'), 'part' => $rp['haul'] ? ($rp['part'] ?: 'haul') : 'rope']);
+            if ($rp['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
         case 'web_gather_lamp':

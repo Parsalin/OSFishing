@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-shrimp-trap', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Shrimp have a gathering spot of their own. The trap is down where you can\'t see it: feel what the rope does, and choose when to haul it in. You can keep a seashell to listen to.'],
         ['id' => '2027-01-01-bread-picnic', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Bread Dough has a picnic blanket of its own. Every batch is different: fold it, feel whether it wants flour or water, and roll it into balls when it is just right. You can keep a bread roll to eat.'],
         ['id' => '2027-01-01-corn-basket', 'date' => '2027-01-01', 'type' => 'new',

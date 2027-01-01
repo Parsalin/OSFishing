@@ -14,6 +14,7 @@
 //   Base     the ground: the root. Plants: always there.
 //   Tool     the tool lying in the scene. Hidden while the sitter holds one.
 //   Find_<x> an extra find. Hidden, and shown for a moment when it turns up.
+//   Trap     a shrimp trap: gone while it is down in the water. Line: its rope then, hidden otherwise.
 //
 // CONTENTS (a missing one is skipped):
 //               worms                              minnows
@@ -37,6 +38,10 @@
 //   animations: dough_idle, dough_fold, dough_dust, dough_ball, dough_pick
 //   sounds:     dough_squish, flour_puff, dough_splash, dough_pat, picnic_find
 //   object:     OSFishing Bread Roll (with roll_eat and roll_bite inside it): only to keep
+//               shrimp (bare hands, no tool)
+//   animations: rope_idle, rope_haul, rope_take
+//   sounds:     rope_creak, trap_splash, shrimp_flick, shell_find
+//   object:     OSFishing Seashell (with shell_listen and shell_sea inside it): only to keep
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -52,7 +57,9 @@
 //                                         or dark / light: the lantern was covered, uncovered.
 //                                         part swap: they put one ear back for another;
 //                                         flour / water: that went on the dough;
-//                                         roll: the dough is rolled into balls
+//                                         roll: the dough is rolled into balls;
+//                                         out: the trap goes into the water, rope: it stays there
+//                                         a while longer, haul (or what was found): it comes in
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -79,6 +86,7 @@ string  ANIM_ADD = "";       // puts flour or water on, instead of ANIM_ACT
 string  SND_FLOUR = "";
 string  SND_WATER = "";
 string  KEEP     = "";       // what they may keep, when it isn't the tool
+string  SND_ROPE = "";       // a trap on a rope belongs here: the rope, felt
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -150,6 +158,20 @@ setKind() {
         DIG_SEC = 1.3;
         return;
     }
+    if (llGetInventoryType("rope_idle") == INVENTORY_ANIMATION) {
+        KIND = "shrimp_trap";
+        STAND = <-0.68, 0.0, 0.21>;      // the rope goes out below the ground: that is our bottom
+        TOOL = "";
+        KEEP = "OSFishing Seashell";
+        ANIM_IDLE = "rope_idle"; ANIM_ACT = "rope_haul"; ANIM_FIND = "rope_take";
+        ANIM_BAIT = "rope_take";
+        SND_ACT = "trap_splash"; SND_BAIT = "shrimp_flick"; SND_FIND = "shell_find";
+        SND_ROPE = "rope_creak";
+        WATER = TRUE;
+        DIP_SEC = 1.7;
+        DIG_SEC = 2.6;
+        return;
+    }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
         KIND = "cricket_log";
         STAND = <-0.70, 0.0, 0.05>;
@@ -197,6 +219,8 @@ float   gDipAt   = 0.0;      // the net goes in then. 0 = it has
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
 float   gGiveAt  = 0.0;      // no other copy of the tool before then
+integer gOut     = FALSE;    // the trap is down in the water
+integer gEmpty   = FALSE;    // it came up with nothing in it
 integer gDark    = FALSE;    // the sitter has covered the lantern
 integer gHeld    = FALSE;    // they hold the tool
 integer gNight   = -1;       // what we last told the server
@@ -231,6 +255,19 @@ integer linkNamed(string name) {
 showPiece(string name, integer on) {
     integer i = linkNamed(name);
     if (i) llSetLinkAlpha(i, (float)on, ALL_SIDES);
+}
+
+// What the spot gives lies there while there is some. In a trap, it goes and comes with the trap.
+showItem() {
+    showPiece("Item", gReady && !gOut && !gEmpty);
+}
+
+setTrap(integer out) {
+    if (SND_ROPE == "") return;
+    gOut = out;
+    showPiece("Trap", !out);
+    showPiece("Line", out);
+    showItem();
 }
 
 hideFinds() {
@@ -424,6 +461,8 @@ checkSeat() {
     gToolFit = "";
     gDark = FALSE;
     lights();
+    gEmpty = FALSE;
+    setTrap(FALSE);
     if (gSitter == NULL_KEY) {
         setTimer();
         return;
@@ -445,6 +484,18 @@ giveTool() {
 
 // Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
+    if (SND_ROPE != "" && (part == "out" || part == "rope")) {
+        if (!gOut) {                     // over the side with it
+            gResult = "";                // the last haul is over, seen or not
+            hideFinds();
+            gEmpty = FALSE;
+            ripple();
+            playSound(SND_ACT, 0.4);
+            setTrap(TRUE);
+        }
+        else playSound(SND_ROPE, 0.35);
+        return;
+    }
     if (gResult == "") {
         integer pick = ANIM_PICK != "" && result == "find";
         string go = ANIM_ACT;
@@ -486,6 +537,8 @@ dip() {
 turnUp() {
     string r = gResult;
     gResult = "";
+    gEmpty = (r == "none");
+    setTrap(FALSE);
     if (DIP_SEC == 0.0) puff();
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
@@ -532,6 +585,7 @@ default {
         hideFinds();
         showPiece("Tool", TRUE);
         lights();
+        setTrap(FALSE);
         if (llAvatarOnSitTarget() == NULL_KEY) measure();
         gCheckAt = llGetUnixTime() + 20;   // the URL usually comes first and checks in
         setTimer();
@@ -580,7 +634,7 @@ default {
             gSpotId = (integer)jget(body, "spot_id");
             gReady = (jget(body, "state") == "ready");
             gCheckAt = llGetUnixTime() + (integer)jget(body, "next");
-            showPiece("Item", gReady);
+            showItem();
             lights();
             if (first && (integer)jget(body, "placed") == 0)
                 llOwnerSay("All your gathering places are in use, so this one stays empty. Choose which ones work on the OSFishing website, under My spots.");
@@ -589,7 +643,7 @@ default {
         else {
             string why = jget(body, "error");
             if (why == "") why = "The OSFishing server didn't answer. Trying again in a few minutes.";
-            if (gSpotId == 0) { llOwnerSay(why); showPiece("Item", FALSE); }
+            if (gSpotId == 0) { llOwnerSay(why); showItem(); }
         }
         setTimer();
     }

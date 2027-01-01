@@ -99,6 +99,10 @@ animation that's missing.
 | `dough_ball` | GatherSpot (bread) | 5 | no | Sits up, rolls a ball between the palms, a nod (over `dough_idle`) |
 | `dough_pick` | GatherSpot (bread) | 5 | no | Right hand picks something up and lifts it to look (over `dough_idle`) |
 | `roll_eat` | GatherTool (a kept bread roll) | 5 | no | Right arm and head only: one bite at 0.75 s |
+| `rope_idle` | GatherSpot (shrimp) | 4 | yes | Kneeling upright, a rope through both hands, drawn in and let out a little |
+| `rope_haul` | GatherSpot (shrimp) | 5 | no | Hand over hand, three pulls; the trap is up at 1.7 s and in at 2.5 s (over `rope_idle`) |
+| `rope_take` | GatherSpot (shrimp) | 5 | no | Right hand down into the trap at 0.8 s, and up to the light (over `rope_idle`) |
+| `shell_listen` | GatherTool (a kept seashell) | 5 | no | Right arm and head only: up to the ear at 0.9 s, listening until 4.8 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |
