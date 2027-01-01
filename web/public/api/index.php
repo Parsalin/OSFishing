@@ -503,6 +503,9 @@ try {
         case 'web_spot_restore':
             json_success(SpotSetup::restore(AuthEmbed::requireWeb(), (int)require_param('spot_id'), (int)require_param('old_id')));
 
+        case 'web_spot_new_object':
+            json_success(SpotSetup::newObject(AuthEmbed::requireWeb(), (int)require_param('spot_id')));
+
         case 'web_spot_arrive_here':
             json_success(SpotSetup::arriveHere(AuthEmbed::requireWeb(), (int)require_param('spot_id')));
 

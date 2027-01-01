@@ -791,6 +791,11 @@ async function spotDelete() {
   if (r.success) { showToast(r.message || 'Spot deleted'); loadSpot(); }
   else showToast(r.error || 'Could not delete the spot', true);
 }
+function spotNewObject() {
+  if (!state.spotNewArmed) { state.spotNewArmed = true; render(); setTimeout(()=>{ state.spotNewArmed = false; render(); }, 5000); return; }
+  state.spotNewArmed = false;
+  spotAsk('web_spot_new_object', {});
+}
 async function spotRemoveJunk(junkId) {
   const r = await api('web_spot_remove_junk', { junk_id: String(junkId) });
   if (r.success) { showToast('Junk item removed'); loadSpot(); }
@@ -2567,7 +2572,7 @@ function minsLeft(m) { m = Math.max(0, parseInt(m,10)||0); return m >= 60 ? `${M
 
 // Setting up a new spot (SpotSetup.php): one question at a time.
 function renderSpotSetup(d) {
-  const u = d.setup, s = d.spot, a = state.spotSetup, step = a.step || (u.old.length ? 0 : 1);
+  const u = d.setup, s = d.spot, a = state.spotSetup, step = a.step || (u.was || u.old.length ? 0 : 1);
   const go = n => { state.spotSetup.step = n; render(); window.scrollTo(0, 0); };
   const muted = {fontSize:'var(--f2)',color:'var(--text-muted)',margin:'10px 0'};
   const btn = (text, on, fn, off) => h('button',{class:'btn '+(on?'btn-primary':'btn-secondary'),disabled:!!off||state.spotBusy,onClick:fn}, text);
@@ -2578,6 +2583,12 @@ function renderSpotSetup(d) {
     h('div',{class:'section-header'},h('h1',{class:'section-title'},'New fishing spot'),
       step ? h('span',{style:{color:'var(--text-secondary)'}},`Step ${step} of 4`) : null),
     h('div',{class:'card'},h('div',{class:'card-body'},h('h2',{class:'h2',style:{marginBottom:'6px'}},title),...c)));
+
+  if (step === 0 && u.was && !a.list) return card(`Is this still ${u.was.name}?`,
+    h('p',{style:muted},`This object remembers being ${u.was.name}, with ${u.was.catches} ${u.was.catches===1?'catch':'catches'}.`),
+    u.was.in_use ? h('p',{style:muted},`Another object is ${u.was.name} right now. If this one takes over, that one goes blank.`) : null,
+    row(btn(`Take over ${u.was.name}`, !u.was.in_use, ()=>spotAsk('web_spot_restore',{old_id:String(u.was.id)},done)),
+      btn('Make a new spot', !!u.was.in_use, ()=>{ a.list = true; if (u.old.length) render(); else go(1); })));
 
   if (step === 0) return card('Bring back an old spot?',
     h('p',{style:muted},'It keeps its level, catches and records.'),
@@ -2832,7 +2843,10 @@ function renderSpot() {
       ),
       h('div',{style:Object.assign({marginTop:'10px'},muted)},
         (ss ? `You have ${ss.used} of ${ss.limit} active spots.` : '') +
-        (d.is_owner ? ' Deleting keeps the catch history; you can restore it later.' : ''))
+        (d.is_owner ? ' Deleting keeps the catch history; you can restore it later.' : '')),
+      d.is_owner || isSys ? h('div',{style:{marginTop:'14px'}},fold('spot-new','Use this object for a new spot',
+        h('p',null,`The object starts over as a new spot. ${s.name} keeps its history, and you can bring it back in any object here.`),
+        h('button',{class:'btn btn-secondary btn-sm',disabled:state.spotBusy,onClick:spotNewObject},state.spotBusy ? 'Asking the spot...' : state.spotNewArmed ? 'Tap again to do it' : 'Make it a new spot'))) : null
     );
   }
 

@@ -1140,7 +1140,18 @@ class PairingAuth {
             'spot_xp'         => $xp,
             'spot_xp_to_next' => $xpToNext,
             'spot_level_ready'=> (bool)$row['spot_level_ready'],
+            'same_object'     => self::isSpotObject($spotId),
         ];
+    }
+
+    /** Is the object asking the one this spot lives in? No = a copy, or one rezzed again. */
+    private static function isSpotObject(int $spotId): bool {
+        $key = strtolower(trim((string)($_SERVER['HTTP_X_SECONDLIFE_OBJECT_KEY'] ?? '')));
+        if ($key === '') return false;
+        $s = db()->prepare("SELECT 1 FROM prim_callbacks WHERE prim_type = 'fishing_spot' AND ref_id = :s AND prim_uuid = :k
+                            UNION SELECT 1 FROM fishing_spots WHERE id = :s2 AND setup_prim = :k2 LIMIT 1");
+        $s->execute([':s' => $spotId, ':k' => $key, ':s2' => $spotId, ':k2' => $key]);
+        return (bool)$s->fetchColumn();
     }
 
     /**

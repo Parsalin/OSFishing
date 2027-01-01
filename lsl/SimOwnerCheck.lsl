@@ -10,7 +10,8 @@
 // KEEP THE FIRST NUMBER AT 0. Other numbers remove people or ban them.
 //
 // This is a script of its own so that a grid without that function only loses
-// this, never the HUD. Say /simowner to check by hand and see the answer.
+// this, never the HUD. It asks by itself, 20 seconds after the HUD is worn or
+// its wearer arrives in a region.
 
 integer LINK_SIM_OWNER = 7710009;   // link message to FishingHUD
 float   SETTLE         = 20.0;      // let the HUD connect first
@@ -25,7 +26,6 @@ tell() {
 
 default {
     state_entry() {
-        llListen(0, "", llGetOwner(), "/simowner");
         if (llGetAttached()) llSetTimerEvent(SETTLE);
     }
 
@@ -45,14 +45,5 @@ default {
     timer() {
         llSetTimerEvent(0.0);
         if (ownsSim()) tell();
-    }
-
-    listen(integer channel, string name, key id, string message) {
-        if (ownsSim()) {
-            llOwnerSay("Yes, you own this sim (" + llGetRegionName() + "). It will be on your My spots page in a moment.");
-            tell();
-        } else {
-            llOwnerSay("This sim says you are not its owner (" + llGetRegionName() + ").");
-        }
     }
 }

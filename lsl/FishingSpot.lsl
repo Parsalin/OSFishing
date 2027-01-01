@@ -1,7 +1,7 @@
 // ============================================================
 // FishingSpot — Fishing spot prim: setup, management, buffs
 // ============================================================
-// Persistence: LinksetData keys "spot_id" and "spot_owner"
+// Persistence: LinksetData keys "spot_id", "spot_owner", "spot_prim"
 // Buff delivery: server push via llRequestURL (primary)
 //               + poll fallback every BUFF_POLL_INTERVAL seconds
 //
@@ -12,12 +12,17 @@
 // Not set up yet: the owner's touch asks the server for a draft spot and
 //   opens ITS page on the HUD the same way; they set it up there. We ask how
 //   it went (spot_setup_status) until it's done. There are no dialogs.
-// Make this object a NEW spot (a copy of another one still thinks it is that
-//   one): the owner says /spot new nearby, then touches it within 30 seconds.
-//   Every spot in hearing waits for that touch; only the touched one forgets.
-// The page asks us two things only we can see, answered in the push reply:
+// Starting with a spot in linkset data (rezzed, copied, new script):
+//   another owner's     -> wiped, we are a blank spot
+//   ours, same object   -> carry on
+//   ours, other object  -> (a copy, or rezzed again) the setup page asks: take
+//                          that spot over, or make a new one? Until then we are
+//                          no spot at all, so the original is left alone.
+// A button on the spot's page also turns a live object into a new spot.
+// What the page asks us, answered in the push reply:
 //   where   -> AT|x|y|z (where the first of the named avatars stands) or AWAY
 //   objects -> OBJECTS, then the objects in our inventory, one per line
+//   forget  -> FORGOT (we are a new spot now, setup opens) or NO
 // ============================================================
 
 string  gApiUrl = "https://osfishing.flamesfall.net/api/";
@@ -81,9 +86,8 @@ integer gDraftUntil = 0;        // stop asking after this (unix time)
 float   DRAFT_POLL  = 10.0;
 integer DRAFT_SECS  = 1200;
 
-// ── /spot new: waiting for the owner's touch until this (unix time) ──
-integer gForgetUntil = 0;
-integer FORGET_SECS  = 30;
+integer gWasSpot    = 0;        // the spot we remember being, to ask about
+string  gWasName    = "";
 
 
 // ============================================================
@@ -124,6 +128,7 @@ setTextSafe(string text, vector color, float alpha) {
 setTextLabel() {
     if (!gSetupDone) {
         if (gDraftId) setTextSafe("Fishing Spot\n(Being set up...)", <1.0, 0.8, 0.3>, 1.0);
+        else if (gWasSpot) setTextSafe("Fishing Spot\nWas " + gWasName + "\n(Touch to choose)", <1.0, 0.8, 0.3>, 1.0);
         else          setTextSafe("Fishing Spot\n(Touch to set up)", <1.0, 0.8, 0.3>, 1.0);
     } else if (!gIsActive) {
         string levelTag = " (Lvl " + (string)gSpotLevel + " - Inactive)";
@@ -172,6 +177,7 @@ registerCallback() {
     integer spot = gSpotId;
     if (gDraftId) spot = gDraftId;
     if (gCallbackUrl == "" || spot <= 0) return;
+    if (!gDraftId && !gRegistered) return;   // not sure yet that we are this spot
     llHTTPRequest(gApiUrl, [
         HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
     ], "action=register_spot_callback" +
@@ -202,11 +208,13 @@ notifyPlayer(key av) {
 saveSpotData() {
     llLinksetDataWrite("spot_id",    (string)gSpotId);
     llLinksetDataWrite("spot_owner", (string)llGetOwner());
+    llLinksetDataWrite("spot_prim",  (string)llGetKey());
 }
 
 clearSpotData() {
     llLinksetDataDelete("spot_id");
     llLinksetDataDelete("spot_owner");
+    llLinksetDataDelete("spot_prim");
 }
 
 resetToUnsetup() {
@@ -215,6 +223,12 @@ resetToUnsetup() {
         gCallbackUrl = "";
         llReleaseURL(url);
     }
+    clearSpotState();
+    llRequestURL();   // the next setup needs one
+}
+
+// Be an object that was never set up. Keeps the callback URL.
+clearSpotState() {
     gSpotId           = 0;
     gSpotName         = "";
     gWaterType        = "";
@@ -227,10 +241,12 @@ resetToUnsetup() {
     gMinLevel         = 1;
     gDraftId          = 0;
     gSpotLevelReady   = FALSE;
+    gInRange          = [];
+    gWasSpot          = 0;
+    gWasName          = "";
     llSensorRemove();
     llSetTimerEvent(0.0);
     setTextLabel();
-    llRequestURL();   // the next setup needs one
 }
 
 applyBuffPush(string bname) {
@@ -350,6 +366,7 @@ beginSetup() {
        "&pos_x="        + (string)pos.x +
        "&pos_y="        + (string)pos.y +
        "&pos_z="        + (string)pos.z +
+       "&was_spot="     + (string)gWasSpot +
        "&callback_url=" + llEscapeURL(gCallbackUrl));
 }
 
@@ -358,6 +375,33 @@ askSetup() {
     gHttpReq    = llHTTPRequest(gApiUrl, [
         HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
     ], "action=spot_setup_status");
+}
+
+// Forget which spot we are and start setup for a new one.
+becomeNewSpot() {
+    clearSpotData();
+    clearSpotState();
+    beginSetup();
+}
+
+// Are we the object this spot lives in, or a copy / rezzed again? Our own
+// note says so; without one (an older script) the server knows the object.
+integer isSameObject(string body) {
+    if (llLinksetDataRead("spot_prim") == (string)llGetKey()) return TRUE;
+    string same = llJsonGetValue(body, ["same_object"]);
+    return (same == JSON_INVALID || same == "true" || same == "1" || same == JSON_TRUE);
+}
+
+// We remember a spot but aren't its object: the owner chooses on the page.
+// The linkset data stays until they do, so a reset asks again.
+askWhichSpot() {
+    integer was = gSpotId;
+    string  nm  = gSpotName;
+    clearSpotState();
+    gWasSpot = was;
+    gWasName = nm;
+    setTextLabel();
+    beginSetup();
 }
 
 // Where the first of these avatars stands, if one is in this region.
@@ -394,13 +438,13 @@ string objectNames() {
 default {
     state_entry() {
         llListen(CH_SPOT_TO_HUD, "", NULL_KEY, "");
-        llListen(0, "", llGetOwner(), "");   // /spot new
         llRequestURL();
 
         string storedId    = llLinksetDataRead("spot_id");
         string storedOwner = llLinksetDataRead("spot_owner");
 
         if (storedId == "" || storedOwner != (string)llGetOwner()) {
+            clearSpotData();   // never carry another owner's spot
             gSetupDone  = FALSE;
             gRegistered = FALSE;
             gIsActive   = FALSE;
@@ -410,7 +454,7 @@ default {
 
         gSpotId        = (integer)storedId;
         gSetupDone     = TRUE;
-        gRegistered    = TRUE;
+        gRegistered    = FALSE;   // until we know we are its object
         gLastHeartbeat = 0;
         setTextSafe("Fishing Spot\n(Loading...)", <1.0, 0.8, 0.3>, 1.0);
 
@@ -451,21 +495,6 @@ default {
 
         float holdTime = llGetTime() - gTouchStartTime;
 
-        // The owner said /spot new and means this one.
-        if (who == llGetOwner() && llGetUnixTime() < gForgetUntil) {
-            gForgetUntil = 0;
-            string was = gSpotName;
-            integer wasId = gSpotId;
-            clearSpotData();
-            resetToUnsetup();
-            if (was != "") was = " It is no longer " + was + ".";
-            // We were a copy? The website was talking to us instead of the
-            // original, so the original signs in again.
-            if (wasId > 0) llRegionSay(CH_SPOT_TO_HUD, "SPOT_COPY_GONE|" + (string)wasId);
-            llOwnerSay("This is a new fishing spot now." + was + " Touch it again to set it up.");
-            return;
-        }
-
         if (!gSetupDone) {
             if (who != llGetOwner()) {
                 llRegionSayTo(who, 0, "This fishing spot hasn't been set up yet.");
@@ -475,12 +504,13 @@ default {
             return;
         }
 
+        if (!gRegistered) { requestStatus("status"); return; }   // loading failed: try again
         setTextLabel();
 
         // Long press: the toucher's HUD opens this spot's page (details,
         // buffs, their fish here; settings too if it's theirs).
         if (holdTime >= LONG_PRESS) {
-            if (gRegistered) openOnHud(who, gSpotId);
+            openOnHud(who, gSpotId);
             return;
         }
 
@@ -565,6 +595,13 @@ default {
 
         if (ptype == "where")   { llHTTPResponse(id, 200, whereIs(llJsonGetValue(body, ["who"]))); return; }
         if (ptype == "objects") { llHTTPResponse(id, 200, objectNames()); return; }
+        if (ptype == "forget") {
+            if (gRegistered && llListFindList(llCSV2List(llJsonGetValue(body, ["who"])), [(string)llGetOwner()]) != -1) {
+                llHTTPResponse(id, 200, "FORGOT");
+                becomeNewSpot();
+            } else llHTTPResponse(id, 200, "NO");
+            return;
+        }
         llHTTPResponse(id, 200, "OK");
 
         // The owner finished on the page (or brought back an old spot).
@@ -574,11 +611,13 @@ default {
         // Settings changed on the website: re-read them.
         if (ptype == "spot_refresh" && gSpotId > 0) { requestStatus("refresh"); return; }
         if (ptype == "spot_removed" && gSpotId > 0) {
+            string was = gSpotName;
             gIsActive = FALSE;
             applyActiveState();   // tells HUDs in range the spot is gone
             clearSpotData();
             resetToUnsetup();
-            llOwnerSay("This fishing spot was deleted on the website. Touch it to restore a spot or set up a new one.");
+            if (llJsonGetValue(body, ["why"]) == "taken") llOwnerSay(was + " lives in another object now. This one is a blank spot.");
+            else llOwnerSay("This fishing spot was deleted on the website. Touch it to restore a spot or set up a new one.");
             return;
         }
     }
@@ -612,7 +651,11 @@ default {
 
         // ── Spot status (on load / after restore) ──
         if (gHttpAction == "status") {
-            if (readStatus(body)) activateSpotSession();
+            if (!readStatus(body)) return;
+            if (!isSameObject(body)) { askWhichSpot(); return; }
+            gRegistered = TRUE;
+            saveSpotData();
+            activateSpotSession();
             return;
         }
 
@@ -675,6 +718,8 @@ default {
             if (llJsonGetValue(body, ["done"]) != "1") return;
             gDraftId       = 0;
             gSpotId        = (integer)llJsonGetValue(body, ["spot_id"]);
+            gWasSpot       = 0;
+            gWasName       = "";
             gSetupDone     = TRUE;
             gRegistered    = TRUE;
             gLastHeartbeat = 0;
@@ -685,24 +730,9 @@ default {
     }
 
     listen(integer ch, string name, key id, string msg) {
-        // ── Owner debug commands ──
-        if (ch == 0 && id == llGetOwner()) {
-            if (gSetupDone && (msg == "/spot new" || msg == "/spot reset" || msg == "/spot wipe")) {
-                gForgetUntil = llGetUnixTime() + FORGET_SECS;
-                llOwnerSay(gSpotName + ": touch me within " + (string)FORGET_SECS +
-                           " seconds to make this object a new spot. Otherwise nothing changes.");
-            }
-            return;
-        }
-
         // ── Junk delivery from HUD ──
         if (ch == CH_SPOT_TO_HUD) {
             list parts = llParseString2List(msg, ["|"], []);
-            if (llList2String(parts, 0) == "SPOT_COPY_GONE") {
-                if (gRegistered && llGetOwnerKey(id) == llGetOwner() && (integer)llList2String(parts, 1) == gSpotId)
-                    registerCallback();
-                return;
-            }
             if (llList2String(parts, 0) == "DELIVER_JUNK") {
                 integer reqSpotId = (integer)llList2String(parts, 1);
                 if (reqSpotId != gSpotId) return;

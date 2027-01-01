@@ -23,7 +23,7 @@ class Changelog
 {
     const ENTRIES = [
         ['id' => '2027-01-01-spot-new', 'date' => '2027-01-01', 'type' => 'new',
-         'text' => 'You can copy a fishing spot you built and turn the copy into a new one. Say /spot new near it, then touch the copy. (Needs the updated fishing spot.)'],
+         'text' => 'Copy a fishing spot, or rez one again, and it asks on your HUD: take over the old spot, or make a new one? A spot given to someone else starts out blank. (Needs the updated fishing spot.)'],
         ['id' => '2026-12-31-spot-page-names', 'date' => '2026-12-31', 'type' => 'changed',
          'text' => 'A fishing spot\'s page no longer gives away fish you haven\'t met. Other people\'s catches there show as ??? until you know that fish.'],
         ['id' => '2026-12-31-land-page', 'date' => '2026-12-31', 'type' => 'new',

@@ -53,8 +53,9 @@ class SpotSetup
         $pdo->exec('DELETE FROM fishing_spots WHERE setup_complete = 0 AND archived = 0 AND is_active = 0
                     AND setup_prim IS NOT NULL AND created_at < UTC_TIMESTAMP() - INTERVAL ' . self::DRAFT_DAYS . ' DAY');
 
+        $was = self::remembered($p, (int)($in['was_spot'] ?? 0), $region, $grid);
         $at = [
-            ':r' => $region, ':g' => $grid,
+            ':r' => $region, ':g' => $grid, ':was' => $was,
             ':rx' => isset($in['region_x']) ? (int)$in['region_x'] : null,
             ':ry' => isset($in['region_y']) ? (int)$in['region_y'] : null,
             ':x' => (float)($in['pos_x'] ?? 0), ':y' => (float)($in['pos_y'] ?? 0), ':z' => (float)($in['pos_z'] ?? 0),
@@ -64,7 +65,7 @@ class SpotSetup
         $id = (int)$s->fetchColumn();
         if ($id) {
             $pdo->prepare('UPDATE fishing_spots SET region_name = :r, grid_name = :g, region_x = :rx, region_y = :ry,
-                           pos_x = :x, pos_y = :y, pos_z = :z, created_at = UTC_TIMESTAMP() WHERE id = :id')->execute($at + [':id' => $id]);
+                           pos_x = :x, pos_y = :y, pos_z = :z, setup_from = :was, created_at = UTC_TIMESTAMP() WHERE id = :id')->execute($at + [':id' => $id]);
         } else {
             $s = $pdo->prepare('SELECT COUNT(*) FROM fishing_spots WHERE player_id = :p AND setup_complete = 0 AND setup_prim IS NOT NULL');
             $s->execute([':p' => $p['id']]);
@@ -73,14 +74,37 @@ class SpotSetup
             $pdo->prepare('UPDATE fishing_spots SET setup_prim = NULL WHERE setup_prim = :k')->execute([':k' => $prim]);
             $pdo->prepare("
                 INSERT INTO fishing_spots (player_id, name, water_type_id, region_name, grid_name, region_x, region_y,
-                                           pos_x, pos_y, pos_z, is_active, setup_complete, setup_prim, created_at)
-                VALUES (:p, '', (SELECT id FROM water_types ORDER BY min_level, id LIMIT 1), :r, :g, :rx, :ry, :x, :y, :z, 0, 0, :k, UTC_TIMESTAMP())
+                                           pos_x, pos_y, pos_z, is_active, setup_complete, setup_prim, setup_from, created_at)
+                VALUES (:p, '', (SELECT id FROM water_types ORDER BY min_level, id LIMIT 1), :r, :g, :rx, :ry, :x, :y, :z, 0, 0, :k, :was, UTC_TIMESTAMP())
             ")->execute($at + [':p' => $p['id'], ':k' => $prim]);
             $id = (int)$pdo->lastInsertId();
         }
         $url = trim((string)($in['callback_url'] ?? ''));
         if ($url !== '') PrimCallback::register($prim, 'fishing_spot', $url, $id, $region, $grid);
         return ['spot_id' => $id];
+    }
+
+    /** The spot an object says it used to be, if its owner may take it over here. */
+    private static function remembered(array $player, int $spotId, string $region, string $grid): ?int {
+        if ($spotId <= 0) return null;
+        $s = db()->prepare('SELECT id, player_id, is_system, region_name, grid_name FROM fishing_spots WHERE id = :id AND setup_complete = 1');
+        $s->execute([':id' => $spotId]);
+        $r = $s->fetch();
+        if (!$r || !self::maybeTheirs($player, $r) || strcasecmp((string)$r['region_name'], $region) !== 0
+            || Grid::identityOf((string)$r['grid_name']) !== Grid::identityOf($grid)) return null;
+        return (int)$r['id'];
+    }
+
+    private static function maybeTheirs(array $player, array $spot): bool {
+        return (int)$spot['is_system'] ? (bool)(int)$player['is_admin'] : (int)$spot['player_id'] === (int)$player['id'];
+    }
+
+    /** The object a spot lives in right now, other than $not: its row, or null when none has checked in lately. */
+    private static function liveObject(int $spotId, string $not): ?array {
+        $s = db()->prepare("SELECT prim_uuid, callback_url FROM prim_callbacks WHERE prim_type = 'fishing_spot' AND ref_id = :s AND prim_uuid <> :n
+                            AND last_seen > UTC_TIMESTAMP() - INTERVAL " . PrimCallback::STALE_SECS . ' SECOND ORDER BY last_seen DESC LIMIT 1');
+        $s->execute([':s' => $spotId, ':n' => $not]);
+        return $s->fetch() ?: null;
     }
 
     /** The object asks how its setup is going. */
@@ -113,7 +137,33 @@ class SpotSetup
         foreach (['archived' => 'deleted', 'inactive' => 'switched off', 'system_spots' => 'system'] as $k => $why) {
             foreach ($old[$k] ?? [] as $r) $list[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'catches' => (int)$r['catch_count'], 'why' => $why];
         }
+        // Spots still switched on whose object is gone.
+        $s = db()->prepare('
+            SELECT fs.id, fs.name, (SELECT COUNT(*) FROM catch_log cl WHERE cl.spot_id = fs.id) AS catches
+            FROM fishing_spots fs
+            WHERE fs.setup_complete = 1 AND fs.archived = 0 AND fs.is_active = 1 AND fs.region_name = :r AND ' . Grid::sameGridSql('fs.grid_name', ':gi') . '
+              AND ' . ((int)$player['is_admin'] ? '(fs.is_system = 1 OR fs.player_id = :p)' : 'fs.is_system = 0 AND fs.player_id = :p') . '
+            ORDER BY fs.id DESC');
+        $s->execute([':r' => $spot['region_name'], ':gi' => Grid::identityOf((string)$spot['grid_name']), ':p' => $player['id']]);
+        foreach ($s->fetchAll() as $r) {
+            if (!self::liveObject((int)$r['id'], '')) $list[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'catches' => (int)$r['catches'], 'why' => 'its object is gone'];
+        }
+
+        // The spot this object remembers being: asked about first.
+        $was = null;
+        $s = db()->prepare('SELECT setup_from, setup_prim FROM fishing_spots WHERE id = :id');
+        $s->execute([':id' => $spot['id']]);
+        $spot = $s->fetch() + $spot;
+        if ($spot['setup_from']) {
+            $s = db()->prepare('SELECT id, name, (SELECT COUNT(*) FROM catch_log cl WHERE cl.spot_id = fs.id) AS catches FROM fishing_spots fs WHERE id = :id AND setup_complete = 1');
+            $s->execute([':id' => $spot['setup_from']]);
+            if ($r = $s->fetch()) {
+                $was  = ['id' => (int)$r['id'], 'name' => $r['name'], 'catches' => (int)$r['catches'], 'in_use' => (bool)self::liveObject((int)$r['id'], (string)$spot['setup_prim'])];
+                $list = array_values(array_filter($list, fn($o) => $o['id'] !== $was['id']));
+            }
+        }
         return [
+            'was'      => $was,
             'old'      => array_slice($list, 0, 12),
             'waters'   => db()->query('SELECT name FROM water_types ORDER BY id')->fetchAll(PDO::FETCH_COLUMN),
             'used'     => $old['spot_count'], 'limit' => $old['spot_limit'],
@@ -186,12 +236,15 @@ class SpotSetup
     public static function restore(array $player, int $draftId, int $oldId): array {
         $pdo   = db();
         $draft = self::spotFor($player, $draftId, true);
-        $s = $pdo->prepare('SELECT * FROM fishing_spots WHERE id = :id AND setup_complete = 1 AND (archived = 1 OR is_active = 0)');
+        $s = $pdo->prepare('SELECT * FROM fishing_spots WHERE id = :id AND setup_complete = 1');
         $s->execute([':id' => $oldId]);
         $old = $s->fetch();
         if (!$old) json_error('That spot can\'t be brought back here.', 404);
-        $mine = !(int)$old['is_system'] && (int)$old['player_id'] === (int)$player['id'];
-        if (!$mine && !((int)$old['is_system'] && (int)$player['is_admin'])) json_error('Not authorized', 403);
+        if (!self::maybeTheirs($player, $old)) json_error('Not authorized', 403);
+        // One that is open and has its object is only given up to an object that remembers being it.
+        $live = self::liveObject($oldId, (string)$draft['setup_prim']);
+        $open = (int)$old['is_active'] && !(int)$old['archived'];
+        if ($open && $live && (int)$draft['setup_from'] !== $oldId) json_error('That spot is in use by another object.', 409);
         if ($old['region_name'] !== $draft['region_name']
             || Grid::identityOf((string)$old['grid_name']) !== Grid::identityOf((string)$draft['grid_name'])) {
             json_error('That spot belongs in another region.', 403);
@@ -201,10 +254,10 @@ class SpotSetup
             // The arrival point was chosen for the old place: keep it only if the spot hasn't moved far.
             $far = hypot((float)$old['pos_x'] - (float)$draft['pos_x'], (float)$old['pos_y'] - (float)$draft['pos_y']) > 20;
             $pdo->prepare('
-                UPDATE fishing_spots SET archived = 0, archived_at = NULL, is_active = 0, grid_name = :g, setup_prim = :k,
+                UPDATE fishing_spots SET archived = 0, archived_at = NULL, is_active = :on, grid_name = :g, setup_prim = :k,
                        pos_x = :x, pos_y = :y, pos_z = :z' . ($far ? ', arrive_x = NULL, arrive_y = NULL, arrive_z = NULL' : '') . '
                 WHERE id = :id
-            ')->execute([':g' => $draft['grid_name'], ':k' => $draft['setup_prim'], ':x' => $draft['pos_x'], ':y' => $draft['pos_y'], ':z' => $draft['pos_z'], ':id' => $oldId]);
+            ')->execute([':on' => $open ? 1 : 0, ':g' => $draft['grid_name'], ':k' => $draft['setup_prim'], ':x' => $draft['pos_x'], ':y' => $draft['pos_y'], ':z' => $draft['pos_z'], ':id' => $oldId]);
             $pdo->prepare("DELETE FROM prim_callbacks WHERE prim_type = 'fishing_spot' AND ref_id = :o AND prim_uuid <> :k")
                 ->execute([':o' => $oldId, ':k' => (string)$draft['setup_prim']]);
             $pdo->prepare("UPDATE prim_callbacks SET ref_id = :o WHERE prim_type = 'fishing_spot' AND ref_id = :d")->execute([':o' => $oldId, ':d' => $draftId]);
@@ -214,8 +267,13 @@ class SpotSetup
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $e;
         }
+        // The other object lets go. Sent straight to it, never queued: a queued
+        // one would reach the object that has the spot now.
+        if ($live && $live['callback_url']) {
+            PushQueue::later(static fn() => PushQueue::post((string)$live['callback_url'], ['type' => 'spot_removed', 'why' => 'taken']));
+        }
         PrimCallback::pushToSpot($oldId, ['type' => 'spot_setup']);
-        return ['message' => $old['name'] . ' is back, with its history. Switch it on when you\'re ready.', 'spot_id' => $oldId];
+        return ['message' => $old['name'] . ' is back, with its history.' . ($open ? '' : ' Switch it on when you\'re ready.'), 'spot_id' => $oldId];
     }
 
     // ═══════════════════════════════════════
@@ -233,12 +291,30 @@ class SpotSetup
         return trim($res['body']);
     }
 
+    /** The player's avatars, for the object to recognise: "uuid,uuid". */
+    private static function avatars(array $player): string {
+        $s = db()->prepare('SELECT LOWER(uuid) FROM player_uuids WHERE player_id = :p ORDER BY last_used_at DESC LIMIT 8');
+        $s->execute([':p' => $player['id']]);
+        return implode(',', $s->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * The spot's object stops being this spot and starts setup as a new one.
+     * The spot itself isn't touched: it can be brought back in any object.
+     * The object agrees only for its own owner.
+     */
+    public static function newObject(array $player, int $spotId): array {
+        self::spotFor($player, $spotId, false);
+        if (self::ask($spotId, ['type' => 'forget', 'who' => self::avatars($player)]) !== 'FORGOT') {
+            json_error('Only the owner of the object can do that.', 403);
+        }
+        return ['message' => 'This object is a new spot now. Its setup is opening on your HUD.'];
+    }
+
     /** Visitors arrive where the player stands now; the object looks. */
     public static function arriveHere(array $player, int $spotId): array {
         self::spotFor($player, $spotId);
-        $s = db()->prepare('SELECT uuid FROM player_uuids WHERE player_id = :p ORDER BY last_used_at DESC LIMIT 8');
-        $s->execute([':p' => $player['id']]);
-        $a = explode('|', self::ask($spotId, ['type' => 'where', 'who' => implode(',', $s->fetchAll(PDO::FETCH_COLUMN))]));
+        $a = explode('|', self::ask($spotId, ['type' => 'where', 'who' => self::avatars($player)]));
         if ($a[0] !== 'AT' || count($a) !== 4) json_error('You need to be in the same region as the spot. Stand where visitors should arrive, then press this again.', 409);
         return self::setArrival($spotId, $a[1], $a[2], $a[3]);
     }
