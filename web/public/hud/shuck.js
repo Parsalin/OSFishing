@@ -101,7 +101,8 @@ function say(t) { if (talk) talk(t); }
 function pick(i) { going = { from: hold, to: i, t: 0, hit: false }; if (i >= 0) { knock(1500, 1, .09, .4); say('Drag a strip of husk down. Click beside the ear to put it back.'); } else say('Pick an ear.'); }
 function need() { const e = round.ears[hold]; return e.off.filter(v => v === null).length; }
 function tear(k, drag) {
-  const i = hold, p = peel = { ear: i, k, p: 0, want: drag ? .05 : 1, r: null, after: 0 }; if (!drag) down = null;
+  if (hold < 0 || round.ears[hold].off[k] !== null) { down = null; return; }
+  const i = hold, p = peel = { ear: i, k, p: 0, want: drag ? .05 : 1, r: null, after: 0 }; if (drag) delete down.strip; else down = null;       // one press, one strip: still held when it is off, it must not tear again
   done(i, k).then(r => { if (r) { p.r = r; } else { p.fail = true; } }, () => { p.fail = true; });
 }
 function take() {
@@ -118,14 +119,14 @@ function advance(d) {
   if (grab) { grab.t += d; if (grab.r && grab.t > .8) { const r = grab.r; grab = null; r.tell(); } }
   if (peel) {
     const q = peel, was = q.p;
-    if (q.fail) { q.p -= d / .2; if (q.p <= 0) peel = null; return; }
+    if (q.fail) { q.p -= d / .2; if (q.p <= 0) peel = down = null; return; }
     const most = q.r ? 1 : .20, sp = down ? 9 : 2.6; q.p = Math.min(most, q.p + clamp(q.want - q.p, 0, sp * d)); if (q.r) { round.ears[q.ear].off[q.k] = q.r.under; if (q.p > .97 && !down) q.p = 1; if (q.p > .995) q.p = 1; }
     if (q.p > was) { rip(was, q.p); if (Math.random() < (q.p - was) * 26) crumbs(HAND.x + (q.k - 1) * 34, HAND.y - 250 + (TIP + q.p * (CUFF - TIP)), 1, ['#b9c27a', '#d9dca6', '#9fb25e'][Math.random() * 3 | 0]); }
     if (q.p >= 1) {
       if (!q.after) { q.after = .0001; q.opened = q.r.n !== null; if (q.opened && q.r.n) { patter(); tone(523, .5, .16, .15); tone(784, .7, .13, .25); } }
       q.after += d;
       if (q.opened && q.r.n && q.after < .85) { const n = q.r.n > 1 ? 3 : 2; if (Math.random() < d * 40) crumbs(HAND.x, HAND.y - 110 + q.after * 240, n, ['#eab63a', '#f2c95c', '#d99a22'][Math.random() * 3 | 0], true); }
-      if (q.after > (q.opened ? (q.r.n ? 1.25 : .55) : .12)) { const r = q.r; peel = null; if (q.opened) endAt = .5; r.tell(); }
+      if (q.after > (q.opened ? (q.r.n ? 1.25 : .55) : .12)) { const r = q.r; peel = down = null; if (q.opened) endAt = .5; r.tell(); }
     }
   } else if (endAt && !going) { endAt -= d; if (endAt <= 0) { endAt = 0; if (hold >= 0) going = { from: hold, to: -1, t: 0, hit: false }; } }
 }

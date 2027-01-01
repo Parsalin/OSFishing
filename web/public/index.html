@@ -2279,7 +2279,7 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=1'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=2'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
