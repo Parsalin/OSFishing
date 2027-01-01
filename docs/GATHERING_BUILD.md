@@ -254,6 +254,9 @@ count on the HUD, standing up puts the tool away.
 - The scene got a kneading board, a cup and flour in the bowl. The hands were worked
   out from the dough's height in the `.dae`: 5.4 inches above the scene's floor.
 
+- The bread roll is 1.67 times its model in-world (18.7 cm long): Matthew's size and grip.
+  `roll_eat` is aimed for that size. Uploading the model again means resizing it again.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

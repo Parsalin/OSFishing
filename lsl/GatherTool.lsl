@@ -88,9 +88,9 @@ useGrip() {
         HOLD_ROT = <0.0, 90.0, 0.0>;
         return;
     }
-    if (isBread()) {                                          // round its lower half, standing up out of the fist
-        HOLD_POS = <0.022, 0.0, -0.030>;
-        HOLD_ROT = <0.0, 90.0, 0.0>;
+    if (isBread()) {                                          // Matthew's own fit, 19 cm long
+        HOLD_POS = <0.083, -0.033, -0.009>;
+        HOLD_ROT = <0.0, 76.0, 0.0>;
         return;
     }
     if (isLantern()) {                                        // by its ring, hanging straight down
