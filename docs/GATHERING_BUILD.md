@@ -295,6 +295,8 @@ count on the HUD, standing up puts the tool away.
 - `part` = `dip`, `tickle` (`bog_shiver`), `lift`. `perch()` in `make_animations.py` sits on
   anything low and puts each foot where it should be.
 - To keep: a leech jar (`hand_jar`) to hold up to the light: `jar_look` and `jar_clink` inside.
+- In-world 2027-01-01 (Coastal Seashells): links by size 2 `Plants` (mask 100), 3 `Item`, 4 `Jar` (face 0
+  blend), 5 `Find_Clay`; seat raised 5 cm after looking at it; all moves, the clay and the jar seen.
 - A preview script that stops in its own cleanup leaves the avatar posed and the viewer held for
   up to a minute: test the cleanup line first.
 

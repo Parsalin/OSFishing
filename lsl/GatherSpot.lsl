@@ -183,7 +183,7 @@ setKind() {
     }
     if (llGetInventoryType("bog_idle") == INVENTORY_ANIMATION) {
         KIND = "leech_bog";
-        STAND = <-0.63, 0.0, 0.09>;      // on the stone; its foot reaches below the ground
+        STAND = <-0.63, 0.0, 0.14>;      // on the stone; its foot reaches below the ground
         TOOL = "";
         KEEP = "OSFishing Leech Jar";
         ANIM_IDLE = "bog_idle";   ANIM_ACT = "bog_lift"; ANIM_FIND = "";
