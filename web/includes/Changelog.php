@@ -24,6 +24,8 @@ class Changelog
     const ENTRIES = [
         ['id' => '2027-01-01-gathering-spots', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Gathering is a little game now. Sit at a gathering spot and the patch opens on your HUD: look for signs in the soil and pick where to dig. There is no hurry. You can put out gathering spots of your own, too. The more people gather and fish at your places, the more spots you can have. (Needs the updated HUD.)'],
+        ['id' => '2027-01-01-hud-page-fits', 'date' => '2027-01-01', 'type' => 'fixed',
+         'text' => 'Pages on the HUD now fill their window in every viewer. In some they were small and stretched.'],
         ['id' => '2027-01-01-bait-fridge', 'date' => '2027-01-01', 'type' => 'changed',
          'text' => 'Gathered bait will only keep up to 100 of each kind. What you have above that slowly spoils, so use it or sell it. Handmade and rare bait keeps for good.'],
         ['id' => '2027-01-01-spot-new', 'date' => '2027-01-01', 'type' => 'new',

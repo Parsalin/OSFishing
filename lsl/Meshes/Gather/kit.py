@@ -361,6 +361,15 @@ def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
           'size', [round(v, 3) for v in objs[[k for k in order if k in objs][0]].dimensions])
     export(scene, [objs[k] for k in order if k in objs]); return objs
 
+def in_order(t, names):
+    """Blender writes the pieces in an order of its own; the first one becomes the root, so Base must lead."""
+    for tag in ('geometry', 'node'):
+        found = list(re.finditer(rf'[ \t]*<{tag} id="[^"]*" name="([^"]*)".*?</{tag}>\n', t, re.S))
+        assert sorted(m.group(1) for m in found) == sorted(names), (tag, names)
+        block = ''.join(next(m.group(0) for m in found if m.group(1) == n) for n in names)
+        t = t[:found[0].start()] + block + t[found[-1].end():]
+    return t
+
 def export(scene, objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
@@ -368,6 +377,7 @@ def export(scene, objs):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.wm.collada_export(filepath=os.path.join(OUT, scene + '.dae'), selected=True, apply_modifiers=True, triangulate=True, use_texture_copies=False, sort_by_name=False)
     p = os.path.join(OUT, scene + '.dae'); t = open(p, encoding='utf-8').read()          # textures by name only, so the folder can move
+    t = in_order(t, [o.name for o in objs])
     open(p, 'w', encoding='utf-8').write(re.sub(r'<init_from>[^<]*/([^/<]+\.png)</init_from>', r'<init_from>\1</init_from>', t))
 
 def preview(scene, objs, shots, samples=48, dark=False):

@@ -245,6 +245,9 @@ tr:hover td{background:var(--bg-card-hover)}
    ═══════════════════════════════════════ */
 html.embed{--f0:16px;--f1:19px;--f2:21px;--f3:23px;--f4:26px;--f5:30px;--f6:36px}
 html.embed{background:#082a66}
+html.square{overflow:hidden}
+html.square body{position:absolute;left:0;top:0;margin:0;overflow-y:auto;transform-origin:0 0}
+html.square #app{min-height:0}
 html.embed body{font-size:24px;line-height:1.4}
 html.embed #app{display:block}
 html.embed .main-content{padding:24px 22px;max-width:100%}
@@ -479,7 +482,7 @@ function setPage(page) {
 }
 function showPage(page) {
   state.page = page; state.entering = true;
-  render(); window.scrollTo(0, 0); loadPageData(page);
+  render(); toTop(); loadPageData(page);
 }
 // Reads ?page= and the id that goes with it.
 function readUrl() {
@@ -2732,7 +2735,7 @@ function minsLeft(m) { m = Math.max(0, parseInt(m,10)||0); return m >= 60 ? `${M
 // Setting up a new spot (SpotSetup.php): one question at a time.
 function renderSpotSetup(d) {
   const u = d.setup, s = d.spot, a = state.spotSetup, step = a.step || (u.was || u.old.length ? 0 : 1);
-  const go = n => { state.spotSetup.step = n; render(); window.scrollTo(0, 0); };
+  const go = n => { state.spotSetup.step = n; render(); toTop(); };
   const muted = {fontSize:'var(--f2)',color:'var(--text-muted)',margin:'10px 0'};
   const btn = (text, on, fn, off) => h('button',{class:'btn '+(on?'btn-primary':'btn-secondary'),disabled:!!off||state.spotBusy,onClick:fn}, text);
   const row = (...c) => h('div',{style:{display:'flex',gap:'10px',flexWrap:'wrap',marginTop:'16px'}},...c);
@@ -3521,6 +3524,19 @@ function memberPage() {
 // INIT
 // ═══════════════════════════════════════════════
 
+function toTop() { window.scrollTo(0, 0); document.body.scrollTop = 0; }
+
+// The HUD asks for a page of 640x724 (panel) or 700x592 (popup). Some viewers
+// draw a square one and stretch it over the prim instead: lay the page out at
+// the size that was asked for, and scale it so it comes out right.
+function fitSquare() {
+  const w = innerWidth, h = innerHeight, on = w > 0 && Math.abs(w - h) < 3, s = document.body.style;
+  const [W, H] = /[?&]popup=1/.test(location.search) ? [700, 592] : [640, 724];
+  document.documentElement.classList.toggle('square', on);
+  s.width = on ? W + 'px' : ''; s.height = on ? H + 'px' : '';
+  s.transform = on ? `scale(${w / W},${h / H})` : '';
+}
+
 // Check URL for ?pair=XXX-XXX param and auto-fill / auto-claim
 // Also check for ?page=X to navigate directly (used by HUD media panel)
 // Also check for ?embed=1 for compact mode
@@ -3530,6 +3546,8 @@ function memberPage() {
   // Embed mode — compact layout for HUD media prim
   if (params.get('embed') === '1') {
     document.documentElement.classList.add('embed');
+    fitSquare();
+    addEventListener('resize', fitSquare);
   }
 
   // Auto-auth via token (HUD passes token_id, sig, and ts)

@@ -52,6 +52,15 @@ Builder's side: on My spots. In-world: `lsl/GatherSpot.lsl`, `GatherTool.lsl`.
 each UTC day. Glow Grubs, handmade bait, bait found in fish and parts never
 do. Stall stock keeps, at most 100 of a kind per listing.
 
+## Setting one up in-world
+
+- The ground (`Base`) must be the root: the seat is measured from it. Name the
+  pieces by their size, since an upload can change their order.
+- Alpha: `Plants` mask 100, the soft-edged ground face blend, all else none.
+  Which face of the root is the ground can differ per upload (face 1 here).
+- Contents: three `dig_*` animations, three `soil_*` sounds, `OSFishing Trowel`
+  (copy and transfer, with `GatherTool` in it), and `GatherSpot` last.
+
 ## Adding a kind
 
 1. A row in `Gathering::KINDS`.

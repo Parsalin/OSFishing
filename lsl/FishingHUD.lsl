@@ -36,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2027.01.01.01";
+string  HUD_VERSION = "2027.01.01.02";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -51,6 +51,7 @@ integer gLinksetDataAvailable = TRUE;  // Auto-detected on first use
 // ── Callback URL (server push) ──
 string  gCallbackUrl  = "";        // Our HTTPS (or HTTP) URL for server pushes
 string  gViewUrl      = "";        // Same URL as the wearer's viewer can reach it (from the server); "" = no fishing view
+integer gRegisterTries = 0;      // times the server refused our address
 key     gRegisterReq  = NULL_KEY;  // register_callback request; its reply carries gViewUrl
 key     gUrlRequest   = NULL_KEY;  // Request key from llRequestSecureURL
 integer gTriedPlainUrl = FALSE;  // Fell back from llRequestSecureURL to llRequestURL
@@ -2724,6 +2725,15 @@ default {
     http_response(key req, integer status, list meta, string body) {
         if (req == gRegisterReq) {
             gRegisterReq = NULL_KEY;
+            // Refused because our requests came out of step (a copy of an older
+            // HUD, or two that crossed). Each try moves the count on. Giving up
+            // would leave the server pushing to an address that's gone.
+            if (status == 409 && gRegisterTries < 20) {
+                ++gRegisterTries;
+                registerCallbackUrl();
+                return;
+            }
+            gRegisterTries = 0;
             gViewUrl = "";
             if (status == 200) gViewUrl = jsonGet(body, "view_url");
             // The fishing view lives at our URL, which just changed

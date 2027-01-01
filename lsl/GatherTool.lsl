@@ -14,8 +14,8 @@
 // ============================================================
 
 // How it sits in the right hand
-vector   HOLD_POS = <0.07, 0.03, -0.03>;
-vector   HOLD_ROT = <0.0, 0.0, 0.0>;      // degrees
+vector   HOLD_POS = <0.088, -0.041, -0.045>;
+vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, blade low in front of the thumb
 integer  WAIT_SEC = 60;                   // to answer the viewer's question
 
 integer  gCh   = 0;
