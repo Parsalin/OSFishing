@@ -33,6 +33,13 @@ Builder's side: on My spots. In-world: `lsl/GatherSpot.lsl`, `GatherTool.lsl`.
   limit (5, 10, 20), never a higher one.
 - Sim owners see the bar of every builder on their sim on the land page.
 
+## Adjust
+
+The default seat and grip only have to be close. **Adjust** on the page nudges
+the avatar and its tool; each press is sent on to the spot (`gather_fit` push →
+`GATHER_FIT` → the tool's `FIT`). Kept per avatar and kind in `gather_fits`, so
+it holds at every spot of that kind, and after a HUD update.
+
 ## Builders
 
 - 1 point per visitor, per spot, per UTC day, for finishing a round or landing

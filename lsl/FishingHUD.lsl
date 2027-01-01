@@ -36,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2027.01.01.02";
+string  HUD_VERSION = "2027.01.01.03";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -309,6 +309,7 @@ key     gPrepTable      = NULL_KEY; // prep table we sit at, while its page is o
 key     gPrepAsked      = NULL_KEY; // the table the request in flight is about
 key     gPrepReq        = NULL_KEY; // prep_visit in flight
 integer gPrepRenewAt    = 0;        // when to tell the server again
+string  gPrepFit        = "";       // how we like to sit there, as last told to the spot
 integer gPrepSpot       = 0;        // not a table but this gathering spot (server id)
 // ── Text state (one hover text: message on top, status under it) ──
 string  gStatusText     = "";
@@ -1587,6 +1588,13 @@ marketTick() {
 
 // ── Prep table or gathering spot: the page only works while we sit at one ──
 // The server only knows what we tell it (signed), and forgets after 90 s.
+// How this avatar sits at the gathering spot and holds the tool (Adjust on the page).
+sendFit(string fit) {
+    if (gPrepSpot == 0 || gPrepTable == NULL_KEY || fit == "" || fit == gPrepFit) return;
+    gPrepFit = fit;
+    llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "GATHER_FIT|" + fit);
+}
+
 visitPrep(key table) {
     gPrepAsked   = table;
     gPrepRenewAt = llGetUnixTime() + MARKET_RENEW;
@@ -1766,6 +1774,7 @@ handlePush(string body) {
         // Something was chopped or made on the page: the table acts it out
         if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE|" + jsonGet(body, "result"));
     }
+    else if (pushType == "gather_fit") sendFit(jsonGet(body, "fit"));
     else if (pushType == "gather_act") {
         // A place was dug up on the page: the gathering spot acts it out
         if (gPrepTable != NULL_KEY && gPrepSpot) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD,
@@ -2750,6 +2759,7 @@ default {
             gPrepReq = NULL_KEY;
             if (gPrepTable == gPrepAsked) {   // a renewal
                 if (status == 403) closePrep();
+                else if (status == 200) sendFit(jsonGet(body, "fit"));
                 return;
             }
             if (gPrepAsked == NULL_KEY) return;   // got up before the answer came
@@ -2762,6 +2772,8 @@ default {
             if (fightBusy()) { hudInfo("Finish this cast first, then touch it again."); return; }
             gPanelMarketId = 0;
             gPrepTable = gPrepAsked;
+            gPrepFit = "";
+            sendFit(jsonGet(body, "fit"));
             if (gPrepSpot) openPopup("gather");
             else openPopup("craft");
             return;

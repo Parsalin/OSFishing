@@ -1662,6 +1662,13 @@ try {
             if ($res['dug']['what'] === 'bait') PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_fit':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $fit = Gathering::adjust($player, (string)optional_param('part', ''), (int)optional_param('axis', 0), (int)optional_param('dir', 1));
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_fit', 'fit' => $fit]);
+            json_success(['fit' => $fit]);
+
         case 'web_builder':
         case 'web_builder_slot':
         case 'web_builder_limit':

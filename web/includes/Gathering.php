@@ -47,7 +47,7 @@ class Gathering
      */
     const KINDS = [
         'worm_patch' => [
-            'name' => 'Worm Patch', 'bait' => 'Earthworms', 'main' => 3, 'cost' => 1,
+            'name' => 'Worm Patch', 'bait' => 'Earthworms', 'main' => 3, 'cost' => 1, 'tool' => 'Trowel',
             'finds' => ['clay' => 45],
             'hints' => [
                 'bait' => ['wriggle' => 60, 'loose' => 25, 'bare' => 15],
@@ -94,10 +94,57 @@ class Gathering
             json_error('You left the gathering spot.', 403);
         }
         db()->prepare('
-            INSERT INTO gather_visits (player_id, spot_id, region_name) VALUES (:p, :s, :r)
-            ON DUPLICATE KEY UPDATE spot_id = VALUES(spot_id), region_name = VALUES(region_name), visited_at = UTC_TIMESTAMP()
-        ')->execute([':p' => $pid, ':s' => $spotId, ':r' => $region]);
-        return ['spot_id' => $spotId];
+            INSERT INTO gather_visits (player_id, avatar_uuid, spot_id, region_name) VALUES (:p, :u, :s, :r)
+            ON DUPLICATE KEY UPDATE avatar_uuid = VALUES(avatar_uuid), spot_id = VALUES(spot_id), region_name = VALUES(region_name), visited_at = UTC_TIMESTAMP()
+        ')->execute([':p' => $pid, ':u' => $player['uuid'], ':s' => $spotId, ':r' => $region]);
+        return ['spot_id' => $spotId, 'fit' => self::fitText(self::fitHere($pid)['fit'])];
+    }
+
+    // ── Adjust: how this avatar sits here and holds the tool ──
+
+    /** part => [furthest from the normal place, one press]. Metres, and degrees for turn (the tool) and face (the avatar). */
+    const FIT = ['you' => [0.6, 0.02], 'tool' => [0.3, 0.01], 'turn' => [180.0, 5.0], 'face' => [180.0, 5.0]];
+
+    /** The avatar sitting somewhere right now, the kind of spot, and its fit. */
+    private static function fitHere(int $pid): array {
+        $s = db()->prepare('
+            SELECT v.avatar_uuid, g.kind, f.fit FROM gather_visits v JOIN gather_spots g ON g.id = v.spot_id
+            LEFT JOIN gather_fits f ON f.avatar_uuid = v.avatar_uuid AND f.kind = g.kind
+            WHERE v.player_id = :p
+        ');
+        $s->execute([':p' => $pid]);
+        $r = $s->fetch() ?: ['avatar_uuid' => '', 'kind' => '', 'fit' => null];
+        $saved = json_decode((string)$r['fit'], true) ?: [];
+        $r['fit'] = [];
+        foreach (self::FIT as $part => $_) $r['fit'][$part] = array_map('floatval', array_slice(($saved[$part] ?? []) + [0, 0, 0], 0, 3));
+        return $r;
+    }
+
+    /** As the scripts read it: four vectors, <you>|<tool>|<turn>|<face>. */
+    private static function fitText(array $fit): string {
+        return implode('|', array_map(fn($v) => vsprintf('<%.3F,%.3F,%.3F>', $v), array_values($fit)));
+    }
+
+    /** One press of Adjust. $part '' puts everything back. Returns the text for the scripts. */
+    public static function adjust(array $player, string $part, int $axis, int $dir): string {
+        $pid = (int)$player['id'];
+        if (!self::spotHere($pid)) json_error('Sit at a gathering spot first.', 403);
+        $r = self::fitHere($pid);
+        if ($r['avatar_uuid'] === '') json_error('Stand up and sit down again first.', 409);
+        $fit = $r['fit'];
+        if ($part === '') $fit = array_map(fn() => [0.0, 0.0, 0.0], self::FIT);
+        else {
+            if (!isset(self::FIT[$part]) || $axis < 0 || $axis > 2) json_error('Unknown adjustment', 400);
+            [$max, $step] = self::FIT[$part];
+            $v = $fit[$part][$axis] + ($dir < 0 ? -$step : $step);
+            if ($part === 'turn' || $part === 'face') $v = $v > 180 ? $v - 360 : ($v < -180 ? $v + 360 : $v);
+            $fit[$part][$axis] = round(max(-$max, min($max, $v)), 3);
+        }
+        db()->prepare('
+            INSERT INTO gather_fits (avatar_uuid, kind, player_id, fit) VALUES (:u, :k, :p, :f)
+            ON DUPLICATE KEY UPDATE fit = VALUES(fit), player_id = VALUES(player_id), updated_at = UTC_TIMESTAMP()
+        ')->execute([':u' => $r['avatar_uuid'], ':k' => $r['kind'], ':p' => $pid, ':f' => json_encode($fit)]);
+        return self::fitText($fit);
     }
 
     public static function leave(array $player): array {
@@ -146,7 +193,7 @@ class Gathering
         $s->execute([':p' => $pid, ':n' => $kind['bait']]);
         $bait = $s->fetch();
         return [
-            'here' => true, 'kind' => $spot['kind'], 'name' => $kind['name'], 'owner' => $spot['owner_name'],
+            'here' => true, 'kind' => $spot['kind'], 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'owner' => $spot['owner_name'],
             'bait' => $bait['name'], 'have' => (int)$bait['have'], 'fridge' => Fridge::note($bait['name'], (int)$bait['have']),
             'ready' => $ready, 'rounds_left' => $left,
             'low' => $ready && $b['energy'] < $b['max'] * self::SHARES[1][0],

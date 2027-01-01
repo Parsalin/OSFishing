@@ -24,6 +24,8 @@
 //   in:  GATHER_ACK                       from that HUD: "I've got it"
 //        GATHER_ACT|<result>|<part>       from that HUD: act out a dig.
 //                                         result: none, bait or find
+//        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
+//                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
 // ============================================================
 
@@ -55,6 +57,9 @@ string  gPart    = "";
 float   gDigAt   = 0.0;
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
+vector  gFace    = ZERO_VECTOR;   // and which way they face, in degrees
+vector  gFit     = ZERO_VECTOR;   // the sitter's own place, from STAND
+string  gToolFit = "";       // and how they hold the tool: FIT|<move>|<turn>
 float   gFloor   = 0.0;      // our bottom, from the middle. Measured while nobody sits
 
 string detectGrid() {
@@ -161,15 +166,16 @@ measure() {
 }
 
 // The seated avatar is one of the last links. Its position is its middle, so
-// any height kneels on the ground.
+// any height kneels on the ground. (The same way AVsitter does it; the tiny
+// turn makes every viewer notice the move.)
 placeSitter() {
     vector size = llGetAgentSize(gSitter);
     if (gSitter == NULL_KEY || size == ZERO_VECTOR) return;
     integer link = llGetNumberOfPrims();
     while (link > 1 && llGetLinkKey(link) != gSitter) --link;
     if (link < 2) return;
-    llSetLinkPrimitiveParamsFast(link, [PRIM_ROT_LOCAL, ZERO_ROTATION,
-        PRIM_POS_LOCAL, STAND + <0.0, 0.0, gFloor + size.z * 0.5>]);
+    llSetLinkPrimitiveParamsFast(link, [PRIM_ROT_LOCAL, llEuler2Rot((gFace + <0.0, 0.0, 0.002>) * DEG_TO_RAD),
+        PRIM_POS_LOCAL, STAND + gFit + <0.0, 0.0, gFloor + size.z * 0.5>]);
 }
 
 openPage() {
@@ -212,6 +218,9 @@ checkSeat() {
     }
     if (gListen) { llListenRemove(gListen); gListen = 0; }
     gSitter = sitter;
+    gFit = ZERO_VECTOR;
+    gFace = ZERO_VECTOR;
+    gToolFit = "";
     if (gSitter == NULL_KEY) {
         setTimer();
         return;
@@ -350,7 +359,10 @@ default {
     listen(integer ch, string name, key id, string msg) {
         if (ch == gHoldCh) {
             if (msg == "WHO") llRegionSayTo(id, gHoldCh, "FOR|" + (string)gSitter);
-            else if (msg == "ON" && llGetOwnerKey(id) == gSitter) showPiece("Tool", FALSE);
+            else if (msg == "ON" && llGetOwnerKey(id) == gSitter) {
+                showPiece("Tool", FALSE);
+                if (gToolFit != "") llRegionSayTo(id, gHoldCh, gToolFit);
+            }
             else if (msg == "NO") {
                 gNoTool = llList2List(gNoTool + [gSitter], -20, -1);
                 takeTool();
@@ -365,6 +377,14 @@ default {
         else if (llSubStringIndex(msg, "GATHER_ACT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);
             act(llList2String(p, 1), llList2String(p, 2));
+        }
+        else if (llSubStringIndex(msg, "GATHER_FIT|") == 0) {
+            list p = llParseStringKeepNulls(msg, ["|"], []);
+            gFit = (vector)llList2String(p, 1);
+            gToolFit = "FIT|" + llList2String(p, 2) + "|" + llList2String(p, 3);
+            gFace = (vector)llList2String(p, 4);
+            placeSitter();
+            if (gHoldCh) llRegionSay(gHoldCh, gToolFit);
         }
     }
 

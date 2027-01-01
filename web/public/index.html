@@ -325,6 +325,8 @@ html.embed .ga-bed{width:548px;margin:0 auto}
 @media (prefers-reduced-motion:reduce){.ga-place.new{animation:none}}
 .ga-top,.ga-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:calc(var(--cr)*2.4)}
 .ga-foot{margin-top:10px}
+.ga-fit{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 14px}
+.ga-fit .btn{padding:16px 4px;justify-content:center;font-size:var(--cr-s)}
 .ga-digs{display:flex;gap:7px}
 .ga-digs i{width:.8em;height:.8em;border-radius:50%;background:var(--accent)}
 .ga-digs i.off{background:transparent;box-shadow:inset 0 0 0 2px var(--border)}
@@ -2284,6 +2286,30 @@ function gatherLine(g, round) {
   if (d.what === 'find') return [`A find: ${d.name}!`, more];
   return [d.clue ? GATHER_CLUE[d.clue] : 'Nothing here.', more];
 }
+// Adjust: nudge yourself and the tool until they fit. Every press shows in-world.
+const FIT_MOVES = {
+  you:  [['Forward','you',0,1],['Back','you',0,-1],['Left','you',1,1],['Right','you',1,-1],['Up','you',2,1],['Down','you',2,-1],['Turn left','face',2,1],['Turn right','face',2,-1]],
+  tool: [['Forward','tool',1,-1],['Back','tool',1,1],['Left','tool',0,1],['Right','tool',0,-1],['Up','tool',2,1],['Down','tool',2,-1],
+         ['Turn left','turn',2,1],['Turn right','turn',2,-1],['Tilt up','turn',0,-1],['Tilt down','turn',0,1],['Roll left','turn',1,-1],['Roll right','turn',1,1]],
+};
+async function gatherFit(part, axis, dir) {
+  if (state.fitBusy) return;
+  state.fitBusy = true;
+  const r = await api('web_gather_fit', { part, axis, dir });
+  state.fitBusy = false;
+  if (!r.success) showToast(r.error || 'That did not work', true);
+}
+function fitOpen(on) { state.fitOpen = on; render(); }
+function renderFit(g) {
+  const tab = g.tool && state.fitTab === 'tool' ? 'tool' : 'you';
+  return h('div',{class:'ga'},
+    g.tool ? h('div',{class:'tab-bar'}, ...[['you','You'],['tool',g.tool]].map(([k,l]) =>
+      h('button',{class:'tab-btn'+(tab===k?' active':''),onClick:()=>{state.fitTab=k;render();}},l))) : null,
+    h('div',{class:'ga-fit'}, ...FIT_MOVES[tab].map(([l,p,a,d]) => h('button',{class:'btn btn-secondary',onClick:()=>gatherFit(p,a,d)},l))),
+    h('div',{class:'ga-foot'},
+      h('button',{class:'link',onClick:()=>gatherFit('',0,1)},'Put everything back'),
+      h('button',{class:'btn btn-primary',onClick:()=>fitOpen(false)},'Done')));
+}
 function renderGather() {
   const g = state.gather;
   const head = state.popup ? null : h('div',{class:'section-header'}, h('h2',{class:'section-title'},'Gathering'));
@@ -2292,6 +2318,8 @@ function renderGather() {
     h('div',{class:'card'},h('div',{class:'card-body ga-rest'},
       h('div',{style:{fontWeight:700,fontSize:'var(--f4)'}},'Sit at a gathering spot'),
       h('div',null,'Put on your HUD and sit down at a spot in-world. The patch opens here, and you choose where to dig.'))));
+  if (state.fitOpen) return h('div',{class:'fade-in'}, head, renderFit(g));
+  const fit = h('button',{class:'link',onClick:()=>fitOpen(true)},'Adjust');
   const round = state.gatherRound, open = round && round.open;
   const more = g.ready && g.rounds_left > 0;
   const left = h('div',{class:'cr-note'}, g.ready ? (g.rounds_left === 1 ? '1 round left today' : `${g.rounds_left} rounds left today`) : '');
@@ -2302,13 +2330,13 @@ function renderGather() {
         : g.ready ? 'You have gathered all you can here. It is ready for you again tomorrow.'
         : 'There is nothing in the ground right now. Fishing nearby gives the gathering spots time to recover.'),
       more ? h('button',{class:'btn btn-primary',onClick:gatherStart},'Start digging') : null,
-      more ? left : null)));
+      more ? left : null, fit)));
   const dug = state.gatherDug ? state.gatherDug.place : -1;
   const f = g.fridge;
   return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-top'},
       h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} digs left`}, ...[0,1,2,3,4].map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
-      left),
+      fit, left),
     h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
