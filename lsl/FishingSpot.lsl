@@ -12,6 +12,9 @@
 // Not set up yet: the owner's touch asks the server for a draft spot and
 //   opens ITS page on the HUD the same way; they set it up there. We ask how
 //   it went (spot_setup_status) until it's done. There are no dialogs.
+// Make this object a NEW spot (a copy of another one still thinks it is that
+//   one): the owner says /spot new nearby, then touches it within 30 seconds.
+//   Every spot in hearing waits for that touch; only the touched one forgets.
 // The page asks us two things only we can see, answered in the push reply:
 //   where   -> AT|x|y|z (where the first of the named avatars stands) or AWAY
 //   objects -> OBJECTS, then the objects in our inventory, one per line
@@ -77,6 +80,10 @@ integer gDraftId    = 0;        // the spot being set up, 0 = none
 integer gDraftUntil = 0;        // stop asking after this (unix time)
 float   DRAFT_POLL  = 10.0;
 integer DRAFT_SECS  = 1200;
+
+// ── /spot new: waiting for the owner's touch until this (unix time) ──
+integer gForgetUntil = 0;
+integer FORGET_SECS  = 30;
 
 
 // ============================================================
@@ -387,7 +394,7 @@ string objectNames() {
 default {
     state_entry() {
         llListen(CH_SPOT_TO_HUD, "", NULL_KEY, "");
-        llListen(0, "", llGetOwner(), "");   // /spot reset
+        llListen(0, "", llGetOwner(), "");   // /spot new
         llRequestURL();
 
         string storedId    = llLinksetDataRead("spot_id");
@@ -443,6 +450,21 @@ default {
         if (who == NULL_KEY) return;
 
         float holdTime = llGetTime() - gTouchStartTime;
+
+        // The owner said /spot new and means this one.
+        if (who == llGetOwner() && llGetUnixTime() < gForgetUntil) {
+            gForgetUntil = 0;
+            string was = gSpotName;
+            integer wasId = gSpotId;
+            clearSpotData();
+            resetToUnsetup();
+            if (was != "") was = " It is no longer " + was + ".";
+            // We were a copy? The website was talking to us instead of the
+            // original, so the original signs in again.
+            if (wasId > 0) llRegionSay(CH_SPOT_TO_HUD, "SPOT_COPY_GONE|" + (string)wasId);
+            llOwnerSay("This is a new fishing spot now." + was + " Touch it again to set it up.");
+            return;
+        }
 
         if (!gSetupDone) {
             if (who != llGetOwner()) {
@@ -665,10 +687,10 @@ default {
     listen(integer ch, string name, key id, string msg) {
         // ── Owner debug commands ──
         if (ch == 0 && id == llGetOwner()) {
-            if (msg == "/spot reset" || msg == "/spot wipe") {
-                clearSpotData();
-                resetToUnsetup();
-                llOwnerSay("Spot data wiped. Touch to begin setup.");
+            if (gSetupDone && (msg == "/spot new" || msg == "/spot reset" || msg == "/spot wipe")) {
+                gForgetUntil = llGetUnixTime() + FORGET_SECS;
+                llOwnerSay(gSpotName + ": touch me within " + (string)FORGET_SECS +
+                           " seconds to make this object a new spot. Otherwise nothing changes.");
             }
             return;
         }
@@ -676,6 +698,11 @@ default {
         // ── Junk delivery from HUD ──
         if (ch == CH_SPOT_TO_HUD) {
             list parts = llParseString2List(msg, ["|"], []);
+            if (llList2String(parts, 0) == "SPOT_COPY_GONE") {
+                if (gRegistered && llGetOwnerKey(id) == llGetOwner() && (integer)llList2String(parts, 1) == gSpotId)
+                    registerCallback();
+                return;
+            }
             if (llList2String(parts, 0) == "DELIVER_JUNK") {
                 integer reqSpotId = (integer)llList2String(parts, 1);
                 if (reqSpotId != gSpotId) return;
