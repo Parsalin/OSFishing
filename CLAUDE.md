@@ -214,6 +214,11 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - Restoration: rezzing a fresh prim in same region offers archive recovery dialog
 - Spot_limit_override per player allows admins to grant extra slots
 
+### Land owners (`includes/Land.php`, page `land`, reached from My spots)
+- `sim_owners` (region + grid identity → account): `source` `hud` or `admin`. `SimOwnerCheck.lsl` in the HUD asks the sim `llManageEstateAccess(0, wearer)`, which answers 1 only for the estate owner and changes nothing for them. **Never use another action number: they remove or ban people.** The HUD then sends a signed `sim_owner`, accepted only from the sim's own address (else an admin alert; an admin sets the owner on the page). An admin's choice is never overwritten; a HUD's lapses after 90 days unseen
+- `fishing_spots.parcel_id/name/owner` — the land a spot stands on, sent with every registration and heartbeat. Group land matches nobody
+- Sim owners (and admins) see every spot in the region, parcel owners only those on their land. Look only. Undiscovered fish stay nameless
+
 ### Markets
 - `markets` (one per account), `market_listings`, `market_sales`, `market_locations` (placed stalls, screen keys), `market_visits` (who is shopping where, right now)
 - `player_fish.traded` = bought from a player: can't be a trophy or go to a quest

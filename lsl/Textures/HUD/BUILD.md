@@ -7,7 +7,7 @@ The textures in this folder are made by `make_textures.py` (HTML/SVG screenshott
 ## Quick build
 
 1. Rez **18 cubes** and link them (root + 17). To add the market popup to an older 15-prim HUD, link three more cubes to it and run the builder again. The root becomes the bar.
-2. Put every `hud_*.png` texture and `FishingHUD.lsl` in the **root** prim.
+2. Put every `hud_*.png` texture, `FishingHUD.lsl` and `SimOwnerCheck.lsl` in the **root** prim.
 3. Drop [`lsl/Extra Tools/FishingHUD_Builder.lsl`](../../Extra%20Tools/FishingHUD_Builder.lsl) into the root. It names, sizes, places and textures every prim, resets the HUD script and removes itself (drop in a fresh copy to rebuild).
 4. Wear it on **HUD Bottom**. On the first wear after a build (or for a new owner) the script puts the bar at bottom centre, ~32px above the screen edge. After that you can move it.
 

@@ -424,12 +424,12 @@ const SECTIONS = [
   ['community','Community',[['events','Events'],['news','News'],['leaderboards','Leaderboards'],['changelog','Change log']]],
   ['guide','Guide',[['help','Guide']]],
 ];
-const PAGE_NAMES = { settings:'Account', spot:'Fishing spot', species:'Fish', login:'Log in', event:'Event', host:'Host an event', post:'News' };
+const PAGE_NAMES = { settings:'Account', spot:'Fishing spot', species:'Fish', login:'Log in', event:'Event', host:'Host an event', post:'News', land:'My land' };
 SECTIONS.forEach(s => s[2].forEach(([k,l]) => { PAGE_NAMES[k] = l; }));
 const PUBLIC_PAGES = ['map','help','changelog','events','event','news','post'];   // readable without an account
 const isEmbed = () => document.documentElement.classList.contains('embed');
 function sectionOf(page) {
-  if (page === 'species' || page === 'spot') return 'fishing';
+  if (page === 'species' || page === 'spot' || page === 'land') return 'fishing';
   if (['event','host','post'].includes(page)) return 'community';
   const s = SECTIONS.find(s => s[2].some(([k]) => k === page));
   return s ? s[0] : '';
@@ -441,6 +441,7 @@ function pageUrl(page) {
     + (page==='species' && state.fishId ? '&fish_id='+state.fishId : '')
     + ((page==='event' || page==='host') && state.eventId ? '&event_id='+state.eventId : '')
     + (page==='host' && !state.eventId && state.hostSpot ? '&spot_id='+state.hostSpot : '')
+    + (page==='land' && state.landAt ? '&region='+encodeURIComponent(state.landAt.region)+'&grid='+encodeURIComponent(state.landAt.grid) : '')
     + (page==='post' && state.postId ? '&post_id='+state.postId : '');
 }
 function setPage(page) {
@@ -462,6 +463,7 @@ function readUrl() {
   if (id('spot_id') && id('spot_id') !== state.spotId) { state.spotId = id('spot_id'); state.spotDetail = null; state.spotError = ''; state.spotJunk = null; state.spotLevelPick = null; state.spotSetup = {}; }
   if (id('fish_id') && id('fish_id') !== state.fishId) { state.fishId = id('fish_id'); state.fishDetail = null; state.fishError = ''; }
   if (id('market_id')) state.marketId = id('market_id');
+  if (q.get('page') === 'land') { state.landAt = { region: q.get('region')||'', grid: q.get('grid')||'' }; state.land = null; state.landError = ''; }
   if (id('event_id') !== state.eventId) { state.eventId = id('event_id'); state.eventDetail = null; state.host = null; }
   if (q.get('page') === 'host') state.hostSpot = id('spot_id');
   if (id('post_id') && id('post_id') !== state.postId) { state.postId = id('post_id'); state.post = null; }
@@ -626,8 +628,22 @@ async function revokeDevice(deviceId) {
 }
 async function loadMySpots() {
   const r = await api('web_my_spots');
-  if (r.success) { state.mySpots = r.spots || []; state.spotStats = r.stats || { used: 0, limit: 3 }; }
+  if (r.success) { state.mySpots = r.spots || []; state.spotStats = r.stats || { used: 0, limit: 3 }; state.myLand = r.land || []; }
   render();
+}
+function openLand(region, grid) { state.landAt = { region, grid }; state.land = null; state.landError = ''; setPage('land'); }
+async function loadLand() {
+  const at = state.landAt;
+  if (!at) { setPage('myspots'); return; }
+  const r = await api('web_land', at);
+  if (state.landAt !== at) return;
+  state.land = r.success ? r : null; state.landError = r.success ? '' : (r.error || 'Could not load this land.');
+  render();
+}
+async function setLandOwner() {
+  const el = document.getElementById('landOwner'), r = await api('web_land_owner', { ...state.landAt, username: el ? el.value.trim() : '' });
+  if (!r.success) { showToast(r.error, true); return; }
+  showToast(r.message); loadLand();
 }
 
 async function loadTackle() {
@@ -830,7 +846,7 @@ async function restartTutorial() {
 }
 
 function loadPageData(page) {
-  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, species:loadSpecies, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog, events:loadEvents, event:loadEvent, host:loadHost, news:loadNews, post:loadPost };
+  const loaders = { dashboard:loadDashboard, fish:loadFishInventory, tackle:loadTackle, quests:loadQuests, myspots:loadMySpots, land:loadLand, spot:loadSpot, shop:loadShop, market:loadMarket, craft:loadCraft, leaderboards:loadLeaderboards, map:loadMapGrids, trophy:loadTrophy, journal:loadJournal, species:loadSpecies, log:loadCatchLog, settings:loadSettings, rods:loadRodGallery, help:loadHelp, changelog:loadChangelog, events:loadEvents, event:loadEvent, host:loadHost, news:loadNews, post:loadPost };
   if (loaders[page]) loaders[page]();
 }
 
@@ -2478,7 +2494,62 @@ function renderMySpots() {
               )
             );
           })
-        )
+        ),
+    h('div',{class:'section-header',style:{marginTop:'26px'}},h('h2',{class:'section-title'},'My land')),
+    ...(state.myLand||[]).map(l => h('div',{class:'card',style:{marginBottom:'12px'}},h('div',{class:'card-body',style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px',flexWrap:'wrap'}},
+      h('div',null,
+        h('div',{style:{fontSize:'var(--f4)',fontWeight:700}},l.region),
+        h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)'}},`${l.scope === 'sim' ? 'Your sim' : 'Your parcel'} · ${l.grid_label} · ${l.spots} ${l.spots === 1 ? 'spot' : 'spots'}`)),
+      h('button',{class:'btn btn-primary btn-sm',onClick:()=>openLand(l.region,l.grid)},'Open')))),
+    fold('landhelp', (state.myLand||[]).length ? 'Missing some land?' : 'Do you own a sim or a parcel?',
+      h('p',null,'Your land shows up here by itself, with every fishing spot on it.'),
+      h('p',null,'Own the sim? Wear your fishing HUD there for a minute.'),
+      h('p',null,'Own a parcel? It appears once there is a fishing spot on it. Land owned by a group can\'t be shown.'))
+  );
+}
+
+// ═══════════════════════════════════════════════
+// PAGE: MY LAND (Land.php): every spot on a sim or parcel, look only
+// ═══════════════════════════════════════════════
+// The best weekday and the best 3 hours, in the viewer's own time.
+function busiest(hours) {
+  const days = Array(7).fill(0), hrs = Array(24).fill(0), shift = Math.round(-new Date().getTimezoneOffset() / 60);
+  (hours||[]).forEach(([d, hr, n]) => { const at = (d * 24 + hr + shift + 168) % 168; days[Math.floor(at / 24)] += n; hrs[at % 24] += n; });
+  if (!days.some(n => n)) return null;
+  const three = hrs.map((_, i) => hrs[i] + hrs[(i+1)%24] + hrs[(i+2)%24]), from = three.indexOf(Math.max(...three));
+  const clock = x => new Date(2024, 0, 1, x % 24).toLocaleTimeString([], {hour:'numeric'});
+  return { day: new Date(2024, 0, 1 + days.indexOf(Math.max(...days))).toLocaleDateString([], {weekday:'long'}), time: `${clock(from)} to ${clock(from+3)}` };
+}
+function renderLand() {
+  const muted = {fontSize:'var(--f2)',color:'var(--text-muted)'}, d = state.land;
+  if (state.landError) return h('div',{class:'fade-in'},spotCard('My land', h('p',{style:muted},state.landError)));
+  if (!d) return loadingMsg();
+  const st = d.stats, busy = busiest(d.hours), buffs = d.spots.flatMap(s => s.buffs.map(b => ({...b, spot:s.name}))), off = d.spots.filter(s => !s.is_active).length;
+  return h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h2',{class:'section-title'},d.region),
+      h('div',{style:Object.assign({marginTop:'3px'},muted)},`${d.scope === 'sim' ? 'The whole sim' : 'Spots on your land'} · ${d.grid_label}`)),
+    h('div',{class:'stat-grid'},
+      statCard('Spots', d.spots.length, off ? `${off} switched off` : null),
+      statCard('People', st.people.toLocaleString(), `last ${d.days} days`),
+      statCard('Catches', st.catches.toLocaleString(), st.today ? `${st.today.toLocaleString()} in the last day` : `last ${d.days} days`)),
+    busy || st.all > st.catches ? spotCard('Activity',
+      busy ? equipRow('Busiest day', busy.day) : null,
+      busy ? equipRow('Busiest time', busy.time) : null,
+      st.all > st.catches ? equipRow('Catches ever', st.all.toLocaleString()) : null) : null,
+    d.fish.length ? h('div',{style:{marginTop:'14px'}},fold('landfish','Top fish', ...d.fish.map(f => equipRow(f.name || '???', `${f.times.toLocaleString()} caught`)))) : null,
+    buffs.length ? spotCard('Buffs running', ...buffs.map(b => equipRow(`${b.name} at ${b.spot}`, `${minsLeft(b.mins)} left`))) : null,
+    spotCard('Spots',
+      d.spots.length ? null : h('p',{style:muted},'No fishing spots here yet.'),
+      ...d.spots.map(s => h('div',{class:'equip-row',style:{alignItems:'center',gap:'10px',opacity:s.is_active?1:0.65}},
+        h('div',null,
+          h('div',{style:{fontWeight:700,fontSize:'var(--f3)'}},s.name),
+          h('div',{style:muted},[s.water_type, s.owner ? 'by ' + s.owner : 'system spot', s.is_active ? `${s.catches.toLocaleString()} caught` : 'switched off', d.scope === 'sim' ? s.parcel : null].filter(Boolean).join(' · '))),
+        h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openSpot(s.id)},'Open')))),
+    d.is_admin ? spotCard('Sim owner (admin)',
+      h('p',{style:Object.assign({marginBottom:'10px'},muted)}, d.owner ? `${d.owner.display_name}, ${d.owner.source === 'admin' ? 'set by an admin' : 'confirmed by the sim'}` : 'Not known yet.'),
+      h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap'}},
+        h('input',{class:'input',id:'landOwner','data-keep':'1',placeholder:'Username, empty for nobody',style:{flex:'1',minWidth:'180px'}}),
+        h('button',{class:'btn btn-secondary btn-sm',onClick:setLandOwner},'Save'))) : null
   );
 }
 
@@ -2617,7 +2688,9 @@ function renderSpot() {
     s.region_x != null ? equipRow('Map square', `${s.region_x}, ${s.region_y}`) : null,
     equipRow('Spot object', s.prim_last_seen ? 'last checked in ' + fmtTime(s.prim_last_seen) : 'not checked in recently'),
     s.grid_approved ? null : h('p',{style:Object.assign({marginTop:'10px'},muted)},'This grid is new. You can fish here now. Leaderboards and Where to fish open once it is approved.'),
-    hop ? h('div',{style:{marginTop:'10px'}},h('a',{class:'btn btn-secondary btn-sm',href:hop},'Teleport here')) : null
+    hop || d.land ? h('div',{style:{marginTop:'10px',display:'flex',gap:'6px',flexWrap:'wrap'}},
+      hop ? h('a',{class:'btn btn-secondary btn-sm',href:hop},'Teleport here') : null,
+      d.land ? h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openLand(s.region_name,d.land_grid)},d.land === 'sim' ? 'See the whole sim' : 'See all my land here') : null) : null
   );
 
   // ── Events ──
@@ -3214,7 +3287,7 @@ function renderTrophy() {
 // ═══════════════════════════════════════════════
 // MAIN RENDER
 // ═══════════════════════════════════════════════
-const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, species:renderSpecies, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog, events:renderEvents, event:renderEvent, host:renderHost, news:renderNews, post:renderPost };
+const pageRenderers = { dashboard:renderDashboard, fish:renderFishInventory, tackle:renderTackle, rods:renderRodGallery, quests:renderQuests, myspots:renderMySpots, land:renderLand, spot:renderSpot, shop:renderShop, market:renderMarket, craft:renderCraft, leaderboards:renderLeaderboards, map:renderGridMap, trophy:renderTrophy, journal:renderJournal, species:renderSpecies, log:renderCatchLog, help:renderHelp, settings:renderSettings, changelog:renderChangelog, events:renderEvents, event:renderEvent, host:renderHost, news:renderNews, post:renderPost };
 
 function renderSubnav() {
   const s = SECTIONS.find(s => s[0] === sectionOf(state.page));

@@ -22,6 +22,7 @@ require_once __DIR__ . '/../../includes/Bait.php';
 require_once __DIR__ . '/../../includes/Line.php';
 require_once __DIR__ . '/../../includes/FishInventory.php';
 require_once __DIR__ . '/../../includes/FishJournal.php';
+require_once __DIR__ . '/../../includes/Land.php';
 require_once __DIR__ . '/../../includes/Quest.php';
 require_once __DIR__ . '/../../includes/Shop.php';
 require_once __DIR__ . '/../../includes/Leaderboard.php';
@@ -459,7 +460,17 @@ try {
             $player = AuthEmbed::requireWeb();
             $spots = PairingAuth::mySpots((int)$player['id']);
             $stats = PairingAuth::spotStats((int)$player['id'], (int)$player['level']);
-            json_success(['spots' => $spots, 'stats' => $stats]);
+            json_success(['spots' => $spots, 'stats' => $stats, 'land' => Land::mine((int)$player['id'])]);
+
+        // ── Land owner page ──
+        case 'web_land':
+            $player = AuthEmbed::requireWeb();
+            json_success(Land::detail($player, trim((string)require_param('region')), trim((string)require_param('grid'))));
+
+        case 'web_land_owner':
+            $player = AuthEmbed::requireWeb();
+            if (!(int)$player['is_admin']) json_error('Not authorized', 403);
+            json_success(Land::setOwner(trim((string)require_param('region')), trim((string)require_param('grid')), trim((string)optional_param('username', ''))));
 
         case 'web_spot_level_up':
             $player = AuthEmbed::requireWeb();
@@ -631,6 +642,11 @@ try {
             // as empty.
             $profile['queued_pushes'] = PushQueue::takeForPlayer((int)$player['id'], 4);
             json_success($profile);
+
+        // The sim told the HUD its wearer owns it (SimOwnerCheck.lsl).
+        case 'sim_owner':
+            $player = PairingAuth::requireHUD($action);
+            json_success(Land::claimSim($player, trim((string)require_param('grid_name'))));
 
         // HUD reports that its grid denied llRequestURL(), so it can never
         // receive a server-initiated push. Delivery becomes pull-only.
@@ -1460,9 +1476,11 @@ try {
         // What FishingSpot.lsl actually sends (since May 2026; the server
         // never had it, so no spot was ever registered for pushes).
         case 'register_spot_callback':
-            json_success(PrimCallback::register(
+            $registered = PrimCallback::register(
                 require_param('prim_uuid'), 'fishing_spot', require_param('callback_url'),
-                (int)require_param('spot_id'), optional_param('region', ''), optional_param('grid_name', '')));
+                (int)require_param('spot_id'), optional_param('region', ''), optional_param('grid_name', ''));
+            Land::reportParcel(require_param('prim_uuid'), $_POST);
+            json_success($registered);
 
         case 'unregister_prim_callback':
             $primUuid = require_param('prim_uuid');
@@ -1471,6 +1489,7 @@ try {
         case 'prim_heartbeat':
             $primUuid = require_param('prim_uuid');
             PrimCallback::heartbeat($primUuid);
+            Land::reportParcel($primUuid, $_POST);
             // Opportunistic cleanup: ~5% chance per heartbeat, this prevents
             // every heartbeat from doing a sweep but keeps the table tidy.
             if (mt_rand(1, 20) === 1) {

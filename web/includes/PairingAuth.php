@@ -1152,6 +1152,7 @@ class PairingAuth {
     public static function spotDetail(array $player, int $spotId): array {
         require_once __DIR__ . '/Buff.php';
         require_once __DIR__ . '/FishingEvents.php';
+        require_once __DIR__ . '/Land.php';
         $pdo = db();
         $stmt = $pdo->prepare('
             SELECT fs.id, fs.name, fs.player_id, wt.name AS water_type,
@@ -1269,6 +1270,8 @@ class PairingAuth {
             'events'     => FishingEvents::atSpot($spotId),
             'can_host'   => FishingEvents::canHost((int)$player['id'], $spotId),
             'junk_items' => self::listJunkItems($spotId)['junk_items'],
+            'land'       => Land::scope($player, (string)$spot['region_name'], $identity),
+            'land_grid'  => $identity,
         ];
         if ($isOwner) {
             $p = $pdo->prepare('SELECT level, spot_limit_override FROM players WHERE id = :id');

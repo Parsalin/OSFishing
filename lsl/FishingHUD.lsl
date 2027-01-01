@@ -35,7 +35,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.31.01";
+string  HUD_VERSION = "2026.12.31.02";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1838,6 +1838,15 @@ default {
 
     dataserver(key query, string data) {
         // Reserved for future use
+    }
+
+    // SimOwnerCheck.lsl: the sim says our wearer owns it. Pass it on, signed.
+    link_message(integer sender, integer num, string region, key id) {
+        if (num != 7710009 || id != gOwner || gToken == "" || gPairing) return;
+        if (region != llGetRegionName()) return;
+        string pendingAction = gHttpAction;   // another request may still be waiting on it
+        apiCall("sim_owner", "grid_name=" + llEscapeURL(detectGrid()));
+        gHttpAction = pendingAction;
     }
 
     on_rez(integer param) {

@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-land-page', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'Own a sim, or a parcel with fishing spots on it? Your land now has its own page under My spots. It shows every spot there, how many people came to fish, the busiest time, the top fish and the buffs running. (Needs the updated HUD for sim owners, and the updated fishing spot for parcel owners.)'],
         ['id' => '2026-12-31-spot-levels', 'date' => '2026-12-31', 'type' => 'changed',
          'text' => 'Fishing spots now have two levels. One is the level you need to fish there, and it sets how big the fish are: small at level 1, normal at 10, and giants from 20 up. The other is how far the spot has grown from people fishing it. A grown spot gives rare fish more often, and growing never locks anyone out any more. Owners choose the first one on the spot\'s page, up to what the spot has grown to. Any water can be placed at any level.'],
         ['id' => '2026-12-31-real-fights', 'date' => '2026-12-31', 'type' => 'changed',

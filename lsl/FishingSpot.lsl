@@ -134,13 +134,22 @@ setTextLabel() {
     }
 }
 
+// Whose land we stand on, for the land owner's page on the website.
+string parcelInfo() {
+    list p = llGetParcelDetails(llGetPos(), [PARCEL_DETAILS_ID, PARCEL_DETAILS_OWNER, PARCEL_DETAILS_NAME]);
+    if (llGetListLength(p) < 3) return "";
+    return "&parcel_id="    + llList2String(p, 0) +
+           "&parcel_owner=" + llList2String(p, 1) +
+           "&parcel_name="  + llEscapeURL(llList2String(p, 2));
+}
+
 sendHeartbeat() {
     if (gSpotId <= 0) return;
     gLastHeartbeat = llGetUnixTime();
     gHttpAction    = "heartbeat";
     gHttpReq       = llHTTPRequest(gApiUrl, [
         HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-    ], "action=prim_heartbeat&prim_uuid=" + (string)llGetKey());
+    ], "action=prim_heartbeat&prim_uuid=" + (string)llGetKey() + parcelInfo());
 }
 
 pollBuffStatus() {
@@ -163,7 +172,7 @@ registerCallback() {
        "&prim_uuid="    + llEscapeURL((string)llGetKey()) +
        "&callback_url=" + llEscapeURL(gCallbackUrl) +
        "&region="       + llEscapeURL(llGetRegionName()) +
-       "&grid_name="    + llEscapeURL(detectGrid()));
+       "&grid_name="    + llEscapeURL(detectGrid()) + parcelInfo());
 }
 
 integer regionHasPlayers() {
