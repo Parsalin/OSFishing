@@ -273,6 +273,10 @@ count on the HUD, standing up puts the tool away.
   turns (`setTrap()`), and `Item` goes with the trap. `part` = `out`, `rope`, `haul`.
 - `Line` runs below the ground at the water's edge, so that is the bottom the seat is measured from.
 - To keep: a seashell (`hand_shell`), lifted to the ear: `shell_listen` and `shell_sea` go inside it.
+- Uploaded and set up 2027-01-01. Links in upload order: Base, Item, Trap (face 1, the wire, mask 100),
+  Line, Find_Shell, Find_Clay. Seat and grips were right the first time.
+- Trap: `llGetTime()` starts again when something is worn, but its script variables are saved with it.
+  A "busy until" time must be cleared in `attach` and `on_rez`, or the thing ignores touches for hours.
 
 ## For the next kind
 

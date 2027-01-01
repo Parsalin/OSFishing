@@ -148,6 +148,7 @@ default {
 
     // A new copy starts here; rezzed by a spot it gets its channel as the parameter.
     on_rez(integer p) {
+        gChewed = 0.0;
         if (llGetAttached()) return;
         useGrip();
         gCh = p;
@@ -196,6 +197,7 @@ default {
     }
 
     attach(key id) {
+        gChewed = 0.0;      // saved with us when taken off, but llGetTime() starts again
         if (id == NULL_KEY) return;
         if (!gCh) {
             // A kept lantern, the first time in the hand: hanging from the fingers of an arm at rest
