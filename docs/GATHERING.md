@@ -70,6 +70,8 @@ do. Stall stock keeps, at most 100 of a kind per listing.
 
 ## Adding a kind
 
+Each kind has its own small mini game. Follow `GATHERING_BUILD.md`, step by step.
+
 1. A row in `Gathering::KINDS`.
 2. Pictures: a look in `lsl/Meshes/Gather/page_art.py` for every hint, for
    `empty`, `bait` and each part. They share one light and soil, so places
