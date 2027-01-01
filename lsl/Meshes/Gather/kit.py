@@ -312,7 +312,7 @@ TINT = {'grass_medium_02': (.72, .86, .46), 'shrub_03': (.66, .86, .62)}
 def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
     """solids: {'Base': [...], 'Item': [...], 'Find_Clay': [...]}: baked pieces.
     greens: {'Plants': [(asset id, [objects])], ...}: cut-outs; may share a name with a solid."""
-    sc = bpy.context.scene; gobj, gcol, gres = gr; objs = {}; gmat = {}; green = {}
+    sc = bpy.context.scene; objs = {}; gmat = {}; green = {}
     for part, sets in greens.items():
         for aid, os_ in sets:
             if not os_: continue
@@ -331,11 +331,12 @@ def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
     for p, o in green.items(): o.hide_render = (p != 'Plants')
     for k, v in solids.items(): o = join(v); o.name = k; objs[k] = o
     extras = [o for k, o in objs.items() if k != 'Base']
-    tmp, nt, e = _mat('g'); gobj.data.materials.append(tmp)
     for e in extras: e.hide_render = True
-    a = smooth(smooth(_bake(gobj, 'AO', 512, 96)[:, :, 0])).repeat(gres//512, 0).repeat(gres//512, 1)
-    gcol = gcol.copy(); gcol[:, :, :3] *= (1-ao+ao*np.clip(a*1.08, 0, 1))[..., None]
-    gobj.data.materials.clear(); gobj.data.materials.append(final_mat(f'{scene}_ground', save(f'{scene}_ground', gcol), 'blend'))
+    if gr:                                                                   # a lone tool has no ground
+        gobj, gcol, gres = gr; tmp, nt, e = _mat('g'); gobj.data.materials.append(tmp)
+        a = smooth(smooth(_bake(gobj, 'AO', 512, 96)[:, :, 0])).repeat(gres//512, 0).repeat(gres//512, 1)
+        gcol = gcol.copy(); gcol[:, :, :3] *= (1-ao+ao*np.clip(a*1.08, 0, 1))[..., None]
+        gobj.data.materials.clear(); gobj.data.materials.append(final_mat(f'{scene}_ground', save(f'{scene}_ground', gcol), 'blend'))
     for k, o in objs.items():
         me = o.data; bl = me.uv_layers.new(name='bake'); me.uv_layers.active = bl; bl.active_render = True
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; o.hide_render = False
@@ -350,14 +351,14 @@ def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
         me.materials.clear(); me.materials.append(final_mat(f'{scene}_{k.lower()}', save(f'{scene}_{k.lower()}', c), None, glow.get(k, 0)))
         for p in me.polygons: p.material_index = 0
     for x in extras: x.hide_render = False
-    if 'Base' in objs: b = join([gobj, objs['Base']])
-    else: b = gobj
-    b.name = 'Base'; objs['Base'] = b
+    if gr:
+        b = join([gobj, objs['Base']]) if 'Base' in objs else gobj
+        b.name = 'Base'; objs['Base'] = b
     for p, o in green.items(): o.hide_render = False; o.data.uv_layers[0].name = 'UVMap'; o = join([objs[p], o]) if p in objs else o; o.name = p; objs[p] = o
     for n, o in objs.items(): o.data.name = n
-    order = ['Base', 'Plants', 'Item'] + [k for k in objs if k.startswith('Find')]
+    order = ['Base', 'Plants', 'Item', 'Tool', 'Trowel'] + [k for k in objs if k.startswith('Find')]
     print('SCENE', scene, {k: sum(len(p.vertices)-2 for p in objs[k].data.polygons) for k in order if k in objs},
-          'size', [round(v, 2) for v in b.dimensions])
+          'size', [round(v, 3) for v in objs[[k for k in order if k in objs][0]].dimensions])
     export(scene, [objs[k] for k in order if k in objs]); return objs
 
 def export(scene, objs):

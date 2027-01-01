@@ -22,6 +22,10 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-gathering-spots', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Gathering is a little game now. Sit at a gathering spot and the patch opens on your HUD: look for signs in the soil and pick where to dig. There is no hurry. You can put out gathering spots of your own, too. The more people gather and fish at your places, the more spots you can have. (Needs the updated HUD.)'],
+        ['id' => '2027-01-01-bait-fridge', 'date' => '2027-01-01', 'type' => 'changed',
+         'text' => 'Gathered bait will only keep up to 100 of each kind. What you have above that slowly spoils, so use it or sell it. Handmade and rare bait keeps for good.'],
         ['id' => '2027-01-01-spot-new', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Copy a fishing spot, or rez one again, and it asks on your HUD: take over the old spot, or make a new one? A spot given to someone else starts out blank. (Needs the updated fishing spot.)'],
         ['id' => '2026-12-31-spot-page-names', 'date' => '2026-12-31', 'type' => 'changed',

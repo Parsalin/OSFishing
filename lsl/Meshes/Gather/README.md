@@ -13,6 +13,7 @@ Each folder has `<scene>.dae`, its textures (all 1024 or smaller) and `preview/`
 | `Base` | ground and props | always |
 | `Plants` | grass, flowers, net, wire (cut-out textures) | always |
 | `Item` | what the spot gives | hidden when picked clean |
+| `Tool` | the tool lying there (worm_patch so far) | hidden while the sitter holds one |
 | `Find_*` | an extra part that can turn up here | shown when a script says so |
 
 Grasshopper and cricket spots have no `Item`: no insects are modelled.
@@ -52,5 +53,8 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
     python fetch_assets.py _assets
     bash build.sh worm_patch corn_basket
     python check.py
+
+`hand_trowel` is the trowel alone, to hold (`GatherTool.lsl`).
+`page_art.py` draws the game page's pictures into `web/public/img/gather/`.
 
 `kit.py` = tools, `scenes.py` = one function per scene. +X is away from the player.

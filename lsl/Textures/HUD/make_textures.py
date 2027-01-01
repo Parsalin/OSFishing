@@ -185,6 +185,10 @@ BOARD = ''.join(f'<div style="flex:{f};background:{c};border-right:2px solid #8A
                 for f, c in ((3, '#D9A066'), (2, '#C98F55'), (4, '#E0AC74'), (2, '#D09A60'), (3, '#C98F55'), (4, '#D9A066')))
 
 
+# Turned earth with grass along the top
+SOIL = '<div style="flex:1;background:linear-gradient(180deg,#6FAE4A 0,#6FAE4A 9px,#8A5E3B 9px,#6B4629 100%);border-bottom:4px solid #4E321C"></div>'
+
+
 def media_page(title, lines):
     sub = ''.join(f'<p style="margin:0;font-size:30px;line-height:1.35;color:rgba(255,255,255,0.82);text-align:center">{t}</p>' for t in lines)
     return page(640, 724, f'''<div style="position:absolute;inset:0;background:linear-gradient(180deg,{BLUE},{NAVY});display:flex;flex-direction:column;
@@ -203,6 +207,7 @@ TEXTURES = {
     'hud_panel_back': (880, 1080, panel_back()),
     'hud_popup_back': (960, 900, popup_back('Market', AWNING)),
     'hud_popup_prep': (960, 900, popup_back('Prep Table', BOARD)),
+    'hud_popup_gather': (960, 900, popup_back('Gathering', SOIL)),
     'hud_media_loading': (640, 724, media_page('Loading…', ['One moment while the panel connects.'])),
     'hud_media_unavailable': (640, 724, media_page('Panel unavailable', [
         'Media is turned off in your viewer, or blocked on this region.',

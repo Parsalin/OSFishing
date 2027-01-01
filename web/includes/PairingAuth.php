@@ -465,6 +465,7 @@ class PairingAuth {
             ->execute([':u' => $tokenAvatar, ':gi' => !empty($row['grid_name']) ? Grid::identityOf($row['grid_name']) : null]);
 
         Market::endVisitElsewhere($playerId);   // left the region of the market they were in
+        Gathering::endVisitElsewhere($playerId);
 
         // Return the player record. 'uuid' is the avatar making this request
         // (an account can have several); 'account_uuid' is its primary one.

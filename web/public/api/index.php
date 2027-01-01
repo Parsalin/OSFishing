@@ -29,6 +29,7 @@ require_once __DIR__ . '/../../includes/Leaderboard.php';
 require_once __DIR__ . '/../../includes/PairingAuth.php';
 require_once __DIR__ . '/../../includes/Admin.php';
 require_once __DIR__ . '/../../includes/GatherPoint.php';
+require_once __DIR__ . '/../../includes/Gathering.php';
 require_once __DIR__ . '/../../includes/FAQ.php';
 require_once __DIR__ . '/../../includes/Tournament.php';
 require_once __DIR__ . '/../../includes/Butcher.php';
@@ -322,6 +323,7 @@ try {
                 'player' => Auth::publicPlayerData($row),
                 'markets' => Market::availableTo($row),
                 'crafting' => Crafting::availableTo($row),
+                'gathering' => Gathering::availableTo($row),
                 'message' => 'Auto-logged in from HUD',
             ]);
 
@@ -434,6 +436,7 @@ try {
 
         // ── Gather point: self-register from in-world object ──
         case 'gather_register':
+            Gathering::refuseOldPoint();
             // BaitGatherPoint doesn't report its grid yet; check only when it does.
             if (optional_param('grid_name', '') !== '') {
                 SimOrigin::allow($action, (string)optional_param('owner_key', ''), (string)optional_param('grid_name', ''));
@@ -449,6 +452,7 @@ try {
         case 'gather_tick':
             $player = PairingAuth::requireHUD($action);
             $gpId   = (int)require_param('point_id');
+            Gathering::refuseOldPoint();
             $result = GatherPoint::gather((int)$player['id'], $gpId);
             // Push updated bait count to HUD
             if ($result['gathered'] > 0) {
@@ -633,6 +637,7 @@ try {
                 db()->prepare('UPDATE hud_tokens SET hud_version = :v WHERE id = :id')
                     ->execute([':v' => $hudVersion, ':id' => (int)$_POST['token_id']]);
             }
+            Fridge::settle((int)$player['id']);
             $profile = Player::getProfile((int)$player['id']);
             // Primary pull-based delivery path. For a HUD whose grid denies
             // llRequestURL() this is the ONLY way queued pushes ever arrive,
@@ -886,7 +891,7 @@ try {
         // ── Web: dashboard ──
         case 'web_dashboard':
             $player = AuthEmbed::requireWeb();
-            json_success(Player::getProfile((int)$player['id']) + ['markets' => Market::availableTo($player), 'crafting' => Crafting::availableTo($player)]);
+            json_success(Player::getProfile((int)$player['id']) + ['markets' => Market::availableTo($player), 'crafting' => Crafting::availableTo($player), 'gathering' => Gathering::availableTo($player)]);
 
         // ── Web: full fish inventory (paginated) ──
         case 'web_fish_inventory':
@@ -1629,6 +1634,50 @@ try {
                 'result' => $action === 'web_craft_chop' ? 'chop' : (($res['worked'] ?? true) ? 'made' : 'mush')]);
             PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
+
+        // ── Gathering spots (includes/Gathering.php, docs/GATHERING.md) ──
+        case 'gather_spot_register':
+            $gridName = require_param('grid_name');
+            SimOrigin::allow($action, (string)($_SERVER['HTTP_X_SECONDLIFE_OWNER_KEY'] ?? ''), $gridName);
+            Grid::requireAllowed($gridName);
+            json_success(Gathering::registerPrim($gridName, $_POST));
+
+        case 'gather_visit':
+        case 'gather_leave':
+            $player = PairingAuth::requireHUD($action);
+            json_success($action === 'gather_leave' ? Gathering::leave($player)
+                : Gathering::visit($player, (int)require_param('spot_id'), require_param('grid_name')));
+
+        case 'web_gather_view':
+        case 'web_gather_start':
+        case 'web_gather_dig':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            if ($action === 'web_gather_view') json_success(Gathering::view($player));
+            if ($action === 'web_gather_start') json_success(Gathering::start($player));
+            $res = Gathering::dig($player, (int)require_param('round_id'), (int)require_param('place'));
+            // The avatar digs at the spot, and the scene shows what came up
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $res['dug']['name'] === null ? 'none' : $res['dug']['what'], 'part' => $res['dug']['part']]);
+            if ($res['dug']['what'] === 'bait') PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
+        case 'web_builder':
+        case 'web_builder_slot':
+        case 'web_builder_limit':
+        case 'web_builder_toggle':
+        case 'web_builder_forget':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            if ($action === 'web_builder_slot') {
+                $res = Gathering::buySlot($player);
+                PairingAuth::pushEquipUpdate((int)$player['id']);   // their fishing points changed
+                json_success($res);
+            }
+            if ($action === 'web_builder_limit') json_success(Gathering::setLimit($player, (int)require_param('limit')));
+            if ($action === 'web_builder_toggle') json_success(Gathering::toggle($player, (int)require_param('spot_id'), require_param('on') === '1'));
+            if ($action === 'web_builder_forget') json_success(Gathering::forget($player, (int)require_param('spot_id')));
+            json_success(Gathering::builderPage($player));
 
         // ── Physical Shops ──
         case 'shop_register':

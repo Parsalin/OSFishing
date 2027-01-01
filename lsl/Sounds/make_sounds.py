@@ -284,6 +284,33 @@ def craft_fail(rng):
 DRIVE = {"reel_loop": 2.5, "fish_jump_splash": 3.0, "cast_release": 2.5, "line_snap": 2.5}
 
 # name: (function, peak level, loops?)   levels suit the HUD's own volumes
+def soil_scoop(rng):
+    """A trowel into loose earth: a soft push, grit sliding off the blade, crumbs falling."""
+    out = silence(1.15)
+    mix(out, shape(bandpass(noise(0.5, rng), lambda t: 420 + 500 * t, 0.8), hump(0.13, 0.05, 0.12)), 0.02, 0.9)
+    mix(out, shape(bandpass(noise(0.3, rng), 150, 1.1), hump(0.06, 0.02, 0.07)), 0.08, 1.3)
+    mix(out, shape(bandpass(noise(0.6, rng), lambda t: 1500 - 900 * t, 0.7), hump(0.2, 0.09, 0.16)), 0.3, 0.38)
+    for _ in range(46):                                   # crumbs
+        at = 0.45 + abs(rng.gauss(0, 0.2))
+        mix(out, shape(bandpass(noise(0.03, rng), rng.uniform(700, 2600), 2.5), decay(rng.uniform(0.003, 0.009))), at, rng.uniform(0.08, 0.4) * max(0.15, 1.1 - at))
+    return out
+
+def soil_worm(rng):
+    """Something small and damp comes loose: a little pop and one soft wooden note."""
+    out = silence(0.6)
+    mix(out, bubble(330, 0.03, 0.5), 0.02, 0.8)
+    mix(out, ring([(523, 0.5, 0.12), (1046, 0.14, 0.06), (1570, 0.05, 0.03)], 0.5), 0.09, 0.7)
+    return out
+
+def soil_find(rng):
+    """A better find: three soft notes going up, with a light shimmer."""
+    out = silence(1.5)
+    for k, f in enumerate((523.25, 659.25, 783.99)):
+        mix(out, ring([(f, 0.6, 0.34), (f * 2.0, 0.16, 0.18), (f * 3.01, 0.05, 0.08)], 1.1), 0.03 + 0.13 * k, 0.8)
+    mix(out, shape(bandpass(noise(0.7, rng), 6200, 3.0), hump(0.22, 0.12, 0.2)), 0.3, 0.10)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -302,6 +329,9 @@ SOUNDS = {
     "knife_chop":       (knife_chop,       .85, False),
     "craft_success":    (craft_success,    .75, False),
     "craft_fail":       (craft_fail,       .75, False),
+    "soil_scoop":       (soil_scoop,       0.45, False),
+    "soil_worm":        (soil_worm,        0.45, False),
+    "soil_find":        (soil_find,        0.5, False),
 }
 
 

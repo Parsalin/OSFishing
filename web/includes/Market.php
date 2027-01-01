@@ -144,9 +144,10 @@ class Market
                 if ((int)$c->fetchColumn() >= self::MAX_LISTINGS) {
                     self::fail($pdo, 'Your market is full (' . self::MAX_LISTINGS . ' listings).');
                 }
-            } elseif ($type !== 'fish' && (int)$have + $qty > MAX_BAIT_STACK) {
+            }
+            if ($type !== 'fish' && (int)$have + $qty > self::stallMax($type, $item)) {
                 // The owner must always be able to take a listing back.
-                self::fail($pdo, 'One listing can hold at most ' . MAX_BAIT_STACK . '.');
+                self::fail($pdo, 'One listing can hold at most ' . self::stallMax($type, $item) . '.');
             }
             $pdo->prepare('
                 INSERT INTO market_listings (market_id, item_type, item_id, quantity, price_mod)
@@ -517,6 +518,11 @@ class Market
             ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)
         ")->execute([':p' => $pid, ':i' => $itemId, ':q' => $qty]);
         return true;
+    }
+
+    /** Gathered bait keeps on a stall, so a stall must not be a second fridge. */
+    private static function stallMax(string $type, array $item): int {
+        return $type === 'bait' && Fridge::spoils($item['name']) ? Fridge::SAFE : MAX_BAIT_STACK;
     }
 
     private static function category(string $type): string {

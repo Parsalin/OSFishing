@@ -799,6 +799,7 @@ class Fishing {
 
         // A lore note may come up too. It travels in quest_msg, the line
         // every HUD already shows under the catch.
+        Gathering::onCatch($playerId, $spotId);
         $note = Lore::onCatch($playerId, $waterTypeId);
         if ($note !== '') $result['quest_msg'] = trim($note . "\n" . $result['quest_msg']);
         return $result;

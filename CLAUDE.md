@@ -156,6 +156,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
   **Click** = target (`SPOT|…` to the toucher, the HUD fishes there). **Long press (1 s+, anyone)** = `llRegionSay(-7710005, "SPOT_OPEN|<spot id>|<toucher>")`; the toucher's HUD opens the portal `spot` page (`web_spot_detail`) in its panel: location + hop link, fish size, growth, buffs, stats, catches, junk, events, "you have caught these fish here" (`??` until caught there; names stripped server-side); owner/admin also get settings. Every web change pushes `spot_refresh` (or `spot_removed`).
   **Asking the prim** (`PushQueue::ask`): `where` (owner's position, for the arrival point) and `objects` (its inventory, for junk) are answered in the push's own reply. A bare `OK` = an old script.
 - **BaitGatherPoint** — interactable in-world object that produces bait per gather attempt.
+  Being replaced by **GatherSpot** (`docs/GATHERING.md`): sit, and a digging game opens in the HUD popup (`GATHER_OPEN|<spot id>|<sitter>`, `GATHER_CLOSE`, HUD→spot `GATHER_ACK` / `GATHER_ACT|<result>|<part>`, channel -7710005). **Off for everyone but admins until `Gathering::LIVE` is true.** Builders' levels, places and energy: `includes/Gathering.php`. Bait over 100 of a kind spoils once `Fridge::SPOILS_FROM` is set.
   Scenes for 14 kinds of spot (9 bait, 5 crafting parts) are in `lsl/Meshes/Gather/` (`README.md`, `SHEET.jpg`): pieces named `Base`, `Plants`, `Item`, `Find_*` so a script can hide and show them. No water, no insects. The built `.dae` and textures stay on Matthew's PC (gitignored).
 - **MarketDisplay** — a player's market stall (`docs/MARKET.md`; built with `lsl/Extra Tools/MarketDisplay_Builder.lsl`, guide in `lsl/Textures/Market/BUILD.md`). Registers where it stands (`market_register`, every 30 min) and shows `web/public/market.html` on its screen with a key that changes at each check-in. It never trades: a touch opens the market in the toucher's **HUD popup** (`PopupBack/Media/Close`, in front of the panel, `&popup=1` = the market with no site menu). Shopping needs the HUD in the stall's region and grid: the HUD renews its signed `market_visit` every 30 s, the server forgets it after 90 s, and any signed HUD request from another region ends it. **Markets are off for everyone but admins until `Market::LIVE` is true.**
 - **LeaderboardDisplay** — shows top 10 by category, rotates every few seconds.
@@ -229,6 +230,9 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - `craft_parts`, `player_parts` (grade 0 = found part, 1–3 = Plain/Fine/Prime), `player_recipes` (discovered), `craft_visits` (at a table right now)
 - `fish_species.craft_part` — the part a fish gives. Set it for every new species
 - `buff_items.variant_of` — a longer or shorter version of another buff. Any lookup by `buff_type` must add `variant_of IS NULL`
+
+### Gathering
+- `gather_builders` (points, energy, bought places), `gather_spots` (by prim), `gather_visits` (who sits where now), `gather_rounds` (the hidden layout: never send it while `is_open`), `gather_guests` (one builder point per visitor, place and UTC day)
 
 ### Multi-grid
 - `grids` — one row per SIM HOST: grid_name (host:port as scripts report it), grid_identity (base domain — the grid), status (pending/approved/denied), nickname, hop_gateway (e.g., "playground.darkheartsos.com:8002"), notes, map_hidden (left off "Where to fish"; hosts with a private IP are listed there under their `public_host`, display only), no_http_in, public_host, push_problem, push_checked_at

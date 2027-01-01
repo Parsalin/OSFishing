@@ -418,6 +418,11 @@ class Crafting
         return $player ? self::rollFind($player, self::GATHER_FINDS[$baitName] ?? []) : null;
     }
 
+    /** A part dug up at a gathering spot, inside the caller's transaction. Returns its name, or null when they can't carry more. */
+    public static function giveFoundPart(\PDO $pdo, int $pid, string $key): ?string {
+        return self::givePart($pdo, $pid, $key, 0, 1);
+    }
+
     private static function rollFind(array $player, array $options): ?string {
         if (!$options || !self::availableTo($player) || random_int(1, 100) > self::FIND_PCT) return null;
         return self::givePart(db(), (int)$player['id'], $options[array_rand($options)], 0, 1);

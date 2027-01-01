@@ -27,7 +27,8 @@
 //   -7710003 : HUD -> Bobber
 //   -7710004 : Bobber -> HUD
 //   -7710005 : Fishing Spot / Market / Prep Table -> HUD (and MARKET_ACK,
-//              TABLE_ACK, PREP_DONE back)
+//              TABLE_ACK, PREP_DONE back) and gathering spots (GATHER_OPEN,
+//              GATHER_CLOSE in, GATHER_ACK, GATHER_ACT back)
 // ============================================================
 
 // ── Configuration (HARDCODED - no notecard) ──
@@ -35,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2026.12.31.02";
+string  HUD_VERSION = "2027.01.01.01";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -307,6 +308,7 @@ key     gPrepTable      = NULL_KEY; // prep table we sit at, while its page is o
 key     gPrepAsked      = NULL_KEY; // the table the request in flight is about
 key     gPrepReq        = NULL_KEY; // prep_visit in flight
 integer gPrepRenewAt    = 0;        // when to tell the server again
+integer gPrepSpot       = 0;        // not a table but this gathering spot (server id)
 // ── Text state (one hover text: message on top, status under it) ──
 string  gStatusText     = "";
 vector  gStatusColor    = <1.0, 1.0, 1.0>;
@@ -1543,6 +1545,7 @@ openPopup(string page) {
         // Each page has its own frame: the title is part of the picture
         string frame = "hud_popup_back";
         if (page == "craft") frame = "hud_popup_prep";
+        else if (page == "gather" && llGetInventoryType("hud_popup_gather") == INVENTORY_TEXTURE) frame = "hud_popup_gather";
         setCell(LINK_POPUP_BACK, frame, 1, 1, 0);
         safeLDWrite("hud_popup_on", "1");
         setMedia(LINK_POPUP_MEDIA, portalEmbedUrl(page) + "&popup=1", POPUP_W_PX, POPUP_H_PX);
@@ -1581,13 +1584,14 @@ marketTick() {
     if (marketOpen() && llGetUnixTime() >= gMarketRenewAt - 1) visitMarket(gPanelMarketId, TRUE);
 }
 
-// ── Prep table: the page only works while we sit at one ──
+// ── Prep table or gathering spot: the page only works while we sit at one ──
 // The server only knows what we tell it (signed), and forgets after 90 s.
 visitPrep(key table) {
     gPrepAsked   = table;
     gPrepRenewAt = llGetUnixTime() + MARKET_RENEW;
     string pendingAction = gHttpAction;   // another request may still be waiting on it
-    gPrepReq = apiCall("prep_visit", "");
+    if (gPrepSpot) gPrepReq = apiCall("gather_visit", "spot_id=" + (string)gPrepSpot + "&grid_name=" + llEscapeURL(detectGrid()));
+    else gPrepReq = apiCall("prep_visit", "");
     gHttpAction = pendingAction;
 }
 
@@ -1595,7 +1599,7 @@ closePrep() {
     if (gPrepTable == NULL_KEY) return;
     gPrepTable = NULL_KEY;
     if (gPopupOpen) closePopup();
-    else if (gPanelOpen && !gPanelFishView && gPanelPage == "craft") closePanel();
+    else if (gPanelOpen && !gPanelFishView && (gPanelPage == "craft" || gPanelPage == "gather")) closePanel();
 }
 
 prepTick() {
@@ -1760,6 +1764,11 @@ handlePush(string body) {
     else if (pushType == "prep_done") {
         // Something was chopped or made on the page: the table acts it out
         if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE|" + jsonGet(body, "result"));
+    }
+    else if (pushType == "gather_act") {
+        // A place was dug up on the page: the gathering spot acts it out
+        if (gPrepTable != NULL_KEY && gPrepSpot) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD,
+            "GATHER_ACT|" + jsonGet(body, "result") + "|" + jsonGet(body, "part"));
     }
     else if (pushType == "tutorial_event") {
         // Only "show me again" from the website matters: the guide follows
@@ -2736,14 +2745,15 @@ default {
             if (gPrepAsked == NULL_KEY) return;   // got up before the answer came
             if (status != 200) {
                 string whyNot = jsonGet(body, "error");
-                if (whyNot == "") whyNot = "The prep table didn't answer. Touch it to try again.";
+                if (whyNot == "") whyNot = "That didn't work. Touch it to try again.";
                 hudInfo(whyNot);
                 return;
             }
-            if (fightBusy()) { hudInfo("Finish this cast first, then touch the table."); return; }
+            if (fightBusy()) { hudInfo("Finish this cast first, then touch it again."); return; }
             gPanelMarketId = 0;
             gPrepTable = gPrepAsked;
-            openPopup("craft");
+            if (gPrepSpot) openPopup("gather");
+            else openPopup("craft");
             return;
         }
         // Touched a market: the server agreed we're there, so open its page.
@@ -3298,16 +3308,30 @@ default {
                 if (gToken == "") { llOwnerSay("Pair your HUD first, then touch the table."); return; }
                 if (fightBusy()) { hudInfo("Finish this cast first, then touch the table."); return; }
                 gPrepTable = NULL_KEY;   // so the answer opens the page, even if it was open before
+                gPrepSpot = 0;
                 visitPrep(id);
             }
-            else if (llList2String(parts, 0) == "TABLE_CLOSE") {
+            else if (llList2String(parts, 0) == "GATHER_OPEN") {
+                // We sat at a gathering spot: GATHER_OPEN|<spot id>|<sitter>
+                if ((key)llList2String(parts, 2) != gOwner || !isNear(id, 20.0)) return;
+                integer gatherId = (integer)llList2String(parts, 1);
+                if (gatherId <= 0) return;
+                llRegionSayTo(id, CH_SPOT_TO_HUD, "GATHER_ACK");
+                if (gToken == "") { llOwnerSay("Pair your HUD first, then touch the gathering spot."); return; }
+                if (fightBusy()) { hudInfo("Finish this cast first, then touch the gathering spot."); return; }
+                gPrepTable = NULL_KEY;
+                gPrepSpot = gatherId;
+                visitPrep(id);
+            }
+            else if (llList2String(parts, 0) == "TABLE_CLOSE" || llList2String(parts, 0) == "GATHER_CLOSE") {
                 if ((key)llList2String(parts, 1) != gOwner) return;
                 if (id != gPrepTable && id != gPrepAsked) return;
                 gPrepAsked = NULL_KEY;
                 closePrep();
                 if (gToken != "") {
                     string pendingAction = gHttpAction;
-                    apiCall("prep_leave", "");
+                    if (gPrepSpot) apiCall("gather_leave", "");
+                    else apiCall("prep_leave", "");
                     gHttpAction = pendingAction;
                 }
             }

@@ -25,6 +25,7 @@ The builder's `SCALE` (default 1.0) multiplies every size and offset. At 1.0, 1 
 | `hud_panel_back.png` | 880×1080 | `PanelBack` (frame + OSFishing header) |
 | `hud_popup_back.png` | 960×900 | `PopupBack` (frame + Market header) |
 | `hud_popup_prep.png` | 960×900 | `PopupBack` while a prep table is open (the HUD script swaps it) |
+| `hud_popup_gather.png` | 960×900 | `PopupBack` while a gathering spot is open |
 | `hud_media_loading.png` | 640×724 | `PanelMedia` / `PopupMedia` before the page loads |
 | `hud_media_unavailable.png` | 640×724 | `PanelMedia` if the viewer/region won't show media |
 

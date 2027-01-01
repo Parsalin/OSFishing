@@ -54,7 +54,7 @@ def worm_patch():
     gr = ground('farm_soil', h, .8, tex2='mud_forest', mask=lambda x, y: min(1, max(0, 1.6-math.hypot(x, y)/.24)), relief=.03, tint=(.8, .74, .68), sat=.85)
     soil = mat_box('farm_soil', .35, (.72, .64, .57), .85); dark = mat_box('mud_forest', .5)
     base = clods(75, soil, .17, .4) + clods(45, dark, .05, .24, (.004, .013)) + clods(9, soil, .2, .36, (.02, .03)) + stones(6, .5, .68)
-    base.append(put(asset('trowel_01', tris=1200), .17, -.17, rot=(58, 6, -50), sink=.075))
+    tool = [put(asset('trowel_01', tris=1200), .17, -.17, rot=(58, 6, -50), sink=.075)]      # hidden while someone holds one
     base.append(put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 300), .32, .5, rot=(0, 0, 75), scale=.5, sink=.02))
     worm = mat_noise((.235, .088, .066), (.36, .155, .12), 60, 22, (.16, .055, .042)); bait = []
     for x, y, a, n in [(-.05, .05, 20, .13), (.05, -.04, 100, .12), (-.07, -.06, 200, .1), (.05, .09, 320, .11), (0, 0, 150, .12), (.13, .03, 60, .09)]:
@@ -65,7 +65,11 @@ def worm_patch():
     plants = [('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abde'], ring(9, .42, .66), (1.3, 2), tris=340)),
               ('dandelion_01', scatter('dandelion_01', ['dandelion_01_c_LOD0', 'dandelion_01_e_LOD0'], [(.55, .36, 0), (-.25, -.55, 0), (.6, -.3, 0)], (.9, 1.2), tris=700)),
               ('grass_medium_02', scatter('grass_medium_02', ['grass_medium_02_a', 'grass_medium_02_b'], ring(9, .58, .72), (.7, 1.1), tris=300))]
-    return gr, {'Base': base, 'Item': bait, 'Find_Clay': clay_lump(.2, .13)}, {'Plants': plants}, {}
+    return gr, {'Base': base, 'Tool': tool, 'Item': bait, 'Find_Clay': clay_lump(.2, .13)}, {'Plants': plants}, {}
+
+def hand_trowel():
+    """The trowel on its own, to hold: blade along +X, handle along -X, its face up."""
+    return None, {'Trowel': [put(asset('trowel_01', tris=1200), 0, 0, 0)]}, {}, {}
 
 # ---------------------------------------------------------------- things several scenes share
 def honeycomb(x, y, rows=5, cols=8, size=.011, rot=(0, 0, 0), z=None, sink=0, seed=1):
@@ -397,4 +401,4 @@ if __name__ == '__main__':
     start(a[0], out, 7); gr, solids, greens, o = globals()[name]()
     shots = o.pop('shots', [FRONT, PLAYER, CLOSE, EMPTY]); dark = o.pop('dark', False)
     objs = finish(name, gr, solids, greens, **o)
-    preview(name, objs, shots, dark=dark)
+    if gr: preview(name, objs, shots, dark=dark)

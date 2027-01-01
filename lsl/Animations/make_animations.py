@@ -198,10 +198,12 @@ def arm_quats(side, spec):
 
 
 def leg_quats(spec, hip_q):
-    (ty, tp, tr), knee = spec
+    (ty, tp, tr), knee = spec[:2]
     th = ypr(ty, tp, tr)
     sh = qaxis("X", knee)
     # foot: undo the leg's pitch so the sole stays level with the ground
+    if len(spec) > 2:                    # kneeling: the foot lies back along the floor
+        return th, sh, qaxis("X", spec[2])
     world = qmul(qmul(hip_q, th), sh)
     fwd = qrot(world, (0, 0, 1))
     pitch = math.degrees(math.atan2(-fwd[1], math.hypot(fwd[0], fwd[2])))
@@ -245,8 +247,36 @@ def ground_hip(q, p):
     if not p.get("ground", True):
         return (hx, HIP_Y + p["hip_pos"][1], hz)
     wp = world_pos(q, (hx, HIP_Y, hz))
+    if p.get("kneel"):                  # the knees carry the weight, kneecaps on the ground
+        return (hx, HIP_Y + (KNEE_R - min(wp["lShin"][1], wp["rShin"][1])), hz)
     low = min(wp["lFoot"][1], wp["rFoot"][1])
     return (hx, HIP_Y + (REST_ANKLE_Y - low), hz)
+
+
+KNEE_R = 2.4    # knee joint above the ground when kneeling, inches
+
+
+def reach(p, side, target, pole, twist=0.0):
+    """Pose p with one hand at a place in the world (x = avatar's left, y = up from the
+    ground, z = forward; inches, hips above 0,0). pole: which way the elbow points."""
+    q = pose_quats(p)
+    pos = world_pos(q, ground_hip(q, p))
+    chest = qmul(qmul(q["hip"], q["abdomen"]), q["chest"])
+    S = pos[side + "Shldr"]
+    L1, L2 = abs(OFFSET[side + "ForeArm"][0]), abs(OFFSET[side + "Hand"][0]) + 2.5   # to the palm
+    d = tuple(a - b for a, b in zip(target, S))
+    n = math.sqrt(_dot(d, d))
+    if n > (L1 + L2) * 0.995:
+        raise SystemExit(f"reach: {side} hand is {n - (L1 + L2):.1f} in short of {target}")
+    u = tuple(c / n for c in d)
+    x = (L1 * L1 - L2 * L2 + n * n) / (2 * n)
+    h = math.sqrt(max(0.0, L1 * L1 - x * x))
+    k = _dot(pole, u)
+    o = norm(tuple(a - k * b for a, b in zip(pole, u)))
+    up = tuple(x * a + h * b for a, b in zip(u, o))
+    fore = tuple(a - b for a, b in zip(d, up))
+    back = qmul(qinv(q[side + "Collar"]), qinv(chest))
+    return pose(p, **{side + "Arm": (qrot(back, up), qrot(back, fore), twist)})
 
 
 # ── Keyframes → frames ─────────────────────────────────────────────────────
@@ -572,6 +602,59 @@ def anim_prep_done():
             (1.1, show), (1.6, b)]
 
 
+# ── Gathering: kneeling at a patch, a small tool in the right hand ─────────
+KNEEL = pose(hip=(0, 24, 0), abdomen=(0, 12, 0), chest=(0, 8, 0), neck=(0, 2, 0), head=(0, 14, 0),
+             lLeg=((9, -84, 0), 150, 62), rLeg=((-9, -84, 0), 150, 62), kneel=True)
+L_REST, L_POLE = (7.0, 15.0, 14.0), (0.35, 0.2, -1.0)      # left hand on the thigh
+R_HOLD, R_POLE = (-6.5, 13.5, 20.5), (-0.6, 0.2, -0.9)    # tool just over the soil
+
+
+def kneel(p=None, left=L_REST, right=R_HOLD, pole=L_POLE, **kw):
+    p = pose(KNEEL if p is None else p, **kw)
+    return reach(reach(p, "l", left, pole), "r", right, R_POLE)
+
+
+def anim_gather_idle():
+    # Looking the soil over: slow breath, eyes wander, the tool drifts. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, breath = math.sin(a), math.sin(2 * a)
+        return kneel(chest=(2 * s, 8 + breath, 0), neck=(2 * s, 2, 0), head=(9 * s, 14 + 2 * math.cos(a), 0),
+                     right=(R_HOLD[0] + 1.6 * s, R_HOLD[1] + 0.6 * breath, R_HOLD[2] + 0.8 * math.cos(a)))
+    return wobble(KNEEL, 0, 8.0, 1.0, f)
+
+
+def anim_gather_dig():
+    # Lean in, push the tool down, draw the soil back, tip it out, look.
+    low = dict(hip=(0, 30, 0), abdomen=(-3, 17, 0), chest=(-4, 13, 0), head=(3, 8, 0),
+               lLeg=((9, -90, 0), 150, 62), rLeg=((-9, -90, 0), 150, 62))
+    start = anim_gather_idle()[0][1]
+    return [(0.0, start),
+            (0.45, kneel(right=(-5.5, 12.5, 23.0), rHand=(0, -12, 0), **low)),
+            (0.8, kneel(right=(-6.0, 9.3, 20.0), rHand=(0, 14, 0), **low)),
+            (1.2, kneel(right=(-6.0, 9.3, 16.5), rHand=(0, 24, 0), **low)),
+            (1.6, kneel(right=(-9.0, 12.5, 19.0), rHand=(0, 6, 8), abdomen=(-2, 14, 0), head=(4, 14, 0))),
+            (2.2, start)]
+
+
+def anim_gather_find():
+    # Something good: pick it up with the left hand, sit back, hold it to the light, a small nod.
+    low = dict(hip=(0, 37, 0), abdomen=(-4, 21, 0), chest=(-5, 15, 0), head=(4, 0, 0),
+               lLeg=((9, -97, 0), 150, 62), rLeg=((-9, -97, 0), 150, 62))
+    up = dict(hip=(0, 8, 0), abdomen=(0, 2, 0), chest=(0, 0, 0), neck=(0, 6, 0), pole=(0.35, -1.0, 0.1),
+              lLeg=((9, -70, 0), 150, 62), rLeg=((-9, -70, 0), 150, 62))
+    rest_r = (-8.0, 16.5, 12.0)
+    start = anim_gather_idle()[0][1]
+    return [(0.0, start),
+            (0.6, kneel(left=(5.0, 7.5, 18.5), right=(-7.5, 13.5, 20.0), **low)),
+            (0.95, kneel(left=(4.5, 7.2, 18.0), right=(-7.5, 13.5, 20.0), **low)),
+            (1.7, kneel(left=(3.0, 30.5, 14.5), right=rest_r, head=(5, 8, 0), **up)),
+            (2.3, kneel(left=(2.0, 31.5, 14.0), right=rest_r, lHand=(0, 0, 14), head=(3, 2, 5), **up)),
+            (2.9, kneel(left=(2.6, 31.0, 14.2), right=rest_r, lHand=(0, 0, -10), head=(5, 9, -4), **up)),
+            (3.3, kneel(left=(2.6, 30.5, 14.2), right=rest_r, head=(4, 4, 0), **up)),
+            (4.2, start)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 
 ANIMS = {
@@ -591,6 +674,9 @@ ANIMS = {
     "prep_idle":                (anim_prep_idle, None),
     "prep_chop":                (anim_prep_chop, None),
     "prep_done":                (anim_prep_done, None),
+    "dig_idle":                 (anim_gather_idle, None),
+    "dig_scoop":                (anim_gather_dig, None),
+    "dig_find":                 (anim_gather_find, None),
 }
 
 # ── SL binary .anim (KeyframeMotion v1.0) ──────────────────────────────────
@@ -628,6 +714,9 @@ SETTINGS = {
     "fishing_landed":           (5, True,  1.6,  0.3, 0.5, HAND_FIST),
     "fishing_disappointed":     (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "cheer":                    (5, False, 0.0,  0.2, 0.4, HAND_FIST),
+    "dig_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "dig_scoop":                (5, False, 0.0,  0.2, 0.4, HAND_FIST),
+    "dig_find":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 
 

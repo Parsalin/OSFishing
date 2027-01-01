@@ -80,6 +80,9 @@ animation that's missing.
 | `fishing_disappointed` | FishingHUD | 5 | no | Shoulders slump, head shake (over `fishing_wait`) |
 | `cheer` | FishingHUD | 5 | no | Left-hand fist pump twice. The HUD only *stops* this one today; nothing plays it yet |
 | `gather_found` | BaitGatherPoint | 5 | no | Pinches at the dirt, sits up, holds the worm up and turns it to look, back to digging (over `gather_search`; Blender: DigFound) |
+| `dig_idle` | GatherSpot | 4 | yes | Kneeling at a patch, looking the soil over, a trowel low in the right hand |
+| `dig_scoop` | GatherSpot | 5 | no | Leans in, pushes the trowel down, draws the soil back (over `dig_idle`). The soil is up at 1.1 s |
+| `dig_find` | GatherSpot | 5 | no | Picks something up with the left hand, sits back and holds it to the light (over `dig_idle`) |
 
 `fishing_wait` and the fight poses share priority 4, so the HUD stops
 `fishing_wait` at hook set and the fight poses take over cleanly.

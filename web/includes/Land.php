@@ -178,6 +178,8 @@ class Land
             $out['owner']    = $s->fetch() ?: null;
             $out['is_admin'] = true;
         }
+        // The energy of each builder's gathering spots here, for whoever has the whole sim
+        $out['builders'] = $scope === 'sim' ? Gathering::inRegion($region, $gi) : [];
         if (!$rows) return $out;
 
         $ids   = implode(',', array_map(fn($r) => (int)$r['id'], $rows));

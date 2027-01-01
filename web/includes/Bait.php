@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/Fridge.php';
 
 class Bait {
 
@@ -12,6 +13,7 @@ class Bait {
      * Get all bait owned by a player with type details.
      */
     public static function getInventory(int $playerId): array {
+        Fridge::settle($playerId);
         $stmt = db()->prepare('
             SELECT bt.*, pb.quantity
             FROM player_bait pb
@@ -20,7 +22,7 @@ class Bait {
             ORDER BY bt.name
         ');
         $stmt->execute([':pid' => $playerId]);
-        return $stmt->fetchAll();
+        return array_map(static fn($b) => $b + ['fridge' => Fridge::note($b['name'], (int)$b['quantity'])], $stmt->fetchAll());
     }
 
     /**
