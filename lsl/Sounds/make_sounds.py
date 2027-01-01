@@ -464,6 +464,54 @@ def grub_find(rng):
         mix(out, ring([(f, .6, .30), (f * 2, .18, .16), (f * 3.01, .05, .07)], 1.0), .16 + .15 * k, .7)
     return out
 
+# ── Corn ────────────────────────────────────────────────────
+def husk_tear(rng):
+    """One strip of husk pulled down: a dry rip that gathers speed, and a last snap."""
+    out = silence(.95)
+    for i in range(210):                                  # fibres letting go, closer and closer together
+        u = (i / 210) ** .72
+        mix(out, shape(bandpass(noise(.03, rng), rng.uniform(1300, 2600) + 2400 * u, 1.2), decay(rng.uniform(.002, .006), .0004)), .03 + .66 * u + rng.gauss(0, .008), rng.uniform(.15, .75) * (.45 + .55 * u))
+    mix(out, shape(bandpass(noise(.8, rng), lambda t: 1500 + 2600 * t, .8), hump(.45, .30, .16)), .0, .30)
+    mix(out, shape(bandpass(noise(.08, rng), 1100, 1.1), decay(.014, .0006)), .71, 1.1)
+    return out
+
+def corn_kernels(rng):
+    """A thumb rubs the kernels loose and they patter into a wooden bucket, then one soft note."""
+    out = silence(1.5)
+    for _ in range(64):
+        at = .05 + .85 * rng.random() ** .8; f = rng.uniform(420, 900)
+        mix(out, ring([(f, .5, .018), (f * 2.4, .25, .010), (f * 4.1, .1, .005)], .09), at, rng.uniform(.15, .6))
+        mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1800, 3600), 2), decay(.003, .0004)), at, rng.uniform(.1, .35))
+    mix(out, ring([(523.3, .5, .30), (1046.5, .15, .16)], .8), .62, .42)
+    return out
+
+def corn_drop(rng):
+    """An ear dropped back on the others in the bucket."""
+    out = silence(.55)
+    for at, f, g in ((.01, 165, 1), (.11, 230, .45), (.17, 190, .25)):
+        mix(out, shape(bandpass(noise(.2, rng), f, 1.2), hump(.012, .006, .035)), at, 1.3 * g)
+        mix(out, ring([(f * 1.9, .5, .03), (f * 3.3, .2, .018)], .2), at + .008, .5 * g)
+        for _ in range(12): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1800, 4600), 1.5), decay(.003, .0005)), at + abs(rng.gauss(.01, .02)), .22 * g)
+    return out
+
+def corn_find(rng):
+    """Something small picked up off the boards, and two light notes."""
+    out = silence(1.3)
+    for at in (0, .05): mix(out, shape(bandpass(noise(.05, rng), 620, 1.5), decay(.012, .0006)), at, .8)
+    for k, f in enumerate((587.3, 880.0)):
+        mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .14 + .13 * k, .6)
+    return out
+
+def corn_munch(rng):
+    """Three crunchy bites along the cob."""
+    out = silence(1.5)
+    for at in (.04, .50, .94):
+        mix(out, shape(bandpass(noise(.3, rng), 780, .9), hump(.05, .03, .06)), at, .45)
+        for _ in range(26):
+            a = at + abs(rng.gauss(.03, .05)); mix(out, shape(bandpass(noise(.03, rng), rng.uniform(700, 3300), 1.6), decay(rng.uniform(.003, .009), .0005)), a, rng.uniform(.25, .9))
+        mix(out, shape(bandpass(noise(.15, rng), 240, 1.1), hump(.03, .012, .04)), at, .7)
+    return out
+
 
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
@@ -504,6 +552,11 @@ SOUNDS = {
     "grub_glow":        (grub_glow,        0.35, False),
     "pebble_shift":     (pebble_shift,     0.5, False),
     "grub_find":        (grub_find,        0.5, False),
+    "husk_tear":        (husk_tear,        .65, False),
+    "corn_kernels":     (corn_kernels,     .65, False),
+    "corn_drop":        (corn_drop,        .65, False),
+    "corn_find":        (corn_find,        .60, False),
+    "corn_crunch":      (corn_munch,       .60, False),
 }
 
 

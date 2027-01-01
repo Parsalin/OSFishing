@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-corn-basket', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Corn has a basket of its own. Pick an ear, peel it strip by strip, and decide whether it is worth finishing. You can keep an ear of corn to munch on.'],
         ['id' => '2027-01-01-glow-grub-den', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Glow Grubs have a den of their own. Cover your lantern, see what glows in the dark, and remember where it was before you reach. They are rare, and they only come out when it is night in that region. You can keep the lantern.'],
         ['id' => '2027-01-01-grasshopper-meadow', 'date' => '2027-01-01', 'type' => 'new',

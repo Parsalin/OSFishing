@@ -24,7 +24,7 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 |---|---|---|
 | worm_patch | worms | Clay |
 | grasshopper_meadow | – | Herbs, Beeswax |
-| corn_basket | cobs | Berries, Beeswax |
+| corn_basket | ears in their husks | Berries, Beeswax |
 | bread_picnic | dough | Berries, Beeswax |
 | cricket_log | – | Herbs, Beeswax |
 | minnow_shallows * | minnows | River Glass |
@@ -60,6 +60,9 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` (CC0) in `_assets/makehuman/`.
 
 `meadow_film.py` makes the grasshopper game's pictures (`hat_*`). `hand_hat` is the straw hat alone, to hold.
+
+`corn_film.py` makes the corn game's pictures (`corn_*`). `hand_corn` is the peeled ear alone, to hold by its
+stalk: faces 0, 1, 2 the kernels from the tip down, 3 cob and husk.
 
 `grub_film.py` makes the glow grub game's pictures (`grub_*`). `hand_lamp` is the brass lantern alone, to hold:
 face 0 flame (full bright), 1 glass (alpha blending), 2 brass (give it some shine). The importer sorts a

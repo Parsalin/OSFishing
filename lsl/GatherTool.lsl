@@ -8,7 +8,8 @@
 // The object must be copy and transfer, or it can't be handed over.
 // A copy someone keeps (the spot's "keep") never gets a channel, so there this
 // script does nothing: it is simply a hat. Give it modify too, so it can be fitted.
-// A kept lantern goes on and off when its owner touches it.
+// A kept lantern goes on and off when its owner touches it. A kept ear of corn (corn_munch and
+// corn_crunch inside) is munched: three times, and the next touch is a fresh one.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -31,9 +32,33 @@ vector   gMove = ZERO_VECTOR;
 vector   gTurn = ZERO_VECTOR;   // degrees
 
 integer gLit   = TRUE;
-integer gWorn  = FALSE;        // a kept lantern was put in the hand before
+integer gWorn  = FALSE;        // a kept lantern or ear was put in the hand before
+integer gBites = 0;            // bands of kernels eaten, from the tip
+float   gChewed = 0.0;         // busy with a bite until then
 
 integer isLantern() { return llSubStringIndex(llGetObjectName(), "Lantern") != -1; }
+
+integer isCorn() { return llSubStringIndex(llGetObjectName(), "Corn") != -1; }
+
+// Its faces: 0, 1, 2 the kernels from the tip down, 3 cob and husk.
+bites(integer n) {
+    gBites = n;
+    integer i;
+    for (; i < 3; ++i) llSetAlpha((float)(i >= n), i);
+}
+
+munch() {
+    if (llGetTime() < gChewed) return;
+    gChewed = llGetTime() + 2.9;
+    if (gBites > 2) {
+        bites(0);       // a fresh one
+        return;
+    }
+    if (llGetAttached() == ATTACH_RHAND && (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION)
+        && llGetPermissionsKey() == llGetOwner() && llGetInventoryType("corn_munch") == INVENTORY_ANIMATION)
+        llStartAnimation("corn_munch");
+    llSetTimerEvent(0.75);          // the cob is at the mouth
+}
 
 // Its faces: 0 flame, 1 glass, 2 brass.
 light(integer on) {
@@ -47,6 +72,11 @@ useGrip() {
     if (llSubStringIndex(llGetObjectName(), "Hat") != -1) {   // by the brim, level, the crown up
         HOLD_POS = <0.055, -0.067, 0.149>;
         HOLD_ROT = <-63.7, 6.1, -80.9>;
+        return;
+    }
+    if (isCorn()) {                                           // by the stalk, in either hand, the ear out by the thumb
+        HOLD_POS = <0.051, 0.0, -0.015>;
+        HOLD_ROT = <0.0, 90.0, 0.0>;
         return;
     }
     if (isLantern()) {                                        // by its ring, hanging straight down
@@ -122,7 +152,11 @@ default {
     }
 
     run_time_permissions(integer perm) {
-        if (perm & PERMISSION_ATTACH) llAttachToAvatarTemp(ATTACH_RHAND);
+        if (!gCh) return;                                     // a kept ear: only the munching
+        if (perm & PERMISSION_ATTACH) {
+            if (isCorn()) llAttachToAvatarTemp(ATTACH_LHAND);   // peeled with the right
+            else llAttachToAvatarTemp(ATTACH_RHAND);
+        }
         else {
             llRegionSay(gCh, "NO");
             llDie();
@@ -138,6 +172,15 @@ default {
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
             }
+            if (isCorn()) {
+                llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);
+                integer at = llGetAttached();
+                if (!gWorn && (at == ATTACH_RHAND || at == ATTACH_LHAND)) {
+                    gWorn = TRUE;
+                    useGrip();
+                    grip();
+                }
+            }
             return;
         }
         grip();
@@ -149,10 +192,18 @@ default {
 
     // Only a kept one: the spot runs the one it lends
     touch_start(integer n) {
-        if (isLantern() && !gCh && llDetectedKey(0) == llGetOwner()) light(!gLit);
+        if (gCh || llDetectedKey(0) != llGetOwner()) return;
+        if (isLantern()) light(!gLit);
+        else if (isCorn()) munch();
     }
 
     timer() {
+        if (!gCh) {                                           // a bite of the kept ear
+            llSetTimerEvent(0.0);
+            if (llGetInventoryType("corn_crunch") == INVENTORY_SOUND) llTriggerSound("corn_crunch", 0.6);
+            bites(gBites + 1);
+            return;
+        }
         if (llGetAttached()) {
             // The spot is gone or they left some other way: don't stay in the hand
             if (!(llGetAgentInfo(llGetOwner()) & AGENT_SITTING)) llDetachFromAvatar();

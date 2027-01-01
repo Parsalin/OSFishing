@@ -197,6 +197,31 @@ count on the HUD, standing up puts the tool away.
   thing on a ring hangs straight in every pose.
 - Glass is the first see-through face that isn't a cut-out: blend, not mask.
 
+## Corn, "Shuck" (built 2027-01-01)
+
+- Six ears in a bucket, eight pulls, no clock. Each pull (drag down, or a click)
+  takes one of an ear's three strips off and shows that third of the cob. All three
+  off gives its kernels: full 1 or 2, patchy now and then, a dud none. Put it back
+  at any time. Plumpness, dark silk and each strip lean the right way.
+- Berries or beeswax lie under an ear in 60% of rounds; they show once that ear has
+  been pulled at, and cost two pulls.
+- A little more generous than the others, as corn is cheap: 3 at most. Measured over
+  30,000 rounds each: blind 1.0, judging only the outside 1.4, with care 1.7.
+- Rules: `web/includes/Shuck.php`; page `web/public/hud/shuck.js`; pictures
+  `corn_film.py` (one ear in layers that the page stacks, so any mix is possible).
+  The strip's colour is asked for the moment it starts to tear; the page holds the
+  tear at the bare tip until the answer is there. Afterwards all six lie open.
+- A round ends by itself when too few pulls are left to open any ear, judged only
+  by what the page knows.
+- In-world the ear is in the **left** hand (`GatherTool` attaches it there) and the
+  right one peels. `points()` in `make_animations.py` turns a fist so that what it
+  holds points a given way: then the grip is simply 90 degrees about Y, in either hand.
+- New for the scripts: `ANIM_BAIT` (after a catch), `ANIM_PICK` (instead of the
+  action, for a find), `part` = `swap` (an ear went back: `SND_SWAP`).
+- **Keep the corn:** put `corn_munch` and `corn_crunch` inside the ear itself. A touch
+  takes a bite; the kernels are three faces (`kern_a` to `kern_c`), hidden from the tip
+  down; the fourth touch is a fresh ear. The arm only moves in the right hand.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

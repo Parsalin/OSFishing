@@ -922,7 +922,117 @@ def anim_grub_reach():
             (4.2, start)]
 
 
+# ── Corn: on the heels by the bucket, an ear upright in the left hand, peeled with the right ──
+SHUCK = dict(hip=(0, 12, 0), abdomen=(0, 9, 0), chest=(0, 8, 0), neck=(0, 6, 0))
+EAR_AT = (3.2, 19.5, 14.5)
+
+
+def points(p, side, axis):
+    """Turn one wrist and arm so that what the fist holds points along axis, out on the thumb's side."""
+    axis, arm, hand = norm(axis), side + "Arm", side + "Hand"
+
+    def put(v):
+        return pose(p, **{arm: (*p[arm][:2], v[3]), hand: (v[0], v[1], v[2])})
+
+    def cost(v):
+        q = pose_quats(put(v))
+        w = qmul(qmul(q["hip"], q["abdomen"]), q["chest"])
+        for j in ("Collar", "Shldr", "ForeArm", "Hand"):
+            w = qmul(w, q[side + j])
+        off = math.degrees(math.acos(max(-1.0, min(1.0, _dot(qrot(w, (0, 0, 1)), axis)))))
+        return off * off + sum((a / b) ** 2 for a, b in zip(v, (2.0, 2.0, 2.4, 5.0)))
+
+    lim, v, step = (30, 30, 40, 85), [0.0] * 4, 24.0
+    while step > 0.05:
+        best, moved = cost(v), False
+        for k in range(4):
+            for s in (step, -step):
+                w = list(v)
+                w[k] = max(-lim[k], min(lim[k], w[k] + s))
+                if cost(w) < best - 1e-9:
+                    v, best, moved = w, cost(w), True
+        if not moved:
+            step /= 2
+    return put(v)
+
+
+EAR_UP = (0.05, 0.96, 0.10)
+
+
+def shuck(left, right, ear=EAR_UP, rroll=-25, rpole=(-0.8, -0.6, -0.2), **kw):
+    """Both hands in front of the belly: left round the stalk, the ear pointing along `ear`; right at the husk."""
+    p = pose(KNEEL, **{**SHUCK, **kw})
+    return points(reach(reach(p, "l", left, (0.8, -0.6, -0.2)), "r", right, rpole, rroll), "l", ear)
+
+
+def anim_corn_idle():
+    # Tipping the ear this way and that to look it over, the other hand on the knee's side. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, breath = math.sin(a), math.cos(a), math.sin(2 * a)
+        return shuck((EAR_AT[0] + 0.4 * s, EAR_AT[1] + 0.4 * breath, EAR_AT[2]), (-5.0 + 0.5 * s, 14.5 + 0.3 * breath, 13.5 + 0.4 * c), (0.05 + 0.24 * s, 0.96, 0.10 + 0.16 * c),
+                     chest=(0, 8 + 0.6 * breath, 0), head=(5 * s, 15 + 1.5 * c, 5 * s))
+    return wobble(KNEEL, 0, 8.0, 1.0, f)
+
+
+def anim_corn_pull():
+    # Up to the tip, take hold, pull a strip down past the stalk in one go (0.6 to 1.05 s), shake it off.
+    start = anim_corn_idle()[0][1]
+    x, y, z = EAR_AT
+    return [(0.0, start),
+            (0.45, shuck((x, y, z), (1.4, 27.6, 16.8), head=(3, 13, 2))),
+            (0.6, shuck((x, y, z), (1.6, 27.0, 17.0), head=(3, 13, 2))),
+            (0.85, shuck((x, y + 0.7, z), (-0.4, 21.5, 19.0), (0.0, 0.95, 0.24), head=(2, 15, 1))),
+            (1.05, shuck((x, y + 0.5, z), (-3.6, 15.5, 18.6), (-0.05, 0.95, 0.26), head=(0, 17, 0))),
+            (1.35, shuck((x, y, z), (-6.8, 13.5, 17.0), rHand=(0, 12, 0), head=(1, 17, 0))),
+            (2.1, start)]
+
+
+def anim_corn_rub():
+    # A good one: tip it over towards the bucket and work the kernels loose with the thumb, then a nod.
+    start = anim_corn_idle()[0][1]
+    low = dict(hip=(0, 17, 0), abdomen=(0, 12, 0), chest=(0, 10, 0))
+    at = (4.6, 17.0, 16.5)
+
+    def rub(along, turn):                       # along the ear, inches from the left palm
+        ear = norm((-0.55, 0.30, 0.75 + turn))
+        r = tuple(a + along * b + c for a, b, c in zip(at, ear, (-0.6, 1.5, 0.0)))
+        return shuck(at, r, ear, head=(-2, 17 + 0.5 * along - 3, 2), **low)
+    return [(0.0, start), (0.45, rub(6.6, 0)), (0.7, rub(4.0, 0.05)), (0.95, rub(6.4, 0.1)), (1.2, rub(3.8, 0.05)), (1.45, rub(6.2, 0)), (1.7, rub(3.8, 0)), (1.9, rub(4.6, 0)),
+            (2.4, shuck(EAR_AT, (-4.8, 15.5, 14.5), head=(0, 9, 4))), (2.65, shuck(EAR_AT, (-4.8, 15.0, 14.0), head=(0, 17, 4))), (3.2, start)]
+
+
+def anim_corn_pick():
+    # Something lay under that ear: the free hand goes down for it, lifts it to the eyes, and tucks it away.
+    start = anim_corn_idle()[0][1]
+    low = dict(hip=(0, 40, 0), abdomen=(-4, 21, 0), chest=(-4, 15, 0), neck=(0, -6, 0), lLeg=((9, -101, 0), 150, 62), rLeg=((-9, -101, 0), 150, 62))
+    left, out = (8.5, 12.5, 16.0), (0.55, 0.78, 0.30)
+    return [(0.0, start),
+            (0.7, shuck(left, (-3.5, 8.0, 21.5), out, head=(3, 4, 0), **low)),
+            (1.0, shuck(left, (-3.3, 7.6, 21.3), out, head=(3, 4, 0), **low)),
+            (1.6, shuck(EAR_AT, (-3.4, 28.5, 14.0), rroll=20, head=(5, 8, 0))),
+            (2.2, shuck(EAR_AT, (-3.6, 28.8, 14.0), rroll=30, head=(5, 9, 5))),
+            (3.0, start)]
+
+
+def anim_corn_munch():
+    # Standing or anything else: only the right arm and the head. Up to the mouth, three bites along it, and down.
+    def at(x, y, z, head, ear):
+        return points(reach(pose(STAND, head=head, neck=(0, 3, 0)), "r", (x, y, z), (-0.8, -0.8, 0.0)), "r", ear)
+    over = (0.97, 0.16, 0.10)
+    down = at(-9.5, 45.0, 10.0, (0, 2, 0), (0.25, 0.75, 0.60))
+    k = [(0.0, down), (0.55, at(-5.4, MOUTH[1] - 0.8, MOUTH[2] + 2.4, (-3, 8, 0), over))]
+    for i, t in enumerate((0.8, 1.26, 1.70)):
+        x = -5.6 + 0.9 * i
+        k += [(t, at(x, MOUTH[1], MOUTH[2], (-2, 12, 0), over)), (t + 0.2, at(x, MOUTH[1] - 0.4, MOUTH[2] + 1.0, (-3, 7, 0), over))]
+    return k + [(2.7, down)]
+
+
+MOUTH = (0, 68.6, 5.6)
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
+MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
 ANIMS = {
     "fishing_wait":             (anim_wait, None),
@@ -955,6 +1065,11 @@ ANIMS = {
     "grub_idle":                (anim_grub_idle, None),
     "grub_dark":                (anim_grub_dark, None),
     "grub_reach":               (anim_grub_reach, None),
+    "corn_idle":                (anim_corn_idle, None),
+    "corn_pull":                (anim_corn_pull, None),
+    "corn_rub":                 (anim_corn_rub, None),
+    "corn_pick":                (anim_corn_pick, None),
+    "corn_munch":               (anim_corn_munch, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1007,6 +1122,11 @@ SETTINGS = {
     "grub_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
     "grub_dark":                (5, True,  0.0,  0.6, 0.5, HAND_FIST),
     "grub_reach":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "corn_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "corn_pull":                (5, False, 0.0,  0.2, 0.3, HAND_FIST),
+    "corn_rub":                 (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "corn_pick":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "corn_munch":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

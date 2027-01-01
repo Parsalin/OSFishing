@@ -88,6 +88,11 @@ animation that's missing.
 | `net_find` | GatherSpot (minnows) | 5 | no | Takes something from the net with the left hand, straightens up and holds it to the light (over `net_idle`) |
 | `cricket_idle` | GatherSpot (crickets) | 4 | yes | Kneeling low, both bare hands over the leaves, listening to one side and the other |
 | `cricket_cup` | GatherSpot (crickets) | 5 | no | Creeps in, waits, closes both hands together at 1.75 s (over `cricket_idle`) |
+| `corn_idle` | GatherSpot (corn) | 4 | yes | On the heels, an ear of corn upright in the left hand, tipped this way and that |
+| `corn_pull` | GatherSpot (corn) | 5 | no | Right hand up to the tip, and one strip of husk down at 0.6 to 1.05 s (over `corn_idle`) |
+| `corn_rub` | GatherSpot (corn) | 5 | no | Ear tipped to the bucket, kernels rubbed loose, a nod (over `corn_idle`) |
+| `corn_pick` | GatherSpot (corn) | 5 | no | Right hand picks something up and lifts it to look (over `corn_idle`) |
+| `corn_munch` | GatherTool (a kept ear) | 5 | no | Right arm and head only: three bites at 0.8, 1.26 and 1.7 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

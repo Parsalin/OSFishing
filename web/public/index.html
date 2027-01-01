@@ -2279,7 +2279,7 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=1'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
@@ -2300,7 +2300,7 @@ async function gatherKeep(b) {
   b.disabled = true; setTimeout(() => { b.disabled = false; }, 6000);
   const r = await api('web_gather_keep');
   const what = state.gather && state.gather.keep;
-  showToast(r.success ? (what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
+  showToast(r.success ? (what === 'corn' ? 'The corn is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
 }
 function hatLine(round) {
   const d = state.gatherDug, got = gatherGotLine();
@@ -2347,6 +2347,35 @@ function lightsBed(round) {
   if (!window.GrubDen) return craftNote('The den did not load. Close this and open it again.');
   GrubDen.show(round, gatherLights, gatherLamp, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
   return h('div',{class:'ga-bed sw'}, GrubDen.el);
+}
+// Corn
+async function gatherShuck(ear, strip) {
+  const r = await api('web_gather_shuck', { round_id: state.gatherRound.id, ear, strip });
+  if (!r.success) { showToast(r.error || 'That did not work', true); loadGather(); return null; }
+  const c = r.shuck, bait = r.view.bait;
+  return { under: c.under, n: c.n, tell() {
+    state.gather = r.view; state.gatherRound = r.view.round; state.gatherDug = c;
+    if (c.n) state.gatherGot[bait] = (state.gatherGot[bait] || 0) + c.n;
+    if (c.find) state.gatherGot[c.find] = (state.gatherGot[c.find] || 0) + 1;
+    render();
+  } };
+}
+function shuckLine(round) {
+  const d = state.gatherDug, n = state.gatherGot[state.gather.bait] || 0, other = Object.entries(state.gatherGot).filter(([k]) => k !== state.gather.bait).map(([k]) => k);
+  if (!d) return ['Pick an ear of corn.', h('small',null,'Plump, with dark silk, is often a good sign. Three pulls open one.')];
+  const what = d.ear === -1 ? (d.find ? `You found ${d.find}!` : 'You can\'t carry any more of that.')
+    : d.n > 1 ? 'A beauty! Two handfuls of kernels.' : d.n ? 'A handful of kernels.' : d.n === 0 ? (d.full ? 'You can\'t carry any more corn.' : 'Nothing worth keeping on this one.')
+    : d.under === 2 ? 'Fat kernels here.' : d.under ? 'Patchy here.' : 'Hardly a kernel here.';
+  const lies = d.lies ? `${d.lies === 'wax' ? 'Honeycomb lies' : 'Berries lie'} under it. Picking that up costs two pulls.` : '';
+  const extra = d.extra.join(' ');
+  if (!round.open) { const got = [n ? (n > 1 ? `${n} handfuls of kernels` : 'a handful of kernels') : '', ...other].filter(Boolean).join(' and ');
+    return [got ? `You came home with ${got}.` : 'No luck with this bucket.', h('small',null, [what, n >= 3 ? 'Your pockets are full.' : d.spare ? 'Too few pulls left to open another.' : '', extra].filter(Boolean).join(' '))]; }
+  return [what, h('small',null, [lies, extra].filter(Boolean).join(' ') || (d.n === null && d.ear >= 0 ? 'Go on, or put it back and try another.' : 'Pick the next one.'))];
+}
+function shuckBed(round) {
+  if (!window.ShuckBucket) return craftNote('The bucket did not load. Close this and open it again.');
+  ShuckBucket.show(round, gatherShuck, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
+  return h('div',{class:'ga-bed sw'}, ShuckBucket.el);
 }
 // Crickets
 async function gatherCreep(from, moves, pick) {
@@ -2407,6 +2436,7 @@ function gatherLine(g, round) {
   if (g.game === 'hush') return hushLine(round);
   if (g.game === 'hat') return hatLine(round);
   if (g.game === 'lights') return lightsLine(round);
+  if (g.game === 'shuck') return shuckLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
@@ -2454,6 +2484,7 @@ const GAME_WORDS = {
   hush:  { how:'Follow the singing. When it stops, keep still.', where:'singing', start:'Start listening', again:'Again', go:'crickets' },
   hat:   { how:'Drop your hat where one is about to land.', where:'jumping', start:'Take the hat', again:'Again', go:'drops of the hat' },
   lights:{ how:'Cover the lantern, see what glows, and remember where.', where:'glowing', start:'Take the lantern', again:'Again', go:'reaches' },
+  shuck: { how:'Peel the corn strip by strip, and choose which ears are worth it.', where:'in the bucket', start:'Look in the bucket', again:'Another bucket', go:'pulls' },
 };
 function renderGather() {
   const g = state.gather;
@@ -2484,7 +2515,7 @@ function renderGather() {
     h('div',{class:'ga-top'},
       h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
       fit, open && view && view.sound ? h('button',{class:'link',onClick:()=>{ view.sound(!view.sound()); render(); }}, view.sound() ? 'Sound on' : 'Sound off') : null, open ? null : keep, left),
-    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : g.game === 'shuck' ? shuckBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),

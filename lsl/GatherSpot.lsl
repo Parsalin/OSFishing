@@ -29,6 +29,10 @@
 //   animations: hat_idle, hat_drop, hat_peek
 //   sounds:     hat_flop, hopper_caught, meadow_find, and hopper_leap while nobody is there
 //   object:     OSFishing Straw Hat
+//               corn
+//   animations: corn_idle, corn_pull, corn_rub, corn_pick
+//   sounds:     husk_tear, corn_kernels, corn_drop, corn_find
+//   object:     OSFishing Corn (with corn_munch and corn_crunch inside it)
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -41,7 +45,8 @@
 //        GATHER_ACT|<result>|<part>       from that HUD: act it out.
 //                                         result: none, bait or find; or keep: give
 //                                         them a copy of the tool (a button on the page);
-//                                         or dark / light: the lantern was covered, uncovered
+//                                         or dark / light: the lantern was covered, uncovered.
+//                                         part swap: they put one ear back for another
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -61,6 +66,9 @@ float   DIP_SEC  = 0.0;      // into ANIM_ACT, the net goes in or the hat comes 
 integer WATER    = FALSE;    // a splash then, not a puff
 string  SND_ALONE = "";      // heard now and then while nobody sits here
 integer PEEK     = FALSE;    // ANIM_FIND also follows a catch, not just an extra find
+string  ANIM_BAIT = "";      // follows a catch (when it isn't ANIM_FIND)
+string  ANIM_PICK = "";      // picks a find up, instead of ANIM_ACT
+string  SND_SWAP = "";
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -103,6 +111,19 @@ setKind() {
         DUST = <0.34, 0.33, 0.34>;
         DIP_SEC = 0.9;
         DIG_SEC = 2.5;
+        return;
+    }
+    if (llGetInventoryType("corn_idle") == INVENTORY_ANIMATION) {
+        KIND = "corn_basket";
+        STAND = <-0.80, 0.0, 0.08>;
+        TOOL = "OSFishing Corn";
+        ANIM_IDLE = "corn_idle";  ANIM_ACT = "corn_pull"; ANIM_FIND = "";
+        ANIM_BAIT = "corn_rub";   ANIM_PICK = "corn_pick";
+        SND_ACT = "husk_tear";    SND_BAIT = "corn_kernels"; SND_FIND = "corn_find";
+        SND_SWAP = "corn_drop";
+        DUST = <0.68, 0.72, 0.40>;
+        DIP_SEC = 0.5;
+        DIG_SEC = 1.3;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -396,11 +417,17 @@ giveTool() {
 // Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
     if (gResult == "") {
+        integer pick = ANIM_PICK != "" && result == "find";
         anim(ANIM_FIND, FALSE);
+        anim(ANIM_BAIT, FALSE);
+        anim(ANIM_PICK, FALSE);
         anim(ANIM_ACT, FALSE);
-        anim(ANIM_ACT, TRUE);
+        if (pick) anim(ANIM_PICK, TRUE);
+        else anim(ANIM_ACT, TRUE);
+        if (part == "swap") playSound(SND_SWAP, 0.5);
         gDigAt = llGetTime() + DIG_SEC;
-        if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
+        if (pick) gDipAt = 0.0;
+        else if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
         else playSound(SND_ACT, 0.6);
     }
     gResult = result;
@@ -424,6 +451,7 @@ turnUp() {
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
+        anim(ANIM_BAIT, TRUE);
         playSound(SND_BAIT, 0.6);
     }
     else if (r == "find") {

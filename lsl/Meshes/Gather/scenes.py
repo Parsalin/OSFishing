@@ -257,6 +257,42 @@ def cob(x, y, rot, tex, husk, z=None, l=.17, husks=5, sink=.004):
         o.append(leaf([(c*r_*k**(.5 if j > 1 else 0), s*r_*k**(.5 if j > 1 else 0), z_) for j, (r_, z_) in enumerate([(.012, -.012), (.03, .012), (.05, .03), (.075, .03), (.1, .01)])], [.01, .02, .022, .016, .003], husk, .2, side=Vector((-s, c, 0))))
     return put(join(o), x, y, z, rot, sink=sink)
 
+def husk_mats():
+    h = mat_noise((.33, .37, .085), (.62, .64, .24), 1, 0, None, 1, (22, 1.6)); return h, mat_noise((.60, .62, .34), (.82, .82, .56), 1, 0, None, 1, (24, 1.4)), [mat_noise(tuple(v*.7 for v in c), c, 60) for c in ((.20, .095, .035), (.50, .27, .10), (.62, .62, .26))]
+
+def husk_ear(mats, silk=0, fat=1.0, l=.205):
+    """An ear of corn still in its husk, standing on its stalk: ribbed, pointed, a tuft of silk."""
+    green, _, silks = mats; n = 18; V, F, U = [], [], []; prof = [(.011, -.022), (.0095, -.002), (.019, .006), (.0262, .024), (.0282, .055), (.0278, .10), (.0240, .145), (.0165, .178), (.0088, l-.008), (.002, l+.006)]; sd = R(0, 99)
+    for i, (r, z) in enumerate(prof):
+        for s in range(n+1): a = 2*math.pi*(s % n)/n; k = fat*(1+(.05 if s % 2 else -.03)*(1 < i < 9)+.05*noise.noise(Vector((math.cos(a)*1.5, math.sin(a)*1.5, z*22+sd)))); V.append((r*k*math.cos(a), r*k*math.sin(a), z)); U.append((s/n, i/9))
+    for i in range(9):
+        for s in range(n): F.append((i*(n+1)+s, i*(n+1)+s+1, (i+1)*(n+1)+s+1, (i+1)*(n+1)+s))
+    o = [new_obj('husk', V, F, U, green)]
+    for j in range(3):                                                                              # the outer leaves come loose at the tip
+        a = math.radians(120*j+R(-25, 25)); c, s = math.cos(a), math.sin(a); k = R(.7, 1.4)*fat
+        o.append(leaf([(c*r, s*r, z) for r, z in ((.0150*fat, .172), (.0125*fat, .186), (.0095*fat+.003*k, .202), (.008+.011*k, .218), (.010+.022*k, .226))], [.0085, .0090, .0070, .0048, .0006], green, .12, side=Vector((-s, c, 0))))
+    for j in range(20):
+        a, q, d = R(0, 6.3), R(.25, 1.0), R(.034, .054); o.append(tube([(math.cos(a)*(.002+q*.030*t*t), math.sin(a)*(.002+q*.030*t*t), l-.006+d*t*(1.35-q*.75*t)) for t in (0, .35, .7, 1)], [.0015, .0014, .0011, .0005], 3, silks[silk], cap=False))
+    return join(o)
+
+def peeled_ear(mats):
+    """The ear in the hand: a bare cob under three bands of kernels (each a face of its own, eaten from the tip down), its husk hanging."""
+    _, pale, silks = mats; green = mats[0]; l = .195; rad = lambda z: .0250*(1-.34*max(0, 1-z/.035)**2.4)*(1 if z < l*.55 else 1-.60*((z/l-.55)/.45)**2.1); core = mat_noise((.40, .25, .11), (.66, .50, .28), 300)
+    o = [lathe([(rad(l*i/14)*.84 if i < 14 else .002, l*i/14) for i in range(15)], 14, core), tube([(0, 0, .006), (0, 0, -.02), (.002, 0, -.045)], [.0135, .0105, .0095], 12, green)]
+    for j in range(7):
+        a = math.radians(360*j/7+R(-12, 12)); c, s = math.cos(a), math.sin(a); k = R(.85, 1.2); m = pale if j % 3 else green
+        o.append(leaf([(c*r, s*r, z) for r, z in ((.017, -.002), (.030, .014), (.041, .012), (.050*k, -.012), (.054*k, -.045*k), (.047*k, -.080*k), (.042*k, -.108*k))], [.010, .0155, .0175, .0165, .014, .009, .001], m, .16, side=Vector((-s, c, 0))))
+    im = pixels(cob_tex()).copy(); im[:, :, :3] = np.clip(im[:, :, :3]*np.array([.98, .88, .62]), 0, 1); im[:, :, 3] = 1; kern = []
+    for n, (z0, z1) in zip('abc', ((.128, l), (.070, .128), (.016, .070))):
+        cut('kern_'+n, im); P = [(max(.0022, rad(z0+(z1-z0)*i/6)+.0012), z0+(z1-z0)*i/6) for i in range(7)]; q = lathe([(P[0][0]-.0045, z0)]+P, 20); me = q.data
+        for lp in me.loops: v = me.vertices[lp.vertex_index].co; u = me.uv_layers[0].data[lp.index]; u.uv = (u.uv[0], v.z/l)
+        kern.append(('kern_'+n, [q]))
+    return o, kern
+
+def hand_corn():
+    """The ear of corn on its own, to hold by its stalk (and to munch)."""
+    o, k = peeled_ear(husk_mats()); return None, {'Tool': o}, {'Tool': k}, {'sizes': {'Tool': 1024}, 'ao': .8, 'soft': {'Tool': .6}}
+
 def mat_uv_img(im):
     kit._imgs['mem:'+im.name] = im; return mat_uv('mem:'+im.name)
 
@@ -270,10 +306,11 @@ def corn_basket():
         for i in range(7):
             t = .12+.8*i/6; a = math.radians(a0+180*i+R(-25, 25)); l = R(.34, .48)*(1-.45*abs(t-.45)); zz = z+h*t; c, s = math.cos(a), math.sin(a)
             base.append(leaf([(x+lx*t*t+c*l*u, y+ly*t*t+s*l*u, zz+l*(.75*u-1.15*u*u)) for u in [j/7 for j in range(8)]], [.024*min(1, .45+2*j/7)*(1-(j/7)**3*.95) for j in range(8)], green, .35))
-    item = [cob(-.13, .02, (88, 0, 60), tex, husk), cob(-.08, -.12, (86, 0, 110), tex, husk), cob(-.2, .15, (90, 0, 20), tex, husk), cob(-.05, .17, (87, 0, 150), tex, husk), cob(-.24, -.08, (91, 0, 75), tex, husk),
-            cob(-.02, .03, (70, 0, 95), tex, husk, sink=-.02), cob(.0, -.05, (80, 0, 70), tex, husk, sink=-.005)]
+    mats = husk_mats(); item = [put(husk_ear(mats, s, f), x, y, z, r, sink=k) for x, y, z, r, s, f, k in [(0.01, -0.03, None, (92, 0, -102), 2, 1.08, 0.0), (-0.19, -0.17, None, (89, 0, -62), 0, 0.96, 0.0), (-0.20, 0.12, None, (89, 0, -128), 1, 1.0, 0.0), (-0.02, 0.3, None, (89, 0, -62), 0, 0.9, 0.004), (0.2, 0.03, None, (94, 0, -84), 2, 1.05, -0.014), (0.19, -0.05, None, (94, 0, -104), 1, 1.0, -0.01), (0.19, 0.11, None, (93, 0, -70), 0, 0.98, -0.012)]]
+    held, kern = peeled_ear(mats); M = Matrix.Translation((-.02, -.30, kit.ground_z(-.08, -.30)+.040)) @ Matrix.Rotation(math.radians(200), 4, 'Z') @ Matrix.Rotation(math.radians(86), 4, 'Y')
+    for q in held+[x for _, l in kern for x in l]: q.data.transform(M)
     plants = [grass(ring(7, .5, .68), 'abc')]
-    return gr, {'Base': base+clods(25, mat_box('dirt', .4, (.7, .58, .45)), .2, .6), 'Item': item, 'Find_Berries': berries(-.33, -.02), 'Find_Beeswax': honeycomb(-.12, -.28, rot=(0, 0, 15))}, {'Plants': plants}, {'sizes': {'Base': 1024, 'Item': 1024}}
+    return gr, {'Base': base+clods(25, mat_box('dirt', .4, (.7, .58, .45)), .2, .6), 'Item': item, 'Tool': held, 'Find_Berries': berries(-.40, .24), 'Find_Beeswax': honeycomb(-.38, -.06, rot=(0, 0, 15))}, {'Plants': plants, 'Tool': kern}, {'sizes': {'Base': 1024, 'Item': 1024, 'Tool': 1024}, 'soft': {'Tool': .6}}
 
 def fish(x, y, z, a, s=1):
     m = mat_noise((.13, .15, .12), (.36, .39, .35), 90); prof = [(.0005, 0), (.0045, .006), (.0075, .018), (.007, .032), (.0035, .046), (.0022, .052)]
