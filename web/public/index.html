@@ -2312,7 +2312,9 @@ function renderFit(g) {
 }
 function renderGather() {
   const g = state.gather;
-  const head = state.popup ? null : h('div',{class:'section-header'}, h('h2',{class:'section-title'},'Gathering'));
+  // Admins only, until the minnow game is built: does dragging work on a HUD page?
+  const test = state.player && state.player.is_admin ? h('a',{class:'link',href:'/hud/sweep-test.html'},'Try the net sweep test') : null;
+  const head = state.popup ? test : [h('div',{class:'section-header'}, h('h2',{class:'section-title'},'Gathering')), test];
   if (!g) return h('div',{class:'fade-in'}, head, state.gatherError ? craftNote(state.gatherError) : loadingMsg());
   if (!g.here) return h('div',{class:'fade-in'}, head,
     h('div',{class:'card'},h('div',{class:'card-body ga-rest'},

@@ -35,6 +35,9 @@ sounds with Matthew. No building, no mock-up.
 - No water, no insects.
 - `python check.py` must say 0 problems.
 
+- **Tools are one-handed.** A tool attaches to one hand only, and the other can
+  only pretend, so a two-handed pole never looks right.
+
 **3. Game.** Server rules, then a test that plays thousands of rounds, blind
 and with the hints, and checks nothing hidden leaks. Then page pictures
 (`page_art.py`: lit materials, one light, so pieces join up).
@@ -101,3 +104,17 @@ count on the HUD, standing up puts the tool away.
 - [ ] Links, alpha, contents, scripts
 - [ ] Fit, Matthew plays a round and a find
 - [ ] Notes
+
+## Next: Minnows, "the slow sweep" (agreed 2027-01-01)
+
+- Fish shadows drift in a stream seen from above, drawn freely: nothing in
+  rows or tiles. Press, draw the net through them, let go. Three sweeps.
+- Each shadow passed is one chance, mostly luck. Too fast scatters them, too
+  slow and they drift aside. The fish show it, never a meter. The right pace
+  differs a little each round.
+- Bonus: River Glass, a glint on the bottom (`Find_Glass` instead of the clay).
+- Standing, a **short one-handed net**, the free hand on the knee.
+- The page sends the path with its times; the server works out the fish, the
+  pace and the catch. Most 5 a round, usually 1 or 2.
+- First: `web/public/hud/sweep-test.html` tests dragging on a HUD (link on the
+  gathering page, admins only). Remove both when the game is in.
