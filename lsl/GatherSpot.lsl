@@ -202,7 +202,7 @@ integer isNight() {
 
 // Grubs glow for an empty place and in the dark; by lantern light there is nothing to
 // see. The lantern in the scene burns while someone sits here and doesn't hold theirs.
-// Its faces: 0 brass, 1 flame, 2 glass.
+// Its faces: 0 flame, 1 glass, 2 brass.
 lights() {
     if (ANIM_DARK == "") return;
     integer on = gReady && (gSitter == NULL_KEY || gDark);
@@ -212,7 +212,7 @@ lights() {
     i = linkNamed("Tool");
     on = gSitter != NULL_KEY && !gDark && !gHeld;
     if (i) llSetLinkPrimitiveParamsFast(i, [PRIM_POINT_LIGHT, on, <1.0, 0.72, 0.40>, 1.0, 6.0, 0.9,
-        PRIM_FULLBRIGHT, 1, on, PRIM_GLOW, 1, 0.30 * on, PRIM_COLOR, 1, <1.0, 1.0, 1.0>, (float)on]);
+        PRIM_FULLBRIGHT, 0, on, PRIM_GLOW, 0, 0.30 * on, PRIM_COLOR, 0, <1.0, 1.0, 1.0>, (float)on]);
 }
 
 // Covered or uncovered on the page.

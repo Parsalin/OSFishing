@@ -191,7 +191,7 @@ count on the HUD, standing up puts the tool away.
   begun goes on when day breaks.
 - Each click on the lantern goes to the spot too (`web_gather_lamp`,
   `GATHER_ACT|dark|`): the real light goes out and the grubs in the scene glow.
-- The lantern (`hand_lamp`) has three faces: brass, flame, glass. A kept one goes
+- The lantern (`hand_lamp`) has three faces: 0 flame, 1 glass, 2 brass (importers sort by name). A kept one goes
   on and off at its owner's touch (`GatherTool.lsl`, no channel = kept).
 - Pictures: `grub_film.py`. `hangs()` in `make_animations.py` turns the wrist so a
   thing on a ring hangs straight in every pose.

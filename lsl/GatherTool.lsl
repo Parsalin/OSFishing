@@ -35,12 +35,12 @@ integer gWorn  = FALSE;        // a kept lantern was put in the hand before
 
 integer isLantern() { return llSubStringIndex(llGetObjectName(), "Lantern") != -1; }
 
-// Its faces: 0 brass, 1 flame, 2 glass.
+// Its faces: 0 flame, 1 glass, 2 brass.
 light(integer on) {
     if (!isLantern()) return;
     gLit = on;
     llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_POINT_LIGHT, on, <1.0, 0.72, 0.40>, 1.0, 7.0, 0.8,
-        PRIM_FULLBRIGHT, 1, on, PRIM_GLOW, 1, 0.30 * on, PRIM_COLOR, 1, <1.0, 1.0, 1.0>, (float)on]);
+        PRIM_FULLBRIGHT, 0, on, PRIM_GLOW, 0, 0.30 * on, PRIM_COLOR, 0, <1.0, 1.0, 1.0>, (float)on]);
 }
 
 useGrip() {
