@@ -4,40 +4,71 @@
 // Scenery that knows its KIND. It has no menus and no settings: who may have
 // one out, how full it is and what is found are all decided by the server
 // (docs/GATHERING.md). When someone sits, it asks their own HUD to open the
-// gathering page, then acts out every dig they make there.
+// gathering page, then acts out every dig or sweep they make there.
 //
-// One script for every kind: only KIND and STAND below differ.
+// One script for every kind. It knows its kind from the animations inside
+// it (setKind); everything that differs is set there.
 //
 // PIECES (linked prims, by name; a missing one is skipped):
 //   Item     what the spot gives. Hidden while there's nothing left.
+//   Base     the ground: the root. Plants: always there.
 //   Tool     the tool lying in the scene. Hidden while the sitter holds one.
 //   Find_<x> an extra find. Hidden, and shown for a moment when it is dug up.
 //
 // CONTENTS (a missing one is skipped):
-//   animations: dig_idle, dig_scoop, dig_find      (lsl/Animations)
-//   sounds:     soil_scoop, soil_worm, soil_find   (lsl/Sounds)
-//   object:     OSFishing Trowel, with GatherTool.lsl in it
+//               worms                              minnows
+//   animations: dig_idle, dig_scoop, dig_find      net_idle, net_sweep, net_find
+//   sounds:     soil_scoop, soil_worm, soil_find   water_dip, water_fish, water_glass
+//   object:     OSFishing Trowel                   OSFishing Minnow Net
+//               (each with GatherTool.lsl in it)
 //
 // CHANNEL -7710005 (shared with fishing spots, markets and prep tables):
 //   out: GATHER_OPEN|<spot id>|<sitter>   region-wide, for the sitter's HUD
 //        GATHER_CLOSE|<sitter>            they got up
 //   in:  GATHER_ACK                       from that HUD: "I've got it"
-//        GATHER_ACT|<result>|<part>       from that HUD: act out a dig.
+//        GATHER_ACT|<result>|<part>       from that HUD: act it out.
 //                                         result: none, bait or find
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
 // ============================================================
 
-string  KIND     = "worm_patch";
-vector  STAND    = <-0.68, 0.0, 0.11>;   // where the sitter kneels: from the middle, height above the bottom. They face +X
+string  KIND;
+vector  STAND;               // where the sitter is: from the middle, height above the bottom. They face +X
+string  TOOL;
+string  ANIM_IDLE;
+string  ANIM_ACT;
+string  ANIM_FIND;
+string  SND_ACT;
+string  SND_BAIT;
+string  SND_FIND;
+float   DIG_SEC;             // into ANIM_ACT, it comes up
+float   DIP_SEC  = 0.0;      // water only: into ANIM_ACT, the net goes in
+
+setKind() {
+    if (llGetInventoryType("net_idle") == INVENTORY_ANIMATION) {
+        KIND = "minnow_shallows";
+        STAND = <-0.64, 0.0, 0.14>;
+        TOOL = "OSFishing Minnow Net";
+        ANIM_IDLE = "net_idle";   ANIM_ACT = "net_sweep"; ANIM_FIND = "net_find";
+        SND_ACT = "water_dip";    SND_BAIT = "water_fish"; SND_FIND = "water_glass";
+        DIP_SEC = 0.9;
+        DIG_SEC = 2.65;
+        return;
+    }
+    KIND = "worm_patch";
+    STAND = <-0.68, 0.0, 0.11>;
+    TOOL = "OSFishing Trowel";
+    ANIM_IDLE = "dig_idle";   ANIM_ACT = "dig_scoop"; ANIM_FIND = "dig_find";
+    SND_ACT = "soil_scoop";   SND_BAIT = "soil_worm"; SND_FIND = "soil_find";
+    DIP_SEC = 0.0;
+    DIG_SEC = 1.1;
+}
 
 string  API_URL  = "https://osfishing.flamesfall.net/api/";
 string  SITE_URL = "https://osfishing.flamesfall.net/";
-string  TOOL     = "OSFishing Trowel";
 integer CH_HUD   = -7710005;
 float   ACK_WAIT = 5.0;      // seconds for the HUD to answer
-float   DIG_SEC  = 1.1;      // into dig_scoop, the soil comes up
 float   FIND_SEC = 12.0;     // an extra find stays in the scene this long
 float   RETRY    = 300.0;    // after a check-in that failed
 
@@ -52,9 +83,10 @@ integer gAckBy   = 0;        // the HUD must have answered by then. 0 = it did
 integer gHoldCh  = 0;        // the tool's channel, 0 = none out
 integer gHold    = 0;        // its listen handle
 list    gNoTool  = [];       // said no to holding the tool (until the script resets)
-string  gResult  = "";       // dig being acted out: "" = none
+string  gResult  = "";       // go being acted out: "" = none
 string  gPart    = "";
 float   gDigAt   = 0.0;
+float   gDipAt   = 0.0;      // the net goes in then. 0 = it has
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
 vector  gFace    = ZERO_VECTOR;   // and which way they face, in degrees
@@ -107,6 +139,20 @@ puff() {
         PSYS_PART_MAX_AGE, 0.6, PSYS_SRC_ACCEL, <0.0, 0.0, -1.8>,
         PSYS_SRC_BURST_SPEED_MIN, 0.25, PSYS_SRC_BURST_SPEED_MAX, 0.7,
         PSYS_SRC_BURST_RATE, 0.05, PSYS_SRC_BURST_PART_COUNT, 3, PSYS_SRC_MAX_AGE, 0.35]);
+}
+
+// A ring on the water where the net goes in.
+ripple() {
+    llLinkParticleSystem(digLink(), [
+        PSYS_PART_FLAGS, PSYS_PART_INTERP_COLOR_MASK | PSYS_PART_INTERP_SCALE_MASK,
+        PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE,
+        PSYS_SRC_ANGLE_BEGIN, 1.50, PSYS_SRC_ANGLE_END, 1.57,
+        PSYS_PART_START_COLOR, <0.92, 0.97, 1.0>, PSYS_PART_END_COLOR, <0.80, 0.92, 1.0>,
+        PSYS_PART_START_ALPHA, 0.5, PSYS_PART_END_ALPHA, 0.0,
+        PSYS_PART_START_SCALE, <0.03, 0.03, 0.0>, PSYS_PART_END_SCALE, <0.05, 0.05, 0.0>,
+        PSYS_PART_MAX_AGE, 1.0, PSYS_SRC_BURST_RADIUS, 0.05, PSYS_SRC_ACCEL, <0.0, 0.0, 0.05>,
+        PSYS_SRC_BURST_SPEED_MIN, 0.24, PSYS_SRC_BURST_SPEED_MAX, 0.27,
+        PSYS_SRC_BURST_RATE, 0.3, PSYS_SRC_BURST_PART_COUNT, 30, PSYS_SRC_MAX_AGE, 0.5]);
 }
 
 // A few slow glints over a good find.
@@ -209,9 +255,9 @@ checkSeat() {
     if (sitter == gSitter) return;
     if (gSitter != NULL_KEY) {
         llRegionSay(CH_HUD, "GATHER_CLOSE|" + (string)gSitter);
-        anim("dig_find", FALSE);
-        anim("dig_scoop", FALSE);
-        anim("dig_idle", FALSE);
+        anim(ANIM_FIND, FALSE);
+        anim(ANIM_ACT, FALSE);
+        anim(ANIM_IDLE, FALSE);
         takeTool();
         gResult = "";
         gAckBy = 0;
@@ -231,29 +277,38 @@ checkSeat() {
     setTimer();
 }
 
-// Act out one dig. Another one that comes in meanwhile takes over.
+// Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
     if (gResult == "") {
-        anim("dig_find", FALSE);
-        anim("dig_scoop", FALSE);
-        anim("dig_scoop", TRUE);
-        playSound("soil_scoop", 0.6);
+        anim(ANIM_FIND, FALSE);
+        anim(ANIM_ACT, FALSE);
+        anim(ANIM_ACT, TRUE);
         gDigAt = llGetTime() + DIG_SEC;
+        if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
+        else playSound(SND_ACT, 0.6);
     }
     gResult = result;
     gPart = part;
     setTimer();
 }
 
-// The soil is up: show what was in it.
+// The net goes in.
+dip() {
+    gDipAt = 0.0;
+    playSound(SND_ACT, 0.6);
+    ripple();
+}
+
+// It is up: show what was in it.
 turnUp() {
     string r = gResult;
     gResult = "";
-    puff();
-    if (r == "bait") playSound("soil_worm", 0.6);
+    if (DIP_SEC == 0.0) puff();
+    else if (gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
+    if (r == "bait") playSound(SND_BAIT, 0.6);
     else if (r == "find") {
-        anim("dig_find", TRUE);
-        playSound("soil_find", 0.55);
+        anim(ANIM_FIND, TRUE);
+        playSound(SND_FIND, 0.55);
         hideFinds();
         string name = "Find_" + llToUpper(llGetSubString(gPart, 0, 0)) + llGetSubString(gPart, 1, -1);
         if (linkNamed(name)) {
@@ -269,12 +324,14 @@ setTimer() {
     float t = (float)(gCheckAt - llGetUnixTime());
     if (gSitter != NULL_KEY || gShown != "") t = 1.0;
     if (gResult != "") t = gDigAt - llGetTime();
+    if (gResult != "" && gDipAt > 0.0) t = gDipAt - llGetTime();
     if (t < 0.1) t = 0.1;
     llSetTimerEvent(t);
 }
 
 default {
     state_entry() {
+        setKind();
         llSetStatus(STATUS_PHANTOM, TRUE);
         llSetClickAction(CLICK_ACTION_SIT);
         llSetSitText("Gather");
@@ -291,6 +348,11 @@ default {
 
     changed(integer change) {
         if (change & CHANGED_OWNER) llResetScript();
+        if (change & CHANGED_INVENTORY) {
+            string was = KIND;
+            setKind();
+            if (was != KIND) llResetScript();   // the animations arrived after us
+        }
         if (change & (CHANGED_REGION | CHANGED_REGION_START | CHANGED_TELEPORT)) {
             gUrl = "";
             llRequestURL();
@@ -339,8 +401,8 @@ default {
 
     run_time_permissions(integer perm) {
         if (!(perm & PERMISSION_TRIGGER_ANIMATION) || gSitter == NULL_KEY) return;
-        if (llGetInventoryType("dig_idle") == INVENTORY_ANIMATION) {
-            llStartAnimation("dig_idle");
+        if (llGetInventoryType(ANIM_IDLE) == INVENTORY_ANIMATION) {
+            llStartAnimation(ANIM_IDLE);
             llStopAnimation("sit");
         }
         placeSitter();
@@ -389,6 +451,7 @@ default {
     }
 
     timer() {
+        if (gResult != "" && gDipAt > 0.0 && llGetTime() >= gDipAt - 0.05) dip();
         if (gResult != "" && llGetTime() >= gDigAt - 0.05) turnUp();
         if (gShown != "" && llGetTime() >= gHideAt) hideFinds();
         if (gAckBy && llGetUnixTime() > gAckBy) {

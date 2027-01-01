@@ -1,6 +1,6 @@
 # Gathering spots
 
-**Status: built with one kind (Worm Patch), switched off.** While
+**Status: built with two kinds (Worm Patch, Minnow Shallows), switched off.** While
 `Gathering::LIVE` is false only admins can put one out or use one, and the old
 sit-and-wait points (`GatherPoint`, `BaitGatherPoint.lsl`) still work. When it
 goes on, those are refused. On that day also set `Fridge::SPOILS_FROM` to two
@@ -65,16 +65,17 @@ do. Stall stock keeps, at most 100 of a kind per listing.
   pieces by their size, since an upload can change their order.
 - Alpha: `Plants` mask 100, the soft-edged ground face blend, all else none.
   Which face of the root is the ground can differ per upload (face 1 here).
-- Contents: three `dig_*` animations, three `soil_*` sounds, `OSFishing Trowel`
-  (copy and transfer, with `GatherTool` in it), and `GatherSpot` last.
+- Contents: three animations, three sounds and the tool of its kind (listed at
+  the top of `GatherSpot.lsl`; the tool copy and transfer, with `GatherTool` in
+  it), and `GatherSpot` last. It works out its kind by itself.
 
 ## Adding a kind
 
 Each kind has its own small mini game. Follow `GATHERING_BUILD.md`, step by step.
 
 1. A row in `Gathering::KINDS`.
-2. Pictures: a look in `lsl/Meshes/Gather/page_art.py` for every hint, for
+2. Its game. For a tile game, pictures: a look in `lsl/Meshes/Gather/page_art.py` for every hint, for
    `empty`, `bait` and each part. They share one light and soil, so places
    from different pictures join up.
-3. In-world: the scene with its pieces named, and `GatherSpot.lsl` with `KIND`
-   and `STAND` changed. Its own tool and animations if the trowel doesn't fit.
+3. In-world: the scene with its pieces named, and a block for it in
+   `GatherSpot.lsl` `setKind()`. Its own tool and animations.

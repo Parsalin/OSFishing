@@ -1662,6 +1662,16 @@ try {
             if ($res['dug']['what'] === 'bait') PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_sweep':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::sweep($player, (int)require_param('round_id'), (float)require_param('from'), (string)require_param('path'));
+            $sw = $res['swept'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $sw['find'] !== null ? 'find' : ($sw['n'] ? 'bait' : 'none'), 'part' => $sw['part']]);
+            if ($sw['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
         case 'web_gather_fit':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

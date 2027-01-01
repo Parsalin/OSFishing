@@ -11,9 +11,10 @@
 //   out: WHO   who am I for?          in: FOR|<avatar>
 //        ON    held                       OFF   put it away
 //        NO    they'd rather not          FIT|<move>|<turn>   their own way of holding it
+//                                         DRIP  it comes out of the water
 // ============================================================
 
-// How it sits in the right hand
+// How it sits in the right hand. The trowel's; useGrip() has the others, by the object's name.
 vector   HOLD_POS = <0.088, -0.041, -0.045>;
 vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, blade low in front of the thumb
 vector   PALM     = <0.0, 0.0, -0.015>;   // it turns around this point, so the handle stays in the hand
@@ -24,6 +25,24 @@ key      gFor  = NULL_KEY;
 integer  gEnd  = 0;
 vector   gMove = ZERO_VECTOR;
 vector   gTurn = ZERO_VECTOR;   // degrees
+
+useGrip() {
+    if (llSubStringIndex(llGetObjectName(), "Net") == -1) return;
+    HOLD_POS = <0.040, -0.198, -0.067>;
+    HOLD_ROT = <0.0, 30.0, 20.0>;
+}
+
+// Water running out of it.
+drip() {
+    llParticleSystem([
+        PSYS_PART_FLAGS, PSYS_PART_INTERP_COLOR_MASK,
+        PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_EXPLODE, PSYS_SRC_BURST_RADIUS, 0.09,
+        PSYS_PART_START_COLOR, <0.90, 0.96, 1.0>, PSYS_PART_END_COLOR, <0.80, 0.92, 1.0>,
+        PSYS_PART_START_ALPHA, 0.8, PSYS_PART_END_ALPHA, 0.1,
+        PSYS_PART_START_SCALE, <0.03, 0.045, 0.0>, PSYS_PART_MAX_AGE, 0.6, PSYS_SRC_ACCEL, <0.0, 0.0, -2.5>,
+        PSYS_SRC_BURST_SPEED_MIN, 0.0, PSYS_SRC_BURST_SPEED_MAX, 0.04,
+        PSYS_SRC_BURST_RATE, 0.1, PSYS_SRC_BURST_PART_COUNT, 2, PSYS_SRC_MAX_AGE, 1.6]);
+}
 
 // Turn it into the grip. Attaching can put it back to how it was lying, and it
 // can get knocked, so the timer calls this again while it is held.
@@ -39,6 +58,7 @@ default {
     // A new copy starts here; rezzed by a spot it gets its channel as the parameter.
     on_rez(integer p) {
         if (llGetAttached()) return;
+        useGrip();
         gCh = p;
         if (!gCh) return;   // rezzed by hand, to work on
         gFor = NULL_KEY;
@@ -55,6 +75,7 @@ default {
             if (llGetAttached()) llDetachFromAvatar();
             else llDie();
         }
+        else if (msg == "DRIP") drip();
         else if (llSubStringIndex(msg, "FIT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);
             gMove = (vector)llList2String(p, 1);

@@ -9,10 +9,8 @@ gets **its own small mini game**; everything else is shared.
 - Seats, sitting, energy, shares, builder levels, places, the fridge, notes.
 - Adjust (seat and tool, per avatar), tool in the hand, popup, page fit, the
   HUD asleep when not worn. A new kind normally needs **no HUD change**.
-- `GatherSpot.lsl` and `GatherTool.lsl`: one script for all. Per kind only the
-  settings at the top change. First job for kind two: move the animation,
-  sound and tool names and the grip up there as settings, and decide how an
-  action other than a dig is acted out.
+- `GatherSpot.lsl` and `GatherTool.lsl`: one script for all kinds (see "For the
+  next kind" at the end).
 
 ## Every game keeps to this
 
@@ -105,20 +103,34 @@ count on the HUD, standing up puts the tool away.
 - [ ] Fit, Matthew plays a round and a find
 - [ ] Notes
 
-## Next: Minnows, "the slow sweep" (agreed 2027-01-01)
+## Minnows, "the slow sweep" (built 2027-01-01)
 
-Made: scene `minnow_shallows` (`Base`, `Plants`, `Item`, `Tool`, `Find_Glass`), `hand_net`,
-`net_idle` / `net_sweep` / `net_find`, `water_dip` / `water_fish` / `water_glass`. To do: the game
-itself, settings per kind in `GatherSpot.lsl`, the grip for the net.
+- Three sweeps of a net through fish shadows, standing, a short one-handed net.
+  Nothing in rows or tiles. Each shadow passed is one chance (`NetSweep::CHANCE`).
+  Too fast scatters them, too slow and they drift aside; the fish show it, never
+  a meter. The right pace differs a little each round.
+- A glint on the bottom is River Glass or a wet pebble.
+- Rules: `web/includes/NetSweep.php`. Water and net: `web/public/hud/sweep.js`.
+  **The fish rules are in both**: the page shows them, the server works the same
+  sweep out again from the path it is sent, and only that counts. Change both,
+  then compare them over thousands of sweeps.
+- The page does get the fish and the pace (they are on the screen anyway). It
+  never gets which shadows are caught or what the glint is.
+- Measured: blind 0.3 minnows a round, through the middle 1.3, following the
+  fish well 2.1. Never more than 5.
+- Time is real: a sweep can't start before the last one ended or run ahead of
+  the server's clock.
 
-- Fish shadows drift in a stream seen from above, drawn freely: nothing in
-  rows or tiles. Press, draw the net through them, let go. Three sweeps.
-- Each shadow passed is one chance, mostly luck. Too fast scatters them, too
-  slow and they drift aside. The fish show it, never a meter. The right pace
-  differs a little each round.
-- Bonus: River Glass, a glint on the bottom (`Find_Glass` instead of the clay).
-- Standing, a **short one-handed net**, the free hand on the knee.
-- The page sends the path with its times; the server works out the fish, the
-  pace and the catch. Most 5 a round, usually 1 or 2.
-- First: `web/public/hud/sweep-test.html` tests dragging on a HUD (link on the
-  gathering page, admins only). Remove both when the game is in.
+## For the next kind
+
+- `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like
+  `NetSweep`, its own action, and a branch in `start()`, `shown()` and the page.
+- `GatherSpot.lsl` `setKind()`: one block with the animations, sounds, tool and
+  seat. It knows its kind from its idle animation. `GatherTool.lsl` `useGrip()`:
+  one block per tool, by the object's name.
+- Faces come in alphabetical order of the texture name: the net (`_net`) is
+  face 0, its handle (`_tool`) face 1; stones 0, soft-edged ground 1. Net: mask 80.
+- Work the grip out instead of guessing: `lsl/Animations/grip_angle.py` tells
+  which way a tool points in a pose. The net was right the second time.
+- Claude's viewer asks for approval on screen before it removes anything from an
+  object, so settle the tool before putting a copy in the spot.

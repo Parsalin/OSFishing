@@ -41,9 +41,9 @@ chance is unchanged (1 / 3 / 8 / 15 / 25 %).
 | Part | From |
 |---|---|
 | Waterweed | any water |
-| River Glass | river, ocean |
+| River Glass | river, ocean, minnow points |
 | Shell | lake, ocean |
-| Clay | worm, leech, minnow, shrimp points |
+| Clay | worm, leech, shrimp points |
 | Herbs | grasshopper, cricket points |
 | Berries | corn, bread dough points |
 | Beeswax | grasshopper, cricket, corn, bread dough points |

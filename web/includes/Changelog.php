@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-minnow-shallows', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Minnows have a gathering spot of their own, with its own game. Stand in the shallows and draw a net slowly through the fish shadows. Too fast and they scatter, too slow and they drift aside. Watch for something shining on the bottom.'],
         ['id' => '2027-01-01-gathering-spots', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Gathering is a little game now. Sit at a gathering spot and the patch opens on your HUD: look for signs in the soil and pick where to dig. There is no hurry. You can put out gathering spots of your own, too. The more people gather and fish at your places, the more spots you can have. (Needs the updated HUD.)'],
         ['id' => '2027-01-01-hud-page-fits', 'date' => '2027-01-01', 'type' => 'fixed',

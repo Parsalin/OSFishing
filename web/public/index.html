@@ -314,6 +314,9 @@ html.embed .cr .tab-btn{font-size:24px;padding:10px 18px}
 .ga{max-width:760px;margin:0 auto;font-size:var(--cr)}
 .ga-bed{position:relative;display:grid;grid-template-columns:repeat(4,1fr);aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#5d4a3a;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)}
 html.embed .ga-bed{width:548px;margin:0 auto}
+.ga-bed.sw{display:block;aspect-ratio:7/5;background:#6f8f86}
+html.embed .ga-bed.sw{width:575px}
+.sw-water{display:block;width:100%;height:100%;touch-action:none;cursor:none}
 .ga-place{position:relative;padding:0;border:0;background-size:400% 300%;cursor:pointer;color:#fff}
 .ga-place{box-shadow:inset 1px 1px 0 rgba(255,240,215,.20),inset -1px -1px 0 rgba(20,12,6,.55)}
 .ga-place.alt{background-color:#d9d2c8;background-blend-mode:multiply}
@@ -2250,7 +2253,8 @@ async function loadGather() {
   state.gather = r.success ? r : null;
   state.gatherError = r.success ? '' : (r.error || 'Could not load this spot.');
   if (r.success) state.gatherRound = r.round || (r.here ? state.gatherRound : null);
-  if (r.here) GATHER_LOOKS.forEach(l => { new Image().src = `${GATHER_ART}${r.kind}_${l}.webp`; });   // ready before the first dig
+  if (r.here && r.game === 'sweep') await gatherWater();
+  if (r.here && r.game === 'tiles') GATHER_LOOKS.forEach(l => { new Image().src = `${GATHER_ART}${r.kind}_${l}.webp`; });   // ready before the first dig
   render();
 }
 async function gatherStart() {
@@ -2273,11 +2277,43 @@ async function gatherDig(place) {
   if (r.dug.name) state.gatherGot[r.dug.name] = (state.gatherGot[r.dug.name] || 0) + 1;
   render();
 }
+// Minnows: the water is a canvas of its own (hud/sweep.js) that every redraw of the page puts back.
+function gatherWater() {
+  if (window.NetWater) return Promise.resolve();
+  return new Promise(ok => { const s = document.createElement('script'); s.src = '/hud/sweep.js?v=1'; s.onload = s.onerror = ok; document.head.append(s); });
+}
+async function gatherSweep(from, path) {
+  const r = await api('web_gather_sweep', { round_id: state.gatherRound.id, from, path });
+  if (!r.success) { showToast(r.error || 'That did not work', true); return loadGather(); }
+  const s = r.swept, bait = r.view.bait;
+  state.gather = r.view; state.gatherRound = r.view.round; state.gatherDug = s;
+  if (s.n) state.gatherGot[bait] = (state.gatherGot[bait] || 0) + s.n;
+  if (s.find) state.gatherGot[s.find] = (state.gatherGot[s.find] || 0) + 1;
+  render();
+}
+function gatherGotLine() {
+  return Object.entries(state.gatherGot).map(([n,q]) => `${q} ${q === 1 ? n.replace(/([^s])s$/, '$1') : n}`).join(', ');
+}
+function sweepLine(round) {
+  const d = state.gatherDug, got = gatherGotLine();
+  if (!d) return round.digs_left < 3 ? ['Press, draw the net through the shadows, and let go.', null]
+    : ['Press, draw the net through the shadows, and let go.', h('small',null,'You have three sweeps. Watch how the fish take it.')];
+  const what = [d.n ? `${d.n} in the net!` : '', d.find ? `And look: ${d.find}!` : ''].filter(Boolean).join(' ') || 'Nothing in the net.';
+  const why = d.full ? 'You can\'t carry any more, so some went back.'
+    : d.pebble ? 'The glint was only a wet pebble.'
+    : d.pace === 'fast' ? 'They darted off. A little slower.'
+    : d.pace === 'slow' ? 'They drifted out of the way. A little quicker.'
+    : d.passed && !d.n ? 'So close. They slipped out.' : !d.passed ? 'Try to draw it through the shadows.' : '';
+  const note = d.extra.join(' ');
+  if (!round.open) return [got ? `You caught ${got}.` : 'Nothing this time.', note || !got ? h('small',null, note || why) : null];
+  return [what, note || why ? h('small',null, note || why) : null];
+}
 function gatherLine(g, round) {
+  if (g.game === 'sweep') return sweepLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
-    const got = Object.entries(state.gatherGot).map(([n,q]) => `${q} ${q === 1 ? n.replace(/([^s])s$/, '$1') : n}`).join(', ');
+    const got = gatherGotLine();
     return [got ? `You found ${got}.` : 'Nothing this time.', more || h('small',null,'The rings are where you dug.')];
   }
   if (!d) return ['Look closely, then pick a place to dig.', h('small',null,'You have five digs. Take your time.')];
@@ -2310,36 +2346,39 @@ function renderFit(g) {
       h('button',{class:'link',onClick:()=>gatherFit('',0,1)},'Put everything back'),
       h('button',{class:'btn btn-primary',onClick:()=>fitOpen(false)},'Done')));
 }
+function sweepBed(round) {
+  if (!window.NetWater) return craftNote('The water did not load. Close this and open it again.');
+  NetWater.show(round, gatherSweep);
+  return h('div',{class:'ga-bed sw'}, NetWater.el);
+}
 function renderGather() {
   const g = state.gather;
-  // Admins only, until the minnow game is built: does dragging work on a HUD page?
-  const test = state.player && state.player.is_admin ? h('a',{class:'link',href:'/hud/sweep-test.html'},'Try the net sweep test') : null;
-  const head = state.popup ? test : [h('div',{class:'section-header'}, h('h2',{class:'section-title'},'Gathering')), test];
+  const head = state.popup ? null : h('div',{class:'section-header'}, h('h2',{class:'section-title'},'Gathering'));
   if (!g) return h('div',{class:'fade-in'}, head, state.gatherError ? craftNote(state.gatherError) : loadingMsg());
   if (!g.here) return h('div',{class:'fade-in'}, head,
     h('div',{class:'card'},h('div',{class:'card-body ga-rest'},
       h('div',{style:{fontWeight:700,fontSize:'var(--f4)'}},'Sit at a gathering spot'),
-      h('div',null,'Put on your HUD and sit down at a spot in-world. The patch opens here, and you choose where to dig.'))));
+      h('div',null,'Put on your HUD and sit down at a spot in-world. It opens here, and you gather by hand.'))));
   if (state.fitOpen) return h('div',{class:'fade-in'}, head, renderFit(g));
   const fit = h('button',{class:'link',onClick:()=>fitOpen(true)},'Adjust');
-  const round = state.gatherRound, open = round && round.open;
+  const round = state.gatherRound, open = round && round.open, net = g.game === 'sweep';
   const more = g.ready && g.rounds_left > 0;
   const left = h('div',{class:'cr-note'}, g.ready ? (g.rounds_left === 1 ? '1 round left today' : `${g.rounds_left} rounds left today`) : '');
   if (!round) return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-rest'},
       h('div',{style:{fontWeight:700,fontSize:'var(--f4)'}}, more ? g.name : g.ready ? 'That\'s all for you today' : 'Picked clean'),
-      h('div',null, more ? `Look for signs in the soil, then dig. You have ${g.have} ${g.bait}.`
+      h('div',null, more ? `${net ? 'Draw the net through the shadows, not too fast.' : 'Look for signs in the soil, then dig.'} You have ${g.have} ${g.bait}.`
         : g.ready ? 'You have gathered all you can here. It is ready for you again tomorrow.'
-        : 'There is nothing in the ground right now. Fishing nearby gives the gathering spots time to recover.'),
-      more ? h('button',{class:'btn btn-primary',onClick:gatherStart},'Start digging') : null,
+        : `There is nothing ${net ? 'in the shallows' : 'in the ground'} right now. Fishing nearby gives the gathering spots time to recover.`),
+      more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, net ? 'Take the net' : 'Start digging') : null,
       more ? left : null, fit)));
   const dug = state.gatherDug ? state.gatherDug.place : -1;
   const f = g.fridge;
   return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-top'},
-      h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} digs left`}, ...[0,1,2,3,4].map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
+      h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${net ? 'sweeps' : 'digs'} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
       fit, left),
-    h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+    net ? sweepBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),
@@ -2347,8 +2386,8 @@ function renderGather() {
     })),
     h('div',{class:'ga-foot'},
       h('div',{class:'ga-line',role:'status'}, ...gatherLine(g, round)),
-      open ? null : more ? h('button',{class:'btn btn-primary',onClick:gatherStart},'Dig again') : null),
-    !open && !more ? craftNote(g.ready ? 'That was your last round here today.' : 'The patch is picked clean. Fishing nearby gives it time to recover.') : null,
+      open ? null : more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, net ? 'Again' : 'Dig again') : null),
+    !open && !more ? craftNote(g.ready ? 'That was your last round here today.' : 'It is picked clean. Fishing nearby gives it time to recover.') : null,
     !open && g.low ? craftNote('This spot is getting thin. If you fish here, it recovers faster.') : null,
     !open && f && f.extra ? craftNote(`${f.safe} ${g.bait} keep fresh. Your ${f.extra} extra will slowly spoil, so use those first.`) : null));
 }

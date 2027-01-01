@@ -5,9 +5,10 @@
  *
  * A spot is scenery that knows its kind and who owns it. Sitting on it opens
  * the 'gather' page in the sitter's own HUD; their HUD tells the server they
- * are there (signed). Every round the server hides things in PLACES places
- * and sends only the hints. What is where leaves the server when it is dug
- * up, or once the round is over.
+ * are there (signed). Each kind has its own small game:
+ *   tiles  the server hides things in PLACES places and sends only the hints.
+ *          What is where leaves the server when it is dug up, or at the end.
+ *   sweep  a net drawn through fish shadows (NetSweep.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -20,6 +21,7 @@ require_once __DIR__ . '/Quest.php';
 require_once __DIR__ . '/Lore.php';
 require_once __DIR__ . '/Fridge.php';
 require_once __DIR__ . '/PushQueue.php';
+require_once __DIR__ . '/NetSweep.php';
 
 class Gathering
 {
@@ -41,6 +43,7 @@ class Gathering
     const SHARES = [[0.6, 40], [0.3, 20], [0.1, 10], [0.0, 5]];
 
     /**
+     * game: tiles (default) or sweep. digs: goes in a round (default DIGS).
      * bait/main: how many of it are hidden. finds: part => % chance that one is hidden.
      * cost: energy per round. hints: what a place looks like, by what is in it
      * ('' = nothing), as weights. Never certain, but worth reading.
@@ -54,6 +57,10 @@ class Gathering
                 'find' => ['lump' => 65, 'loose' => 20, 'bare' => 15],
                 ''     => ['wriggle' => 8, 'loose' => 25, 'lump' => 5, 'hole' => 17, 'bare' => 45],
             ],
+        ],
+        'minnow_shallows' => [
+            'name' => 'Minnow Shallows', 'game' => 'sweep', 'digs' => 3, 'bait' => 'Minnows', 'cost' => 1, 'tool' => 'Net',
+            'finds' => ['glass' => 60],   // % chance that the glint on the bottom is the real thing
         ],
     ];
 
@@ -193,7 +200,7 @@ class Gathering
         $s->execute([':p' => $pid, ':n' => $kind['bait']]);
         $bait = $s->fetch();
         return [
-            'here' => true, 'kind' => $spot['kind'], 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'owner' => $spot['owner_name'],
+            'here' => true, 'kind' => $spot['kind'], 'game' => $kind['game'] ?? 'tiles', 'digs' => $kind['digs'] ?? self::DIGS, 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'owner' => $spot['owner_name'],
             'bait' => $bait['name'], 'have' => (int)$bait['have'], 'fridge' => Fridge::note($bait['name'], (int)$bait['have']),
             'ready' => $ready, 'rounds_left' => $left,
             'low' => $ready && $b['energy'] < $b['max'] * self::SHARES[1][0],
@@ -223,7 +230,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(self::hide($kind)), ':d' => self::DIGS]);
+                           ':l' => json_encode(($kind['game'] ?? '') === 'sweep' ? NetSweep::start($kind) : self::hide($kind)), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -236,12 +243,10 @@ class Gathering
         $spot = self::requireHere($pid);
         if ($place < 0 || $place >= self::PLACES) json_error('Pick a place to dig.');
         $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? 'tiles') !== 'tiles') json_error('There is nothing to dig here.');
 
         $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $place, $spot, $kind) {
-            $s = $pdo->prepare('SELECT * FROM gather_rounds WHERE id = :i AND player_id = :p AND spot_id = :s AND is_open = 1 FOR UPDATE');
-            $s->execute([':i' => $roundId, ':p' => $pid, ':s' => $spot['id']]);
-            $round = $s->fetch();
-            if (!$round) self::fail($pdo, 'That round is over.', 409);
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
             $layout = json_decode($round['layout'], true);
             if (!empty($layout[$place]['dug'])) self::fail($pdo, 'You already dug there.', 409);
 
@@ -263,23 +268,89 @@ class Gathering
                     'clue' => $what === '' && $left > 0 ? self::clue($layout, $place) : ''];
         });
 
-        $extra = [];
-        if ($res['name'] !== null && $res['what'] === 'bait') {
-            try {
-                foreach (Quest::trackGather($pid, 1) as $q) if (!empty($q['ready_to_claim'])) $extra[] = trim($q['message']);
-            } catch (\Throwable $e) { error_log('Quest gather error: ' . $e->getMessage()); }
-        }
-        if ((int)$res['round']['is_open'] === 0) {
-            $note = Lore::onGather($pid);
-            if ($note !== '') $extra[] = $note;
-            self::guest((int)$spot['player_id'], $pid, 'gather', (int)$spot['id']);
-        }
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['name'] !== null && $res['what'] === 'bait' ? 1 : 0);
         return [
             'dug' => ['place' => $place, 'what' => $res['what'] === 'bait' || $res['what'] === '' ? $res['what'] : 'find',
                       'part' => $res['what'] !== 'bait' ? $res['what'] : '', 'name' => $res['name'], 'full' => $res['full'],
                       'clue' => $res['clue'], 'extra' => $extra],
             'view' => ['round' => self::shown($res['round'])] + self::view($player),
         ];
+    }
+
+    /**
+     * One sweep of the net. $from: seconds since the round began. $path: where
+     * the net was every NetSweep::TICK, "x,y;x,y;...".
+     */
+    public static function sweep(array $player, int $roundId, float $from, string $path): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'sweep') json_error('There is no net here.');
+        $points = NetSweep::readPath($path);
+        if (!$points || !is_finite($from)) json_error('The net never touched the water. Try again.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $from, $points, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            // Real time only: after the last sweep, and never ahead of the server's clock (4 s of leeway)
+            $until = $from + count($points) * NetSweep::TICK;
+            if ($from < $layout['end'] - 0.1 || $until > (int)$round['age'] + 4) self::fail($pdo, 'The net slipped. Try that again.', 409);
+
+            $run = NetSweep::run($layout, $from, $points);
+            $n = 0; $full = false;
+            for ($i = NetSweep::caught($run['passed'], $layout['got']); $i > 0; $i--) {
+                if (self::giveBait($pdo, $pid, $kind['bait']) === null) { $full = true; break; }
+                $n++;
+            }
+            $part = ''; $find = null; $pebble = false;
+            if ($run['glint']) {
+                if ($layout['part'] === '') $pebble = true;
+                else {
+                    $part = $layout['part'];
+                    $find = Crafting::giveFoundPart($pdo, $pid, $part);
+                    if ($find === null) { $full = true; $part = ''; }
+                }
+                $layout['glint'] = null;
+            }
+            $layout['got'] += $n;
+            $layout['end'] = round($until, 2);
+            $left = (int)$round['digs_left'] - 1;
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => json_encode($layout), ':d' => $left, ':o' => $left > 0 ? 1 : 0, ':i' => $roundId]);
+            $round = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0] + $round;
+            return ['round' => $round, 'n' => $n, 'find' => $find, 'part' => $part, 'full' => $full, 'pebble' => $pebble,
+                    'passed' => $run['passed'], 'pace' => $run['pace'], 'total' => $layout['got']];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['swept' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
+    private static function lockRound(\PDO $pdo, int $roundId, int $pid, int $spotId): array {
+        $s = $pdo->prepare('SELECT *, TIMESTAMPDIFF(SECOND, started_at, UTC_TIMESTAMP()) AS age FROM gather_rounds
+                            WHERE id = :i AND player_id = :p AND spot_id = :s AND is_open = 1 FOR UPDATE');
+        $s->execute([':i' => $roundId, ':p' => $pid, ':s' => $spotId]);
+        $round = $s->fetch();
+        if (!$round) self::fail($pdo, 'That round is over.', 409);
+        return $round;
+    }
+
+    /** What a find sets off besides itself: quests, and at the end of a round a note and the builder's point. */
+    private static function afterwards(int $pid, array $spot, array $round, int $bait): array {
+        $extra = [];
+        if ($bait > 0) {
+            try {
+                foreach (Quest::trackGather($pid, $bait) as $q) if (!empty($q['ready_to_claim'])) $extra[] = trim($q['message']);
+            } catch (\Throwable $e) { error_log('Quest gather error: ' . $e->getMessage()); }
+        }
+        if ((int)$round['is_open'] === 0) {
+            $note = Lore::onGather($pid);
+            if ($note !== '') $extra[] = $note;
+            self::guest((int)$spot['player_id'], $pid, 'gather', (int)$spot['id']);
+        }
+        return $extra;
     }
 
     private static function requireHere(int $pid): array {
@@ -289,7 +360,7 @@ class Gathering
     }
 
     private static function openRound(int $pid, int $spotId): ?array {
-        $s = db()->prepare('SELECT * FROM gather_rounds WHERE player_id = :p AND spot_id = :s AND is_open = 1 ORDER BY id DESC LIMIT 1');
+        $s = db()->prepare('SELECT *, TIMESTAMPDIFF(SECOND, started_at, UTC_TIMESTAMP()) AS age FROM gather_rounds WHERE player_id = :p AND spot_id = :s AND is_open = 1 ORDER BY id DESC LIMIT 1');
         $s->execute([':p' => $pid, ':s' => $spotId]);
         return $s->fetch() ?: null;
     }
@@ -297,12 +368,15 @@ class Gathering
     /** What the player may see of a round: hints, and what was dug up. All of it once it is over. */
     private static function shown(array $round): array {
         $open = (int)$round['is_open'] === 1;
+        $base = ['id' => (int)$round['id'], 'digs_left' => (int)$round['digs_left'], 'open' => $open];
+        $layout = json_decode($round['layout'], true);
+        if (isset($layout['fish'])) return $base + NetSweep::shown($layout) + ['age' => (int)$round['age']];
         $places = [];
-        foreach (json_decode($round['layout'], true) as $p) {
+        foreach ($layout as $p) {
             $dug = !empty($p['dug']);
             $places[] = ['hint' => $p['hint'], 'dug' => $dug] + ($dug || !$open ? ['in' => $p['in']] : []);
         }
-        return ['id' => (int)$round['id'], 'digs_left' => (int)$round['digs_left'], 'open' => $open, 'places' => $places];
+        return $base + ['places' => $places];
     }
 
     private static function hide(array $kind): array {

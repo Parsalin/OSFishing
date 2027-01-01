@@ -86,7 +86,7 @@ class Crafting
 
     /** Parts that can turn up while gathering, by the bait the point gives. */
     const GATHER_FINDS = [
-        'Earthworms' => ['clay'], 'Leeches' => ['clay'], 'Minnows' => ['clay'], 'Shrimp' => ['clay'],
+        'Earthworms' => ['clay'], 'Leeches' => ['clay'], 'Minnows' => ['glass'], 'Shrimp' => ['clay'],
         'Grasshoppers' => ['herbs', 'wax'], 'Crickets' => ['herbs', 'wax'],
         'Corn Kernels' => ['berries', 'wax'], 'Bread Dough' => ['berries', 'wax'],
     ];
