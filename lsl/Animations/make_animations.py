@@ -1035,14 +1035,18 @@ MOUTH = (0, 68.6, 5.6)
 KNEAD = dict(hip=(0, 44, 0), abdomen=(0, 23, 0), chest=(0, 15, 0), neck=(0, -18, 0))
 PUSH = dict(hip=(0, 49, 0), abdomen=(0, 28, 0), chest=(0, 21, 0), neck=(0, -26, 0))
 
+# A broad mesh body's hands come down 2 in wider and 3 in lower than this skeleton's
+# (measured in-world, body_check.py). Halfway, both have them on the dough.
+IN, UP = 1.5, 1.8
+
 
 def dough(left, right, lroll=-12, rroll=12, rpole=(-0.9, 0.5, -0.5), **kw):
     """Kneeling like hands(), but each hand goes its own way. x = the avatar's left."""
     kw = {**KNEAD, **kw}
     thigh = -61 - kw["hip"][1]
     p = pose(KNEEL, lLeg=((10, thigh, 0), 150, 62), rLeg=((-10, thigh, 0), 150, 62), **kw)
-    p = reach(p, "l", left, (0.9, 0.5, -0.5), lroll)
-    return reach(p, "r", right, rpole, rroll)
+    p = reach(p, "l", (left[0] - IN, left[1] + UP, left[2]), (0.9, 0.5, -0.5), lroll)
+    return reach(p, "r", (right[0] + IN, right[1] + UP, right[2]), rpole, rroll)
 
 
 def both(apart, y, z, roll=-12, **kw):

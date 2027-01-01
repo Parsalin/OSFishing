@@ -91,6 +91,14 @@ count on the HUD, standing up puts the tool away.
 | Matthew was playing while Claude worked | Look for an open round on the server before making him stand up |
 | The tool was only placed once | `GatherTool` keeps checking its grip |
 
+- **Try every pose on a real body before asking for an upload.** The viewer's
+  `poser_set_bones` shows a pose on the avatar for us only, from `pose_quats` (x, y, z = its
+  z, x, y); `poser_reset` after. Mesh bodies are broader and kneel 5-8 cm lower than our
+  skeleton: bread's hands went through the board until the seat was raised 8 cm.
+  `lsl/Animations/body_check.py` prints both bodies side by side (`poser_inspect` gives the file).
+- **Scene positions are not link positions.** The root's middle is the middle of its
+  box. Read `PRIM_POS_LOCAL` of the thing the hands work on and aim the seat at that.
+
 ## Checklist to copy
 
 - [ ] Game agreed

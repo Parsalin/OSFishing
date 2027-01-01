@@ -138,7 +138,7 @@ setKind() {
     }
     if (llGetInventoryType("dough_idle") == INVENTORY_ANIMATION) {
         KIND = "bread_picnic";
-        STAND = <-0.68, 0.0, 0.03>;
+        STAND = <-0.70, -0.05, 0.11>;
         TOOL = "";
         KEEP = "OSFishing Bread Roll";
         ANIM_IDLE = "dough_idle"; ANIM_ACT = "dough_fold"; ANIM_FIND = "";
