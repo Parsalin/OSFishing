@@ -290,8 +290,10 @@ count on the HUD, standing up puts the tool away.
 - Measured: reading it 1.7, always two 1.5, to the end 1.25, at random 0.8, fidgeting 0.8. Most 3.
 - Rules `web/includes/HoldStill.php`; page `web/public/hud/bog.js`; pictures `bog_film.py` (the
   foot is cut from the same body model as the cricket hand). Water and leeches are drawn.
-- Scene: a flat stone to sit on (`Base`) and the jar (`Jar`, never hidden; glass is its second
-  face, blend). The stone reaches 5 cm below the ground: the seat is measured from there.
+- Scene: it stands in 20 to 35 cm of water. So: a boulder with its seat 60 cm up, a lower one at
+  34 cm for the dry foot, and the jar and the clay up on the boulder, not on the bed. **Any spot
+  meant for water: work out what is under it at 30 cm deep before modelling.** `Jar` is never
+  hidden; its first face, the glass, is blend. The seat is measured from 6 cm below the mud.
 - `part` = `dip`, `tickle` (`bog_shiver`), `lift`. `perch()` in `make_animations.py` sits on
   anything low and puts each foot where it should be.
 - To keep: a leech jar (`hand_jar`) to hold up to the light: `jar_look` and `jar_clink` inside.

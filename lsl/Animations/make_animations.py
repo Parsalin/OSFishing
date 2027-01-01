@@ -1186,9 +1186,10 @@ def anim_shell_listen():
             (3.6, at(ear[0], ear[1], ear[2] + 0.2, (-10, 2, -6))), (4.8, at(*ear, (-11, 4, -3))), (5.8, down)]
 
 
-# ── Leeches: sitting on a low stone, the right foot out in the bog ───────────
-STONE = 12.4         # hip height, inches: the stone is 8 in
-DIPPED, TUCKED = (25.5, 2.2), (13.0, 2.46)      # right and left ankle: ahead, up
+# ── Leeches: sitting on a boulder in the bog, the right foot down in the water ─
+# The bed is under 8 to 14 in of water: the seat is 24 in up, the ledge for the left foot 13.4 in.
+STONE = 28.0         # hip height, inches
+DIPPED, TUCKED = (23.0, 4.0), (14.5, 16.0)      # right and left ankle: ahead, up
 
 
 def perch(rfoot=DIPPED, left=None, right=None, toes=None, **kw):
@@ -1206,7 +1207,7 @@ def perch(rfoot=DIPPED, left=None, right=None, toes=None, **kw):
         p = pose(p, **{s + "Leg": leg if s == "l" or toes is None else leg + (toes,)})
     w = world_pos(pose_quats(p), ground_hip(None, p))
     for s, hand, side in (("l", left, 1), ("r", right, -1)):
-        at = hand or tuple(a + 0.72 * (b - a) + c for a, b, c in zip(w[s + "Thigh"], w[s + "Shin"], (0.5 * side, 3.4, 0.8)))
+        at = hand or tuple(a + 0.5 * (b - a) + c for a, b, c in zip(w[s + "Thigh"], w[s + "Shin"], (0.5 * side, 3.4, 0.8)))
         p = reach(p, s, at, (0.6 * side, -0.6, -0.6))
     return p
 
@@ -1235,16 +1236,16 @@ def anim_bog_lift():
     start = anim_bog_idle()[0][1]
     lean = dict(hip=(0, 17, 0), abdomen=(0, 25, 0), chest=(0, 21, 0), head=(0, 14, -3))
     back = dict(hip=(0, 10, 0), abdomen=(0, 9, 0), chest=(0, 7, 0))
-    high = (28.0, 9.5)
-    at = (-5.2, 14.5, 28.0)
+    high = (28.0, 25.1)
+    at = (-5.2, 30.1, 28.0)
     return [(0.0, start),
-            (0.55, perch((26.0, 6.0), hip=(0, 15, 0))),
-            (1.00, perch(high, right=(-7.5, 18.5, 23.5), **lean)),
+            (0.55, perch((26.5, 16.0), hip=(0, 15, 0))),
+            (1.00, perch(high, right=(-7.5, 34.1, 23.5), **lean)),
             (1.35, perch(high, right=at, **lean)),
             (1.75, perch(high, right=(at[0], at[1] + 0.4, at[2] - 0.5), **lean)),
-            (2.05, perch((27.6, 9.0), right=(-8.0, 27.0, 15.5), head=(-4, 6, -9), **back)),
-            (2.80, perch((27.2, 8.2), right=(-7.6, 28.0, 15.5), head=(-6, 6, -11), **back)),
-            (3.60, perch((25.6, 3.2), hip=(0, 15, 0))),
+            (2.05, perch((27.6, 24.6), right=(-8.0, 42.6, 15.5), head=(-4, 6, -9), **back)),
+            (2.80, perch((27.2, 23.6), right=(-7.6, 43.6, 15.5), head=(-6, 6, -11), **back)),
+            (3.60, perch((25.4, 11.5), hip=(0, 15, 0))),
             (4.20, start)]
 
 

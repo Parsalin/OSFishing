@@ -488,6 +488,35 @@ def hand_jar():
     """The leech jar on its own, to hold up to the light."""
     o, g = leech_jar(); return None, {'Tool': [o]}, {'Tool': [('glass', [g])]}, {'sizes': {'Tool': 1024}, 'soft': {'Tool': .6}}
 
+def mossy(tex, size, tint, sat):
+    """A rock photo with moss grown over what faces up, in patches."""
+    m = mat_box(tex, size, tint, sat); nt = m.node_tree; e = next(n for n in nt.nodes if n.type == 'EMISSION'); rock = e.inputs[0].links[0].from_socket
+    N = lambda k, **v: (lambda n: ([setattr(n, a, b) for a, b in v.items()], n)[1])(nt.nodes.new('ShaderNode'+k)); L = nt.links.new
+    co = N('TexCoord'); big, fine = N('TexNoise'), N('TexNoise')
+    for n, s in ((big, 6.5), (fine, 110)): n.inputs['Scale'].default_value = s; n.inputs['Detail'].default_value = 7; L(co.outputs['Object'], n.inputs[0])
+    xyz = N('SeparateXYZ'); L(N('NewGeometry').outputs['Normal'], xyz.inputs[0])
+    up = N('MapRange'); up.inputs[1].default_value, up.inputs[2].default_value, up.inputs[3].default_value, up.inputs[4].default_value = .0, 1.0, -.16, .16; L(xyz.outputs[2], up.inputs[0])
+    s1 = N('Math', operation='ADD'); L(up.outputs[0], s1.inputs[0]); L(big.outputs[0], s1.inputs[1])
+    s2 = N('Math', operation='MULTIPLY_ADD'); L(fine.outputs[0], s2.inputs[0]); s2.inputs[1].default_value = .25; L(s1.outputs[0], s2.inputs[2])
+    f = N('MapRange'); f.inputs[1].default_value, f.inputs[2].default_value, f.inputs[4].default_value = .66, .80, .88; L(s2.outputs[0], f.inputs[0])
+    c = N('ValToRGB'); c.color_ramp.elements[0].position, c.color_ramp.elements[1].position = .32, .68; c.color_ramp.elements[0].color, c.color_ramp.elements[1].color = (.016, .024, .006, 1), (.085, .105, .024, 1); L(fine.outputs[0], c.inputs[0])
+    x = N('MixRGB'); L(f.outputs[0], x.inputs[0]); L(rock, x.inputs[1]); L(c.outputs[0], x.inputs[2]); L(x.outputs[0], e.inputs[0]); return m
+
+def boulder(x, y, wx, wy, top, turn=0, cuts=7, detail=3, n=3.2):
+    """A mossy rock with a top flat enough to sit or stand on, this far above the ground's zero. Broader at the foot."""
+    o = lump((1, 1, 1), 0, detail, mossy('rock_pitted_mossy', .55, (.185, .205, .165), .42)); off = Vector((x*7, y*5, top*3)); planes = []
+    for i in range(cuts): a = 2*math.pi*(i+R(-.3, .3))/cuts; planes.append((Vector((math.cos(a), math.sin(a), R(-.1, .14))).normalized(), R(.84, .98)))
+    for v in o.data.vertices:
+        p = v.co.normalized(); p = p/(sum(abs(c)**n for c in p)**(1/n)); h = math.hypot(p.x, p.y)
+        if p.z < 0 and h > .05: f = h/(abs(p.x/h)**n+abs(p.y/h)**n)**(-1/n); f = max(1, min(1, (1+p.z)/.12)/f); p.x *= f; p.y *= f        # no overhang at the foot
+        for m, d in planes:
+            e = p.dot(m)-d
+            if e > 0: p = p-m*e*.85
+        t = (p.z+1)/2; k = 1.14-.16*t; q = Vector((p.x*k, p.y*k, 0)); s = noise.fractal(Vector((p.x*1.6, p.y*1.6, t*1.4))+off, 1, 2, 4); q *= 1+.13*s
+        c, r_ = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        v.co = (x+(q.x*c-q.y*r_)*wx/2, y+(q.x*r_+q.y*c)*wy/2, -.06+(top+.06)*t+.018*noise.fractal(p*2.2+off, 1, 2, 4)*min(1, t*3))
+    return o
+
 def leech_bog():
     gr = ground('brown_mud_03', lambda x, y: .04*bump(x, y, .1, 0, .8, 1)+.025*fbm(x, y, 5, 1), .88, tint=(.66, .6, .49), size=.9, tex2='forest_leaves_03', mask=lambda x, y: .25+.9*fbm(x, y, 2.5, 2), gain2=.6)
     reed = mat_noise((.16, .2, .06), (.33, .35, .13), 12); head = mat_noise((.14, .06, .03), (.24, .12, .06), 60); base = []
@@ -496,17 +525,19 @@ def leech_bog():
         z = kit.ground_z(x, y)-.02; lx = R(-.05, .05); base += [tube([(x+lx*t*t, y, z+h*t) for t in (0, .35, .7, 1)], [.005, .0045, .004, .002], 5, reed), tube([(x+lx*t*t, y, z+h*t) for t in (.76, .775, .83, .9, .915)], [.005, .012, .013, .012, .004], 8, head)]
     branch = put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 2400, (.62, .55, .46)), .22, .06, rot=(8, 0, 118), scale=(.72, .72, .6), sink=.03); base += [branch]
     base += stones(5, .5, .7)+rocks([(-.34, .26, 0), (-.24, .42, 0), (.1, .48, 0), (.3, .2, 0), (.05, -.46, 0)], (.1, .15), (.8, .8, .68), sink=.03)
-    seat = put(asset('rock_moss_set_02', 'rock_moss_set_02_rock10', 700, (.8, .82, .66), .9), rot=(0, 0, 25)); bpy.context.view_layer.update(); P = [v.co.copy() for v in seat.data.vertices]      # a flat mossy stone to sit on: 24 cm up
-    lo, hi = [Vector([f(p[i] for p in P) for i in range(3)]) for f in (min, max)]
-    for v, p in zip(seat.data.vertices, P): q = [(p[i]-lo[i])/(hi[i]-lo[i]) for i in range(3)]; z = -.05+.29*q[2]; v.co = (-.66+.46*(q[0]-.5), .02+.52*(q[1]-.5), z if z < .15 else .15+.55*(z-.15)+.02*noise.noise(Vector((p.x*9, p.y*9, 1))))
-    base.insert(0, seat); jar, glass = leech_jar(); J = Matrix.Translation((-.46, -.40, kit.ground_z(-.46, -.40)-.006)) @ Matrix.Rotation(math.radians(40), 4, 'Z')
+    # The bed lies under 20 to 35 cm of water: a boulder to sit on, 60 cm up and dry, and a lower one (34 cm) for the foot that stays out
+    seat = boulder(-.68, -.07, .64, .92, .60, 6); ledge = boulder(-.20, .19, .36, .36, .34, 20, 6); bpy.context.view_layer.update()
+    base.insert(0, ledge); base.insert(0, seat); top = lambda x, y: surf(x, y, [seat, ledge])
+    jar, glass = leech_jar(); J = Matrix.Translation((-.76, -.35, top(-.76, -.35)-.006)) @ Matrix.Rotation(math.radians(40), 4, 'Z')
     for o in [jar, glass]: o.data.transform(J)
     m = mat_noise((.010, .012, .004), (.040, .040, .012), 35, 70, (.022, .016, .005)); item = []; bpy.context.view_layer.update(); big = base[-5:]
     for x, y, a, l in [(-.1, .17, 10, .12), (-.2, -.05, 60, .1), (-.33, .25, 120, .1), (.12, -.2, 30, .11), (-.2, .28, 85, .1), (.06, -.3, 150, .1), (-.37, .22, 40, .08)]:
         d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
         for i in range(5): q = Vector((x, y, 0))+d*l*(i/4-.5)+s*R(-.016, .016); q.z = surf(q.x, q.y, big)+.008; pts.append(q)
         item.append(tube(spline(pts, 14), [.0025, .005, .007, .0085, .0098, .0112, .0122, .0125, .012, .0105, .0088, .0066, .006, .0045], 8, m, squash=.62))
-    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.24, -.34), 'Jar': [jar]}, {'Jar': [('glass', [glass])], 'Plants': [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.62, -.25, 0), (-.25, .6, 0)], (.55, .75))), grass([p for p in ring(7, .6, .78) if p[0] > -.4], 'abc')]}, {'soft': {'Jar': .6}}
+    clay = clay_lump(-.60, -.30, .75)                                                                  # put down on the boulder, not under water
+    for c in clay: xs, ys, zs = zip(*(c.matrix_world @ v.co for v in c.data.vertices)); c.data.transform(Matrix.Translation((0, 0, top((min(xs)+max(xs))/2, (min(ys)+max(ys))/2)-min(zs)-.008)))
+    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay, 'Jar': [jar]}, {'Jar': [('glass', [glass])], 'Plants': [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.62, -.25, 0), (-.25, .6, 0)], (.55, .75))), grass([p for p in ring(7, .6, .78) if p[0] > -.4], 'abc')]}, {'soft': {'Jar': .6}}
 
 def glow_grubs():
     dk = (.42, .44, .5)
