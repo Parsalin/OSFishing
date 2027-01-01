@@ -355,7 +355,7 @@ const state = {
   fishFilter: 'all', fishSort: 'caught_at', shopTab: 'bait', leaderboardTab: 'biggest',
   pairedDevices: [], pairingCode: '',
   mySpots: [], spotStats: { used: 0, limit: 3 }, spotLeaderboard: [],
-  spotId: 0, spotDetail: null, spotError: '', spotNameDraft: null, spotDeleteArmed: false,
+  spotId: 0, spotDetail: null, spotError: '', spotNameDraft: null, spotDeleteArmed: false, spotBusy: false, spotJunk: null, spotJunkPick: '', spotSetup: {},
   myLines: [], rodGallery: [], buffInventory: [], trophyFish: [], pairAttempts: [],
   faqs: [], questionSent: false,
   marketsOn: false, marketId: 0, marketTab: 'mine', marketCat: 'fish', marketMine: null, marketView: null, marketDir: null,
@@ -459,7 +459,7 @@ function showPage(page) {
 // Reads ?page= and the id that goes with it.
 function readUrl() {
   const q = new URLSearchParams(location.search), id = k => parseInt(q.get(k),10)||0;
-  if (id('spot_id') && id('spot_id') !== state.spotId) { state.spotId = id('spot_id'); state.spotDetail = null; state.spotError = ''; }
+  if (id('spot_id') && id('spot_id') !== state.spotId) { state.spotId = id('spot_id'); state.spotDetail = null; state.spotError = ''; state.spotJunk = null; state.spotLevelPick = null; state.spotSetup = {}; }
   if (id('fish_id') && id('fish_id') !== state.fishId) { state.fishId = id('fish_id'); state.fishDetail = null; state.fishError = ''; }
   if (id('market_id')) state.marketId = id('market_id');
   if (id('event_id') !== state.eventId) { state.eventId = id('event_id'); state.eventDetail = null; state.host = null; }
@@ -739,13 +739,12 @@ async function deleteSpot(spotId) {
   if (r.success) { showToast('Spot deleted'); loadMySpots(); }
 }
 async function levelUpSpot(spotId) {
-  if (!confirm('Level up this fishing spot? This will raise the minimum player level required to fish here.')) return;
   const r = await api('web_spot_level_up', { spot_id: String(spotId) });
   if (r.success) { showToast(r.message || 'Spot leveled up!'); loadMySpots(); }
   else showToast(r.error || 'Failed to level up spot', true);
 }
 // ── Spot page (the HUD opens it when you click a spot in-world) ──
-function openSpot(spotId) { state.spotId = parseInt(spotId, 10) || 0; state.spotDetail = null; state.spotError = ''; setPage('spot'); }
+function openSpot(spotId) { state.spotId = parseInt(spotId, 10) || 0; state.spotDetail = null; state.spotError = ''; state.spotJunk = null; state.spotLevelPick = null; state.spotSetup = {}; setPage('spot'); }
 async function loadSpot() {
   if (!state.spotId) { state.spotError = 'No spot selected.'; render(); return; }
   loadTip();
@@ -753,7 +752,7 @@ async function loadSpot() {
   if (r.success) { state.spotDetail = r; state.spotError = ''; state.spotNameDraft = null; }
   else { state.spotDetail = null; state.spotError = r.error || 'Could not load this spot.'; }
   render();
-  if (r.success) loadBuffInventory();
+  if (r.success && !r.setup) loadBuffInventory();
 }
 async function loadBuffInventory() {
   const r = await api('web_buff_inventory');
@@ -781,11 +780,27 @@ async function spotRemoveJunk(junkId) {
   if (r.success) { showToast('Junk item removed'); loadSpot(); }
   else showToast(r.error || 'Could not remove it', true);
 }
-async function spotJunkPrompt() {
-  const r = await api('web_spot_junk_prompt', { spot_id: String(state.spotId) });
-  if (r.success) showToast(r.message || 'Sent to the spot');
-  else showToast(r.error || 'Could not reach the spot', true);
+// One request at a time: the ones that ask the spot itself take a moment.
+async function spotAsk(action, params, then) {
+  if (state.spotBusy) return;
+  state.spotBusy = true; render();
+  const r = await api(action, Object.assign({ spot_id: String(state.spotId) }, params));
+  state.spotBusy = false;
+  if (!r.success) { showToast(r.error || 'That did not work', true); render(); return; }
+  if (r.message) showToast(r.message);
+  if (then) then(r);
+  render();
 }
+function spotArrived(r) {
+  const s = state.spotDetail && state.spotDetail.spot, a = r.arrive || [null, null, null];
+  if (s) { s.arrive_x = a[0]; s.arrive_y = a[1]; s.arrive_z = a[2]; }
+}
+const spotArriveHere = () => spotAsk('web_spot_arrive_here', {}, spotArrived);
+const spotArriveAt = p => spotAsk('web_spot_arrive_at', p, spotArrived);
+const spotJunkChoices = () => spotAsk('web_spot_junk_choices', {}, r => { state.spotJunk = r.objects; state.spotJunkPick = ''; });
+const spotAddJunk = rarity => spotAsk('web_spot_add_junk', { item: state.spotJunkPick, rarity }, () => { state.spotJunk = null; loadSpot(); });
+// Where a teleport should land: the arrival point, or the spot itself.
+const landingAt = s => (s.arrive_x != null ? [s.arrive_x, s.arrive_y, s.arrive_z] : [s.pos_x, s.pos_y, s.pos_z]).map(v => Math.round(parseFloat(v)||0));
 async function spotUseBuff(buffItemId) {
   const r = await api('web_buff_activate', { spot_id: String(state.spotId), buff_item_id: String(buffItemId) });
   if (r.success) { showToast(r.message || 'Buff activated!'); loadSpot(); }
@@ -1040,7 +1055,7 @@ async function loadPublicSpots() {
   const maps = await Promise.all((g.grids||[]).slice(0,6).map(async grid => [grid, await api('grid_map',{grid_name:grid.grid_name})]));
   maps.forEach(([grid, r]) => (r.regions||[]).forEach(reg => (reg.spots||[]).forEach(s => {
     if (s.is_active != 1) return;
-    const at = [s.pos_x,s.pos_y,s.pos_z].map(v => Math.round(parseFloat(v)||0)).join('/');
+    const at = landingAt(s).join('/');
     state.publicSpots.push({ name:s.name, water:s.water_type, region:reg.region_name, grid:grid.nickname||grid.grid_name, buffs:Number(s.active_buffs)||0,
       hop: r.hop_gateway && reg.region_name ? `hop://${r.hop_gateway}/${encodeURIComponent(reg.region_name)}/${at}` : null });
   })));
@@ -1525,7 +1540,6 @@ function renderJournal() {
       fishShape(f.state==='known'?'var(--border)':`var(--rarity-${f.rarity_name})`,64),
       h('span',{class:'n'},f.name), h('span',{class:'s'},note), rarityBadge(f.rarity_name));
   };
-  const level = state.player ? state.player.level : 1;
   return h('div',{class:'fade-in'},
     h('div',{class:'section-header'},h('h1',{class:'section-title'},'Journal'),
       h('span',{style:{color:'var(--text-secondary)'}},`${c.caught_species} of ${c.total_species} fish caught`)),
@@ -1533,8 +1547,7 @@ function renderJournal() {
     renderNotes(c.journal.notes),
     ...c.journal.waters.map(w => h('section',{class:'water'},
       h('div',{class:'water-head'},h('h2',{class:'h2'},cap(w.name)),
-        h('span',null,`${w.caught} of ${w.total}`),
-        level < w.min_level ? h('span',null,`Opens at level ${w.min_level}`) : null),
+        h('span',null,`${w.caught} of ${w.total}`)),
       h('div',{class:'fishes'},
         ...w.fish.map(card),
         ...w.clues.map(clue => h('div',{class:'fishcard rumor'},h('span',{class:'n'},'???'),...clue.map(t => h('span',{class:'s'},noteText(t))))),
@@ -1624,9 +1637,12 @@ const GUIDE = [
     'Heavy line is strong, but shy fish can see it. Thin line fools them, and snaps sooner.',
     'Free bait: sit at a bait point and dig.',
     'Buy bait and line in the shop.')],
-  ['water','Levels and water','xp level pond river lake ocean unlock', () => [
-    h('p',null,'Every catch gives experience. Rare and heavy fish give more.'),
-    keys(['Pond','From the start'],['River','Level 3'],['Lake','Level 5'],['Ocean','Level 10'])]],
+  ['water','Levels and spots','xp level pond river lake ocean unlock size big heavy grow own', () => li(
+    'Every catch gives experience. Rare and heavy fish give more.',
+    'Each spot has a level you need to fish there. The higher it is, the bigger the fish.',
+    'A fish that is big for its kind is a long, hard fight. Steer, and give line.',
+    'Your own spot grows as people fish there, and rare fish bite more often.',
+    'To place a spot, rez one and touch it. Your HUD\'s panel takes you through it.')],
   ['journal','Your fish journal','study rumor unknown species ???', () => li(
     'A fish is ??? until you have had one.',
     'Follow the rumors. Some fish keep to certain hours or seasons.',
@@ -1641,7 +1657,8 @@ const GUIDE = [
     'Stories go step by step. Finish one and the next begins.')],
   ['prep','Prep table','craft chop mix parts mush recipe butcher', () => li(
     'Sit at a prep table with your HUD on.',
-    'Chop fish into parts. Rarer and bigger fish give better ones.',
+    'Chop fish into parts. Rarer and bigger fish give better ones, and more of them.',
+    'Too many Fish Chunks? Render them into Fish Oil on the Chop page.',
     'Put a part in each slot and press Make. What works stays in your recipes. What doesn\'t turns to Mush.')],
   ['buffs','Buffs','chum lure oil boost spot', () => li(
     'A buff works on a fishing spot, for everyone fishing there.',
@@ -2083,7 +2100,7 @@ function craftChop(c) {
   const pick = state.craftPick, last = state.craftLast;
   const set = ids => { state.craftPick = ids.slice(0, 50); state.craftLast = null; render(); };
   const rarities = [...new Set(c.fish.map(f => f.rarity))];
-  if (!c.fish.length) return h('div',null, craftLastChop(last), craftNote('You have no fish. Go catch some!'));
+  if (!c.fish.length) return h('div',null, craftLastChop(last), craftNote('You have no fish. Go catch some!'), craftRender(c));
   return h('div',null,
     h('div',{class:'cr-bench'},
       h('div',{class:'cr-makerow'},
@@ -2101,7 +2118,16 @@ function craftChop(c) {
         h('span',{style:{flex:'1',minWidth:0}},
           h('div',{style:{fontWeight:700,color:`var(--rarity-${f.rarity})`}}, `${f.name} ${f.weight} lb`, f.big ? ' · big one' : ''),
           h('div',{class:'cr-note'}, `${f.chunks} Fish Chunks`, f.part ? [` + ${f.part_qty} `, craftGradeTag(f.grade), ' ' + f.part] : '')));
-    })));
+    })), craftRender(c));
+}
+// Spare chunks become oil.
+function craftRender(c) {
+  const i = c.items.find(i => i.key === 'chunks'), have = i ? i.have : 0, most = Math.min(50, Math.floor(have / c.oil_chunks));
+  const go = n => h('button',{class:'cr-chip',disabled:!c.at_table||state.craftBusy||most<n,onClick:()=>craftDo('web_craft_render',{times:String(n)})}, `Make ${n}`);
+  return h('div',{class:'cr-bench',style:{marginTop:'16px'}},
+    h('div',{class:'cr-title'}, '💧 Render oil'),
+    h('div',{class:'cr-note',style:{margin:'4px 0 8px'}}, `${c.oil_chunks} Fish Chunks make 1 Plain Fish Oil. You have ${have}.`),
+    h('div',{class:'cr-quick'}, go(1), most > 1 ? go(most) : null));
 }
 function craftLastChop(last) {
   if (!last) return null;
@@ -2135,7 +2161,7 @@ function craftRecipes(c) {
 
 function craftParts(c) {
   return h('div',null,
-    craftNote('Every fish gives Fish Chunks and one part. Rarer fish give better parts, and a big one for its kind gives one grade better. The weakest fish part in a mix sets how good the result is.'),
+    craftNote('Every fish gives Fish Chunks and a part. Rarer fish give better parts. One that is big for its kind, or just heavy, gives more. The weakest fish part in a mix sets how good the result is.'),
     h('div',{style:{marginTop:'12px'}}, ...c.parts.map(p => {
       const held = c.items.filter(i => i.key === p.pkey);
       return h('div',{class:'cr-fish',style:{cursor:'default'}},
@@ -2434,7 +2460,7 @@ function renderMySpots() {
                 !s.is_system
                   ? h('div',{style:{marginBottom:'10px'}},
                       h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f1)',color:'var(--text-muted)',marginBottom:'4px'}},
-                        h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : null, lvlReady ? 'LEVEL UP READY' : `XP: ${xp} / ${xpNext}`),
+                        h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : null, lvlReady ? 'Ready to grow' : `XP: ${xp} / ${xpNext}`),
                         h('span',null,`${xpPct}%`)
                       ),
                       h('div',{style:{height:'5px',borderRadius:'3px',background:'var(--bg-input)'}},
@@ -2446,7 +2472,7 @@ function renderMySpots() {
                   h('button',{class:'btn btn-primary btn-sm',onClick:()=>openSpot(s.id)},'Open'),
                   h('button',{class:'btn btn-secondary btn-sm',onClick:()=>renameSpot(s.id,s.name)},'Rename'),
                   h('button',{class:'btn btn-secondary btn-sm',onClick:()=>toggleSpot(s.id,s.is_active!=1)},s.is_active==1?'Deactivate':'Activate'),
-                  lvlReady && !s.is_system ? h('button',{class:'btn btn-primary btn-sm',onClick:()=>levelUpSpot(s.id)},'Level Up!') : null,
+                  lvlReady && !s.is_system ? h('button',{class:'btn btn-primary btn-sm',onClick:()=>levelUpSpot(s.id)},'Grow') : null,
                   h('button',{class:'btn btn-danger btn-sm',onClick:()=>deleteSpot(s.id)},'Delete')
                 )
               )
@@ -2468,6 +2494,85 @@ function spotCard(title, ...body) {
 }
 function minsLeft(m) { m = Math.max(0, parseInt(m,10)||0); return m >= 60 ? `${Math.floor(m/60)}h ${m%60}m` : `${m}m`; }
 
+// Setting up a new spot (SpotSetup.php): one question at a time.
+function renderSpotSetup(d) {
+  const u = d.setup, s = d.spot, a = state.spotSetup, step = a.step || (u.old.length ? 0 : 1);
+  const go = n => { state.spotSetup.step = n; render(); window.scrollTo(0, 0); };
+  const muted = {fontSize:'var(--f2)',color:'var(--text-muted)',margin:'10px 0'};
+  const btn = (text, on, fn, off) => h('button',{class:'btn '+(on?'btn-primary':'btn-secondary'),disabled:!!off||state.spotBusy,onClick:fn}, text);
+  const row = (...c) => h('div',{style:{display:'flex',gap:'10px',flexWrap:'wrap',marginTop:'16px'}},...c);
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const done = r => { state.spotSetup = {}; state.spotId = r.spot_id; state.spotDetail = null; loadSpot(); };
+  const card = (title, ...c) => h('div',{class:'fade-in'},
+    h('div',{class:'section-header'},h('h1',{class:'section-title'},'New fishing spot'),
+      step ? h('span',{style:{color:'var(--text-secondary)'}},`Step ${step} of 4`) : null),
+    h('div',{class:'card'},h('div',{class:'card-body'},h('h2',{class:'h2',style:{marginBottom:'6px'}},title),...c)));
+
+  if (step === 0) return card('Bring back an old spot?',
+    h('p',{style:muted},'It keeps its level, catches and records.'),
+    ...u.old.map(o => h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px',padding:'8px 0',borderBottom:'1px solid var(--border-light)'}},
+      h('span',null,h('strong',null,o.name),h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},`${o.why}, ${o.catches} ${o.catches===1?'catch':'catches'}`)),
+      btn('Bring back', false, ()=>spotAsk('web_spot_restore',{old_id:String(o.id)},done)))),
+    row(btn('Make a new spot', true, ()=>go(1))));
+
+  if (step === 1) return card('What water is it?',
+    h('p',{style:muted},'This decides which fish live here. Any water is fine: every new spot starts with small, easy fish.'),
+    row(...u.waters.map(w => btn(cap(w), a.water===w, ()=>{ a.water = w; go(2); }))));
+
+  if (step === 2) return card('What is it called?',
+    h('input',{class:'input',id:'spot-new-name','data-keep':'1',maxlength:'64','aria-label':'Name of the spot',value:a.name||'',onInput:e=>{a.name=e.target.value;}}),
+    row(btn('Back', false, ()=>go(1)), btn('Next', true, ()=>{ if ((a.name||'').trim()) go(3); else showToast('Give it a name first', true); })));
+
+  if (step === 3) return card('Where do visitors arrive?',
+    h('p',{style:muted},'Stand on dry land near the water, where people should land when they teleport here. Then press the button.'),
+    s.arrive_x != null ? h('p',{style:{fontWeight:700,color:'var(--success)'}},`Visitors arrive at ${landingAt(s).join(', ')}`) : null,
+    row(btn(s.arrive_x != null ? 'Use this new place' : 'I\'m standing there', s.arrive_x == null, spotArriveHere)),
+    row(btn('Back', false, ()=>go(2)), btn(s.arrive_x != null ? 'Next' : 'Skip for now', s.arrive_x != null, ()=>go(4))));
+
+  const shown = a.map !== false;
+  const full = u.used >= u.limit && !a.system;
+  return card('Show it on the public map?',
+    h('p',{style:muted},shown ? 'Everyone can find it on Where to fish, once this grid is approved.' : 'Only people who come across it will know. Anyone who gets there can still fish.'),
+    row(btn('Yes', shown, ()=>{ a.map = true; render(); }), btn('No', !shown, ()=>{ a.map = false; render(); })),
+    u.is_admin ? [h('h2',{class:'h2',style:{margin:'20px 0 0'}},'Whose spot is it?'),
+      row(btn('Mine', !a.system, ()=>{ a.system = false; render(); }), btn('The game\'s (system)', !!a.system, ()=>{ a.system = true; render(); }))] : null,
+    full ? h('p',{style:muted},`You have ${u.used} of ${u.limit} spots open, so this one starts switched off.`) : null,
+    h('div',{style:{borderTop:'1px solid var(--border-light)',marginTop:'20px'}}),
+    row(btn('Back', false, ()=>go(3)),
+      btn(full ? 'Save the spot' : 'Open the spot', true, ()=>spotAsk('web_spot_setup',{ water_type:a.water||'', name:(a.name||'').trim(), is_public:shown?'1':'0', is_system:a.system?'1':'0', activate:full?'0':'1' },done))));
+}
+
+// Its fish size in words.
+const sizeWords = n => n < .7 ? 'small' : n < .95 ? 'on the small side' : n < 1.1 ? 'normal size' : n < 1.35 ? 'big' : 'huge';
+function spotLevelPicker(s) {
+  const max = Number(s.max_set_level)||1, now = Number(s.min_level)||1;
+  const pick = state.spotLevelPick != null ? state.spotLevelPick : now;
+  const step = n => { state.spotLevelPick = Math.min(max, Math.max(1, pick + n)); render(); };
+  const big = pick <= 10 ? .5 + (pick-1)/18 : Math.min(1.5, 1 + (pick-10)*.05);
+  return h('div',{style:{marginBottom:'18px'}},
+    h('div',{class:'input-label'},'Level needed to fish here'),
+    h('div',{style:{display:'flex',alignItems:'center',gap:'12px',flexWrap:'wrap'}},
+      h('button',{class:'btn btn-secondary btn-sm','aria-label':'Lower',disabled:pick<=1,onClick:()=>step(-1)},'−'),
+      h('strong',{style:{fontSize:'var(--f5)',minWidth:'2ch',textAlign:'center'}},String(pick)),
+      h('button',{class:'btn btn-secondary btn-sm','aria-label':'Higher',disabled:pick>=max,onClick:()=>step(1)},'+'),
+      pick !== now ? h('button',{class:'btn btn-primary btn-sm',onClick:()=>{ state.spotLevelPick = null; spotSettings({ min_level: String(pick) }, 'Level changed'); }},'Save') : null),
+    h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginTop:'6px'}},
+      `Fish here are ${sizeWords(big)}. A higher level means heavier fish that fight harder.`
+      + (pick >= max && max < 20 ? (max > 1 ? ` ${max} is as high as this spot has grown.` : ' You can raise it once the spot grows.') : '')));
+}
+function spotArrivalPicker(s) {
+  const v = i => { const e = document.getElementById('arr-'+i); return e ? e.value : ''; };
+  return h('div',{style:{marginBottom:'18px'}},
+    h('div',{class:'input-label'},'Where visitors arrive'),
+    h('div',{style:{fontSize:'var(--f2)',color:'var(--text-muted)',marginBottom:'8px'}},
+      s.arrive_x != null ? `At ${landingAt(s).join(', ')}.` : 'At the spot itself, which may be in the water.'),
+    h('button',{class:'btn btn-secondary btn-sm',disabled:state.spotBusy,onClick:spotArriveHere},state.spotBusy ? 'Asking the spot...' : 'Use where I\'m standing'),
+    fold('spot-arrive', 'Type it in', h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap',alignItems:'center'}},
+      ...['x','y','z'].map((k, n) => h('input',{class:'input',id:'arr-'+k,'data-keep':'1',inputmode:'decimal','aria-label':k,placeholder:k,style:{width:'6.5em'},value:s.arrive_x != null ? String(landingAt(s)[n]) : ''})),
+      h('button',{class:'btn btn-secondary btn-sm',onClick:()=>spotArriveAt({x:v('x'),y:v('y'),z:v('z')})},'Save'),
+      s.arrive_x != null ? h('button',{class:'btn btn-secondary btn-sm',onClick:()=>spotArriveAt({x:'',y:'',z:''})},'Clear') : null)));
+}
+
 function renderSpot() {
   if (state.spotError) return h('div',{class:'fade-in'},
     h('div',{class:'card'},h('div',{class:'card-body'},
@@ -2475,6 +2580,7 @@ function renderSpot() {
       h('div',{style:{fontSize:'var(--f3)',color:'var(--text-muted)'}},state.spotError))));
   const d = state.spotDetail;
   if (!d) return loadingMsg();
+  if (d.setup) return renderSpotSetup(d);
   const s = d.spot, st = d.stats || {};
   const isSys = s.is_system == 1, archived = s.archived == 1, active = s.is_active == 1, pub = s.is_public == 1;
   const lvlReady = s.spot_level_ready == 1;
@@ -2482,7 +2588,7 @@ function renderSpot() {
   const muted = {fontSize:'var(--f2)',color:'var(--text-muted)'};
   const pos = `${Math.round(s.pos_x)}, ${Math.round(s.pos_y)}, ${Math.round(s.pos_z)}`;
   const hop = s.hop_gateway && s.region_name
-    ? `hop://${s.hop_gateway}/${encodeURIComponent(s.region_name)}/${Math.round(s.pos_x)}/${Math.round(s.pos_y)}/${Math.round(s.pos_z)}` : null;
+    ? `hop://${s.hop_gateway}/${encodeURIComponent(s.region_name)}/${landingAt(s).join('/')}` : null;
   const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 
   // ── Header ──
@@ -2490,7 +2596,7 @@ function renderSpot() {
     h('div',null,
       h('div',{style:{display:'flex',alignItems:'center',gap:'8px',flexWrap:'wrap'}},
         h('h2',{class:'section-title'},s.name),
-        h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Lvl ${s.spot_level||1}`)
+        h('span',{style:{fontSize:'var(--f1)',fontWeight:700,padding:'2px 8px',borderRadius:'4px',background:'var(--accent-soft)',color:'var(--accent)'}},`Level ${s.min_level||1}+`)
       ),
       h('div',{style:Object.assign({marginTop:'3px'},muted)},
         `${cap(s.water_type)} · ${isSys ? 'System spot' : 'Owned by ' + (s.owner_name || 'someone')}${d.is_owner ? ' (you)' : ''}`)
@@ -2498,7 +2604,7 @@ function renderSpot() {
     h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},
       archived ? spotBadge('DELETED','var(--danger)','var(--danger-soft)')
                : spotBadge(active ? 'ACTIVE' : 'INACTIVE', active ? 'var(--success)' : 'var(--danger)', active ? 'var(--success-soft)' : 'var(--danger-soft)'),
-      spotBadge(pub ? 'PUBLIC' : 'PRIVATE','var(--text-secondary)','var(--bg-input)'),
+      spotBadge(pub ? 'ON THE MAP' : 'NOT ON THE MAP','var(--text-secondary)','var(--bg-input)'),
       isSys ? spotBadge('SYSTEM','var(--accent)','var(--accent-soft)') : null
     )
   );
@@ -2520,23 +2626,19 @@ function renderSpot() {
     d.can_host ? h('div',{style:{marginTop:'10px'}},h('button',{class:'btn btn-secondary btn-sm',onClick:()=>openHost(s.id,0)},'Host an event here')) : null) : null;
 
   // ── Level ──
-  const level = spotCard('Level',
-    isSys
-      ? h('div',{style:muted},'System spots don\'t level up.')
-      : h('div',null,
-          h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f2)',marginBottom:'5px'}},
-            h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : {style:{color:'var(--text-secondary)'}},
-              lvlReady ? 'Ready to level up!' : `XP ${xp.toLocaleString()} / ${xpNext.toLocaleString()}`),
-            h('span',{style:muted},`${Math.min(100,Math.round(xp/Math.max(1,xpNext)*100))}%`)
-          ),
-          progressBar(xp, xpNext, 8, lvlReady ? 'var(--accent)' : 'var(--success)')
-        ),
-    h('div',{style:Object.assign({marginTop:'10px'},muted)},
-      `Anglers need level ${s.spot_level||1} to fish here. Catch bonus ×${(parseFloat(s.loot_modifier)||1).toFixed(2)}.`),
+  const grown = Math.round(((parseFloat(s.loot_modifier)||1) - 1) * 100);
+  const level = spotCard('Fish here',
+    h('p',{style:{marginBottom:'10px'}},`They are ${sizeWords(Number(s.size))}. You need level ${s.min_level||1} to fish here.`),
+    grown > 0 ? h('p',{style:{marginBottom:'10px'}},`Rare fish bite ${grown}% more often.`) : null,
+    isSys ? null : h('div',null,
+      h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'var(--f2)',marginBottom:'5px'}},
+        h('span',lvlReady ? {style:{color:'var(--accent)',fontWeight:700}} : {style:{color:'var(--text-secondary)'}},
+          lvlReady ? 'Ready to grow!' : `Spot level ${s.spot_level||1}`),
+        h('span',{style:muted},`${Math.min(xp,xpNext).toLocaleString()} / ${xpNext.toLocaleString()} XP`)),
+      progressBar(Math.min(xp,xpNext), xpNext, 8, lvlReady ? 'var(--accent)' : 'var(--success)'),
+      h('div',{style:Object.assign({marginTop:'8px'},muted)},'Every catch helps this spot grow. As it grows, rare fish bite more often.')),
     d.can_manage && lvlReady && !isSys && !archived
-      ? h('div',{style:{marginTop:'10px'}},
-          h('button',{class:'btn btn-primary btn-sm',onClick:spotLevelUp},`Level up to ${(parseInt(s.spot_level,10)||1)+1}`),
-          h('div',{style:Object.assign({marginTop:'6px'},muted)},'Levelling up raises the level anglers need to fish here.'))
+      ? h('div',{style:{marginTop:'10px'}},h('button',{class:'btn btn-primary btn-sm',onClick:spotLevelUp},`Grow to level ${(parseInt(s.spot_level,10)||1)+1}`))
       : null
   );
 
@@ -2613,8 +2715,17 @@ function renderSpot() {
       : h('div',{style:muted},'No junk items here.'),
     d.can_manage && !archived
       ? h('div',{style:{marginTop:'12px'}},
-          h('button',{class:'btn btn-secondary btn-sm',onClick:spotJunkPrompt},'Add junk'),
-          h('div',{style:Object.assign({marginTop:'6px'},muted)},'Drop the object into the spot first. Add junk makes the spot ask you, in-world, which of its objects to add.'))
+          state.spotJunk === null
+            ? [h('button',{class:'btn btn-secondary btn-sm',disabled:state.spotBusy,onClick:spotJunkChoices},state.spotBusy ? 'Asking the spot...' : 'Add junk'),
+               h('div',{style:Object.assign({marginTop:'6px'},muted)},'Drop the object into the spot in-world first.')]
+            : !state.spotJunk.length ? h('div',{style:muted},'There is nothing new in the spot. Drop an object into it, then try again. ',
+                h('button',{class:'btn btn-secondary btn-sm',onClick:spotJunkChoices},'Look again'))
+            : [h('div',{class:'input-label'},'Which object?'),
+               h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},...state.spotJunk.map(o =>
+                 h('button',{class:'btn btn-sm '+(state.spotJunkPick===o?'btn-primary':'btn-secondary'),onClick:()=>{ state.spotJunkPick = o; render(); }},o))),
+               state.spotJunkPick ? [h('div',{class:'input-label',style:{marginTop:'14px'}},'How rare is it?'),
+                 h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},...['common','uncommon','rare','legendary'].map(r =>
+                   h('button',{class:'btn btn-secondary btn-sm',disabled:state.spotBusy,onClick:()=>spotAddJunk(r)},cap(r))))] : null])
       : null
   );
 
@@ -2635,14 +2746,19 @@ function renderSpot() {
           spotSettings({ name: n }, 'Spot renamed');
         }},'Save')
       ),
+      spotLevelPicker(s),
+      spotArrivalPicker(s),
+      h('div',{class:'input-label'},'Show on the public map?'),
+      h('div',{style:{display:'flex',gap:'6px',marginBottom:'6px'}},
+        ...[['Yes',1],['No',0]].map(([t,v]) => h('button',{class:'btn btn-sm '+(pub==!!v?'btn-primary':'btn-secondary'),'aria-pressed':String(pub==!!v),
+          onClick:()=>{ if (pub!=!!v) spotSettings({ is_public:String(v) }, v ? 'Shown on the map' : 'Taken off the map'); }},t))),
+      h('div',{style:Object.assign({marginBottom:'18px'},muted)},pub ? 'Everyone can find it on Where to fish.' : 'It isn\'t listed, but anyone who comes across it can fish.'),
       h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},
         h('button',{class:'btn btn-secondary btn-sm',onClick:()=>spotSettings({ is_active: active ? '0' : '1' }, active ? 'Spot deactivated' : 'Spot activated')}, active ? 'Deactivate' : 'Activate'),
-        h('button',{class:'btn btn-secondary btn-sm',onClick:()=>spotSettings({ is_public: pub ? '0' : '1' }, pub ? 'Spot is now private' : 'Spot is now public')}, pub ? 'Make private' : 'Make public'),
         d.is_owner ? h('button',{class:'btn btn-danger btn-sm',onClick:spotDelete}, state.spotDeleteArmed ? 'Tap again to delete' : 'Delete') : null
       ),
       h('div',{style:Object.assign({marginTop:'10px'},muted)},
-        (pub ? 'Public: shown on the map.' : 'Private: works, but isn\'t shown on the map.') +
-        (ss ? ` You have ${ss.used} of ${ss.limit} active spots.` : '') +
+        (ss ? `You have ${ss.used} of ${ss.limit} active spots.` : '') +
         (d.is_owner ? ' Deleting keeps the catch history; you can restore it later.' : ''))
     );
   }
@@ -2832,9 +2948,7 @@ async function setHomeGrid(gridName) {
 
 function buildHopUrl(regionName, spot) {
   if (!mapHopGateway || !regionName) return null;
-  const x = spot && spot.pos_x !== null ? Math.round(parseFloat(spot.pos_x)) : 128;
-  const y = spot && spot.pos_y !== null ? Math.round(parseFloat(spot.pos_y)) : 128;
-  const z = spot && spot.pos_z !== null ? Math.round(parseFloat(spot.pos_z)) : 25;
+  const [x, y, z] = spot && spot.pos_x !== null ? landingAt(spot) : [128, 128, 25];
   return `hop://${mapHopGateway}/${encodeURIComponent(regionName)}/${x}/${y}/${z}`;
 }
 

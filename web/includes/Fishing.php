@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/Lore.php';
+require_once __DIR__ . '/FishInventory.php';
 
 class Fishing {
 
@@ -24,6 +25,12 @@ class Fishing {
     private const LAND_MIN_SECS   = 2;    // s: earliest landing after the bite
     private const CAST_WEIGHT_BONUS = 0.10;  // full-power cast: +10 % weight
     private const FIRST_FISH_POWER  = 0.5;   // a player's first fish pulls no harder than this
+
+    // Fights. The HUD lets go of tension at a fixed rate, so every line gets
+    // the same scale and its strength shows in how hard the fish pulls;
+    // otherwise a strong line would also be slow to recover, and lose to twine.
+    private const TENSION_SCALE = 30.0;
+    private const SNAP_MIN      = 2.0;   // s of the worst mistake any line survives
 
     /** Unix time of a stored UTC DATETIME. */
     private static function utcTs(?string $dt): int {
@@ -143,9 +150,9 @@ class Fishing {
             json_error('Invalid fishing spot');
         }
 
-        // Check spot level requirement (spot_level is the sole player-access gate)
-        if ((int)$player['level'] < (int)$spot['spot_level']) {
-            json_error('Your level is too low for this fishing spot (requires level ' . (int)$spot['spot_level'] . ')');
+        // The set level is the only gate. The spot's own growth never locks anyone out.
+        if ((int)$player['level'] < (int)$spot['min_level']) {
+            json_error('The fish here are too big for you yet. You need level ' . (int)$spot['min_level'] . '.');
         }
 
         // ── Remote fishing check (audit item 38), LOG-ONLY for now ──
@@ -214,7 +221,7 @@ class Fishing {
         // ── Minute 1: 2-4 roll opportunities over 60 s ──
         $schedule = self::generateMinuteSchedule(
             (int)$spot['water_type_id'], $spotId, $bait, $line, $player, 1,
-            ['id' => $castId, 'power' => $castPower, 'issued' => $now]
+            ['id' => $castId, 'power' => $castPower, 'issued' => $now, 'size' => self::sizeFor((int)$spot['min_level'])]
         );
         self::noteFirstBite($castId, $schedule['first_bite']);
 
@@ -283,7 +290,7 @@ class Fishing {
         // Minutes 2+ get 1-2 rolls each
         $schedule = self::generateMinuteSchedule(
             (int)$spot['water_type_id'], $spotId, $bait, $line, $player, $minute,
-            ['id' => (int)$cast['id'], 'power' => (float)$cast['cast_power'], 'issued' => $now]
+            ['id' => (int)$cast['id'], 'power' => (float)$cast['cast_power'], 'issued' => $now, 'size' => self::sizeFor((int)$spot['min_level'])]
         );
         self::noteFirstBite((int)$cast['id'], $schedule['first_bite']);
 
@@ -302,8 +309,8 @@ class Fishing {
      *   'fish'  => parallel list of fish data or null (null = fake nibble)
      *   'dead_water' => TRUE if no fish are available in this pool at all
      *   'first_bite' => unix time of the earliest real bite, or null
-     * $cast = ['id' => cast id, 'power' => 0..1, 'issued' => unix time the
-     * schedule is handed out]; each catch token carries the cast and its bite time.
+     * $cast = ['id' => cast id, 'power' => 0..1, 'size' => the spot's fish size,
+     * 'issued' => unix time the schedule is handed out]; each catch token carries the cast and its bite time.
      */
     private static function generateMinuteSchedule(
         int $waterTypeId,
@@ -435,6 +442,7 @@ class Fishing {
             } else {
                 $weight = self::rollWeight($fish);
                 if ($firstFish) $weight = min($weight, (float)$fish['min_weight'] + 0.2 * max(0.0, (float)$fish['max_weight'] - (float)$fish['min_weight']));
+                $weight *= (float)$cast['size'];   // the spot's set level
                 // Apply growth buff to weight
                 if (isset($buffs['growth'])) $weight *= (1.0 + $buffs['growth']);
                 if (isset($buffs['golden_hour'])) $weight *= (1.0 + $buffs['golden_hour']);
@@ -642,6 +650,21 @@ class Fishing {
     }
 
     /**
+     * How big the fish run at a spot with this set level: half size at 1,
+     * normal at 10, half as big again from 20 on. Multiplies the whole range,
+     * so a level 1 ocean has young marlin in it.
+     */
+    public static function sizeFor(int $setLevel): float {
+        $l = max(1, $setLevel);
+        return round($l <= 10 ? 0.5 + ($l - 1) / 18 : min(1.5, 1.0 + ($l - 10) * 0.05), 3);
+    }
+
+    /** The average weight of this kind at normal size (the mean of rollWeight). */
+    public static function usualWeight(array $fish): float {
+        return (float)$fish['min_weight'] + max(0.0, (float)$fish['max_weight'] - (float)$fish['min_weight']) / 2.8;
+    }
+
+    /**
      * Roll a weight for a fish within its species range.
      */
     private static function rollWeight(array $fish): float {
@@ -657,28 +680,35 @@ class Fishing {
      * Generate fight params using the equipped line.
      */
     private static function generateFightParamsForLine(array $fish, array $line, float $weight, array $buffs = []): array {
-        $minW = (float)$fish['min_weight'];
-        $maxW = (float)$fish['max_weight'];
-        $range = $maxW - $minW;
-        $weightScale = $range > 0 ? ($weight - $minW) / $range : 0.5;
-        $staminaMod = 1.0 + ($weightScale * 0.5);
-        $powerMod   = 1.0 + ($weightScale * 0.3);
+        // How it compares with a usual fish of its kind, not with other kinds:
+        // a giant sunfish is a real fight on the thin line a sunfish takes.
+        $usual = max(0.01, self::usualWeight($fish));
+        $r     = max(0.05, $weight / $usual);
+        $heavy = min(3.0, 1.0 + $weight / 50.0);          // the HUD multiplies the pull by this too
 
-        // ── Calm Waters buff ──
-        if (isset($buffs['calm'])) {
-            $staminaMod *= (1.0 - $buffs['calm']);
-            $powerMod *= (1.0 - $buffs['calm']);
-        }
-        if (isset($buffs['golden_hour'])) {
-            $staminaMod *= (1.0 - $buffs['golden_hour']);
-        }
+        $pull = (float)$fish['fight_power'] * pow($r, 0.8) * $heavy;
+        if (isset($buffs['calm'])) $pull *= (1.0 - $buffs['calm']);
+
+        // Seconds of the worst mistake (reeling while it thrashes) this line
+        // takes before it snaps. Never under SNAP_MIN, so nothing is lost in
+        // one blink; and a monster stays a fight on any line.
+        $raw  = (float)$line['weight_lb'] * 10.0 / (12.0 * max(0.01, $pull));
+        $secs = sqrt($raw * $raw + self::SNAP_MIN * self::SNAP_MIN);
+        $fair = min(1.0, $raw / $secs);                   // 1 = the line is up to this fish
+        if ($r > 1.0) $secs = min($secs, 12.0 / $r);
+
+        // A monster, or a line too light for the fish, is a longer fight.
+        $reel    = max(0.7, 2.0 * min(1.0, pow($r, -0.45)) * (0.55 + 0.45 * $fair));
+        $stamina = (float)$fish['fight_stamina'] * max(0.6, min(2.2, sqrt($r)));
+        if (isset($buffs['calm']))        $stamina *= (1.0 - $buffs['calm']);
+        if (isset($buffs['golden_hour'])) $stamina *= (1.0 - $buffs['golden_hour']);
 
         return [
-            'initial_distance'      => round(15 + ($weight * 0.3), 1),
-            'line_strength'         => (float)$line['weight_lb'] * 10.0,
-            'reel_rate'             => 2.0,
-            'fish_stamina'          => round((float)$fish['fight_stamina'] * $staminaMod, 1),
-            'fish_power'            => round((float)$fish['fight_power'] * $powerMod, 2),
+            'initial_distance'      => round(15 + min(30.0, $weight * 0.3), 1),
+            'line_strength'         => self::TENSION_SCALE,
+            'reel_rate'             => round($reel, 2),
+            'fish_stamina'          => round($stamina, 1),
+            'fish_power'            => round(self::TENSION_SCALE / (12.0 * $secs) / $heavy, 3),
             'fish_unpredictability' => (float)($fish['fight_unpredictability'] ?? 0.5),
             'tick_rate'             => FIGHT_TICK_RATE,
         ];
@@ -816,12 +846,10 @@ class Fishing {
         $fishSpeciesId = (int)$fish['id'];
 
         // Points and XP for this fish
-        $basePoints   = (int)$fish['base_points'];
-        $weightBonus  = ($weight - (float)$fish['min_weight']) * WEIGHT_BONUS_MULTIPLIER;
-        $totalPoints  = max(1, (int)round($basePoints + $weightBonus));
+        $totalPoints  = FishInventory::calculatePointValue(['weight' => $weight] + $fish);
 
         $baseXP       = (int)$fish['base_xp'];
-        $xpWeightMod  = ($weight - (float)$fish['min_weight']) * WEIGHT_BONUS_MULTIPLIER;
+        $xpWeightMod  = max(0.0, $weight - (float)$fish['min_weight']) * WEIGHT_BONUS_MULTIPLIER;   // a small one still teaches as much
         $totalXP      = max(1, (int)round($baseXP + $xpWeightMod));
 
         if (isset($buffs['blessing'])) {
@@ -1097,18 +1125,17 @@ class Fishing {
         4 => 20,  // Epic
         5 => 50,  // Legendary
     ];
-    // XP required to qualify for the NEXT level (indexed by current level, 1-based).
-    // Levels 2, 5, 9 are bottlenecks (+50%) right before a buff-slot unlock.
+    // XP each level costs (indexed by current level). Levelling up spends it.
     private const SPOT_XP_THRESHOLDS = [
         1 =>   100,
-        2 =>   375,   // bottleneck: buff slot 3 unlocks at level 3
+        2 =>   375,
         3 =>   400,
         4 =>   550,
-        5 =>  1050,   // bottleneck: buff slot 4 unlocks at level 6
+        5 =>  1050,
         6 =>   800,
         7 =>   900,
         8 =>  1000,
-        9 =>  1950,   // bottleneck: buff slot 5 unlocks at level 10
+        9 =>  1950,
         10 => 1500,
         11 => 1750,
         12 => 2000,

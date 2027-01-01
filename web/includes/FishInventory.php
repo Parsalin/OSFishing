@@ -238,8 +238,10 @@ class FishInventory {
      */
     public static function calculatePointValue(array $fish): int {
         $base = (int)$fish['base_points'];
-        $weightBonus = ((float)$fish['weight'] - (float)$fish['min_weight']) * WEIGHT_BONUS_MULTIPLIER;
-        return max(1, (int)round($base + $weightBonus));
+        $over = (float)$fish['weight'] - (float)$fish['min_weight'];
+        // Under its kind's usual smallest (a low-level spot): worth that much less.
+        if ($over < 0) return max(1, (int)round($base * (float)$fish['weight'] / (float)$fish['min_weight']));
+        return max(1, (int)round($base + $over * WEIGHT_BONUS_MULTIPLIER));
     }
 
     /**

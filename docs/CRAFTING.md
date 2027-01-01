@@ -30,8 +30,10 @@ Plain (common, uncommon), Fine (rare), Prime (epic, legendary). A fish in the
 top quarter of its species' weight range goes up one. The weakest fish part in
 a mix sets the grade of the result.
 
-Every fish gives chunks (weight / 2, + 1) and its own part
-(`fish_species.craft_part`): 1, or 2 from epic and legendary. The special bait
+Every fish gives chunks (1, + 1 per 2 lb up to 10 lb, + 1 per 20 lb after that,
+at most 20) and its own part (`fish_species.craft_part`): 1, or 2 from epic and
+legendary; + 1 at 1.5x its kind's usual weight (+ 2 at 2.5x); + 1 from 50 lb
+(+ 2 from 200 lb). 12 chunks render into 1 Plain Fish Oil (`Crafting::render`). The special bait
 chance is unchanged (1 / 3 / 8 / 15 / 25 %).
 
 ## Found parts (25% per catch or gather)

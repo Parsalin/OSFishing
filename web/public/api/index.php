@@ -331,6 +331,16 @@ try {
             Grid::requireAllowed($gridName);
             json_success(PairingAuth::registerSpot($_POST));
 
+        // The new spot object: setup happens on the web page (SpotSetup).
+        case 'spot_setup_begin':
+            $gridName = require_param('grid_name');
+            SimOrigin::allow($action, (string)($_SERVER['HTTP_X_SECONDLIFE_OWNER_KEY'] ?? ''), (string)$gridName);
+            Grid::requireAllowed($gridName);
+            json_success(SpotSetup::begin($_POST));
+
+        case 'spot_setup_status':
+            json_success(SpotSetup::status());
+
         case 'spot_setup_info':
             $uuid = require_param('uuid');
             $gridName = require_param('grid_name');   // required: leaving it out skipped the grid check (audit 41)
@@ -471,14 +481,30 @@ try {
         case 'web_spot_settings':
             $player = AuthEmbed::requireWeb();
             $spotId = (int)require_param('spot_id');
-            $data = array_intersect_key($_POST, array_flip(['name', 'is_active', 'is_public']));
+            $data = array_intersect_key($_POST, array_flip(['name', 'is_active', 'is_public', 'min_level']));
             $res = PairingAuth::updateSpotFor($player, $spotId, $data);
             PairingAuth::pushSpotRefresh($spotId);
             json_success($res);
 
-        case 'web_spot_junk_prompt':
-            $player = AuthEmbed::requireWeb();
-            json_success(PairingAuth::spotJunkPrompt($player, (int)require_param('spot_id')));
+        case 'web_spot_setup':
+            json_success(SpotSetup::finish(AuthEmbed::requireWeb(), (int)require_param('spot_id'), $_POST));
+
+        case 'web_spot_restore':
+            json_success(SpotSetup::restore(AuthEmbed::requireWeb(), (int)require_param('spot_id'), (int)require_param('old_id')));
+
+        case 'web_spot_arrive_here':
+            json_success(SpotSetup::arriveHere(AuthEmbed::requireWeb(), (int)require_param('spot_id')));
+
+        case 'web_spot_arrive_at':
+            json_success(SpotSetup::arriveAt(AuthEmbed::requireWeb(), (int)require_param('spot_id'),
+                (string)optional_param('x', ''), (string)optional_param('y', ''), (string)optional_param('z', '')));
+
+        case 'web_spot_junk_choices':
+            json_success(SpotSetup::junkChoices(AuthEmbed::requireWeb(), (int)require_param('spot_id')));
+
+        case 'web_spot_add_junk':
+            json_success(SpotSetup::addJunk(AuthEmbed::requireWeb(), (int)require_param('spot_id'),
+                (string)require_param('item'), (string)require_param('rarity')));
 
         case 'web_spot_remove_junk':
             $player = AuthEmbed::requireWeb();
@@ -1568,16 +1594,17 @@ try {
         case 'web_craft_bench':
         case 'web_craft_chop':
         case 'web_craft_make':
+        case 'web_craft_render':
             $player = AuthEmbed::requireWeb();
             Crafting::requireAccess($player);
             if ($action === 'web_craft_bench') json_success(Crafting::bench($player));
-            $res = $action === 'web_craft_chop'
+            $res = $action === 'web_craft_render' ? Crafting::render($player, (int)require_param('times')) : ($action === 'web_craft_chop'
                 ? Crafting::chop($player, explode(',', require_param('fish_ids')))
-                : Crafting::make($player, ['base' => require_param('base'), 'binder' => require_param('binder'), 'kick' => require_param('kick')]);
+                : Crafting::make($player, ['base' => require_param('base'), 'binder' => require_param('binder'), 'kick' => require_param('kick')]));
             // The avatar acts it out at the table, with the sound for how it
             // went; the equipped bait may have changed.
             PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'prep_done',
-                'result' => $action === 'web_craft_chop' ? 'chop' : ($res['worked'] ? 'made' : 'mush')]);
+                'result' => $action === 'web_craft_chop' ? 'chop' : (($res['worked'] ?? true) ? 'made' : 'mush')]);
             PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 

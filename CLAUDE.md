@@ -150,8 +150,10 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
   **`HUD_VERSION` auto-increments** (`YYYY.MM.DD.NN`): `.claude/bump_version.ps1`, a PostToolUse hook in `.claude/settings.json`, bumps it after every Edit/Write to `FishingHUD.lsl`. Never edit it by hand. The HUD sends it with every `hud_status`; it's stored in `hud_tokens.hud_version` (NULL = a HUD from before versioning) and shown per HUD under Settings → devices.
 - **FishingRod** — held attachment, plays cast/idle animations. Has `Line_Emitter` child for future particle line.
 - **FishingBobber** — temp-rezzed object, sits in water during cast/landing/fight.
-- **FishingSpot** — placed in regions where fish are. Has a setup wizard (water type, name, public/private), maintains state in LinksetData, registers callback URL with server for buff push notifications.
-  **Click** = target (`SPOT|…` to the toucher, the HUD fishes there). **Long press (1 s+, anyone)** = `llRegionSay(-7710005, "SPOT_OPEN|<spot id>|<toucher>")`; the toucher's HUD opens the portal `spot` page (`web_spot_detail`) in its panel: location + hop link, level/XP, buffs (use one via `web_buff_activate`), stats, recent catches, junk, and "you have caught these fish here" (every species of the water type, `??` until the viewer has caught it there — names stripped server-side); owner/admin also get settings (`web_spot_settings`, level up, remove junk, delete; Add junk = `web_spot_junk_prompt`, a live-only `junk_prompt` push so the prim asks for an object from its inventory). Every web change pushes `spot_refresh` (or `spot_removed`) to the prim, which re-reads `spot_status`. Owner chat **`/spot menu`** near the spot = the old in-prim menu (no-HUD fallback). Spot pushes are `{"type": …, "buff_label": …}`.
+- **FishingSpot** — placed in regions where fish are. State in LinksetData, callback URL registered for pushes. **No dialogs: everything is on the web page.**
+  **Setup** (`includes/SpotSetup.php`): the owner's touch → `spot_setup_begin` makes a draft (`fishing_spots` row, `setup_complete = 0`, `setup_prim`) → the HUD opens the draft's page (`SPOT_OPEN`) → water, name, arrival point, map → the prim learns it via `spot_setup_status` (push + 10 s poll). Or "bring back an old spot". Every list of spots must leave out `setup_complete = 0`.
+  **Click** = target (`SPOT|…` to the toucher, the HUD fishes there). **Long press (1 s+, anyone)** = `llRegionSay(-7710005, "SPOT_OPEN|<spot id>|<toucher>")`; the toucher's HUD opens the portal `spot` page (`web_spot_detail`) in its panel: location + hop link, fish size, growth, buffs, stats, catches, junk, events, "you have caught these fish here" (`??` until caught there; names stripped server-side); owner/admin also get settings. Every web change pushes `spot_refresh` (or `spot_removed`).
+  **Asking the prim** (`PushQueue::ask`): `where` (owner's position, for the arrival point) and `objects` (its inventory, for junk) are answered in the push's own reply. A bare `OK` = an old script.
 - **BaitGatherPoint** — interactable in-world object that produces bait per gather attempt.
 - **MarketDisplay** — a player's market stall (`docs/MARKET.md`; built with `lsl/Extra Tools/MarketDisplay_Builder.lsl`, guide in `lsl/Textures/Market/BUILD.md`). Registers where it stands (`market_register`, every 30 min) and shows `web/public/market.html` on its screen with a key that changes at each check-in. It never trades: a touch opens the market in the toucher's **HUD popup** (`PopupBack/Media/Close`, in front of the panel, `&popup=1` = the market with no site menu). Shopping needs the HUD in the stall's region and grid: the HUD renews its signed `market_visit` every 30 s, the server forgets it after 90 s, and any signed HUD request from another region ends it. **Markets are off for everyone but admins until `Market::LIVE` is true.**
 - **LeaderboardDisplay** — shows top 10 by category, rotates every few seconds.
@@ -204,7 +206,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
   match the open cast, which fixes spot, bait, line and power. Catch tokens
   carry the cast id and bite time; closing the cast makes them single-use.
   Bait use is decided only here, from the server's own times
-- `fishing_spots` — owner, water type, region, pos, public/system flags, archived flag, archived_at
+- `fishing_spots` — owner, water type, region, pos, `arrive_x/y/z` (where teleports land, NULL = at the spot), public/system flags, archived flag, archived_at
 
 ### Spots & ownership
 - `fishing_spots` — players own spots, count toward limit (active+non-archived only). Spots can be system-owned.
@@ -317,7 +319,13 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
 ### Leveling
 - XP from rarity (Common 8, Uncommon 20, Rare 55, Epic 150, Legendary 500, per `rarity_tiers.base_xp`) plus a weight bonus
 - Daily/weekly quests for bonus XP
-- Levels gate water types: pond→river (3)→lake (5)→ocean (10)
+- Water has no level of its own. Each spot has two levels:
+  - `min_level` = the **set level**: the player level needed (the only gate) and the fish size, `Fishing::sizeFor` (×0.5 at 1, ×1 at 10, ×1.5 from 20). The owner picks it, up to the growth level; admins pick any.
+  - `spot_level` = **growth**, from catches (each level spends its XP): rare fish +5% each. System spots never grow.
+
+### Fights
+- `Fishing::generateFightParamsForLine`: pull, stamina and reel speed follow the weight compared with the **usual weight of that kind**, so a giant sunfish is a fight on the thin line it accepts. Every line gets the same tension scale (30); its strength is in `fish_power`. No mistake snaps a line in under 2 s (`SNAP_MIN`).
+- The HUD multiplies `fish_power` by `min(3, 1 + weight/50)` itself: the server divides it out. Simulate against the HUD's loop before changing any of these numbers.
 
 ## Recent major work
 

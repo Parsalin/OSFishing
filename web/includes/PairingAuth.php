@@ -14,6 +14,9 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/Grid.php';
 require_once __DIR__ . '/Market.php';
 
+require_once __DIR__ . '/SpotSetup.php';
+require_once __DIR__ . '/Fishing.php';
+
 class PairingAuth {
 
     /** The account id an avatar UUID is linked to, or null. */
@@ -641,7 +644,7 @@ class PairingAuth {
         $stmtA->execute($params);
         $archived = $stmtA->fetchAll();
 
-        $stmtI = $pdo->prepare($baseSelect . ' AND fs.archived = 0 AND fs.is_active = 0' . $gridClause . ' ORDER BY fs.id DESC');
+        $stmtI = $pdo->prepare($baseSelect . ' AND fs.archived = 0 AND fs.is_active = 0 AND fs.setup_complete = 1' . $gridClause . ' ORDER BY fs.id DESC');
         $stmtI->execute($params);
         $inactive = $stmtI->fetchAll();
 
@@ -771,11 +774,6 @@ class PairingAuth {
         if (!$wt) json_error("Unknown water type '{$waterType}'", 400);
 
         $waterTypeId = (int)$wt['id'];
-        $waterMinLevel = (int)$wt['min_level'];
-
-        if ($playerLevel < $waterMinLevel && !$isAdmin) {
-            json_error("Need level {$waterMinLevel} for {$waterType}. You are level {$playerLevel}.", 403);
-        }
 
         // Check for existing active (non-archived) spot at this position
         // Same region means same region name AND same grid: region names
@@ -875,7 +873,7 @@ class PairingAuth {
             ':sys' => $isSystem, ':n' => $name, ':wt' => $waterTypeId,
             ':r' => $region, ':gn' => $gridName,
             ':x' => $posX, ':y' => $posY, ':z' => $posZ,
-            ':ml' => $waterMinLevel, ':act' => $activate, ':pub' => $isPublic,
+            ':ml' => 1, ':act' => $activate, ':pub' => $isPublic,
             ':rx' => $regionX, ':ry' => $regionY,
         ]);
 
@@ -898,7 +896,7 @@ class PairingAuth {
         $waterTypes = $pdo->query('SELECT id, name, min_level FROM water_types ORDER BY min_level ASC')->fetchAll();
         $available = [];
         foreach ($waterTypes as $wt) {
-            if ($playerLevel >= (int)$wt['min_level'] || $isAdmin) $available[] = $wt['name'];
+            $available[] = $wt['name'];   // any water: the set level decides who can fish it
         }
 
         $stmt = $pdo->prepare('
@@ -941,7 +939,9 @@ class PairingAuth {
             json_error('Not authorized', 403);
         if ((int)$spot['archived']) json_error('This spot was deleted. Rez a spot to restore it.', 403);
 
-        $allowed = ['name', 'is_active', 'is_public'];
+        if (!(int)$spot['setup_complete']) json_error('Finish setting up this spot first.', 409);
+
+        $allowed = ['name', 'is_active', 'is_public', 'min_level'];
         $sets = []; $params = [':id' => $spotId];
         foreach ($allowed as $f) {
             if (!array_key_exists($f, $data)) continue;
@@ -949,6 +949,11 @@ class PairingAuth {
             if ($f === 'name') {
                 $v = trim((string)$v);
                 if ($v === '' || mb_strlen($v) > 128) json_error('Spot name must be 1-128 characters');
+            } elseif ($f === 'min_level') {
+                // Up to what the spot has grown to; an admin may pick any.
+                $v   = (int)$v;
+                $max = (int)$player['is_admin'] ? SpotSetup::MAX_LEVEL : (int)$spot['spot_level'];
+                if ($v < 1 || $v > $max) json_error($max > 1 ? "Choose a level from 1 to {$max}." : 'This spot has to grow before its level can go up.');
             } else {
                 $v = (int)(bool)(int)$v;
             }
@@ -1072,7 +1077,8 @@ class PairingAuth {
         $stmt = $pdo->prepare("
             SELECT fs.id, fs.name, fs.region_name, fs.grid_name,
                    fs.region_x, fs.region_y, fs.pos_x, fs.pos_y, fs.pos_z,
-                   fs.is_active, fs.player_id, fs.spot_level,
+                   fs.arrive_x, fs.arrive_y, fs.arrive_z,
+                   fs.is_active, fs.player_id, fs.spot_level, fs.min_level,
                    wt.name AS water_type, p.display_name AS owner_name,
                    (SELECT COUNT(*) FROM spot_junk_items sji WHERE sji.spot_id = fs.id) AS junk_count,
                    (SELECT COUNT(*) FROM spot_buffs sb WHERE sb.spot_id = fs.id AND sb.expires_at > UTC_TIMESTAMP()) AS active_buffs
@@ -1108,10 +1114,10 @@ class PairingAuth {
         $stmt = db()->prepare('
             SELECT fs.id, fs.name, wt.name AS water_type,
                    fs.is_active, fs.is_public, fs.is_system, fs.player_id, fs.archived,
-                   fs.spot_level, fs.spot_xp, fs.spot_level_ready
+                   fs.spot_level, fs.spot_xp, fs.spot_level_ready, fs.min_level
             FROM fishing_spots fs
             JOIN water_types wt ON wt.id = fs.water_type_id
-            WHERE fs.id = :id
+            WHERE fs.id = :id AND fs.setup_complete = 1
         ');
         $stmt->execute([':id' => $spotId]);
         $row = $stmt->fetch();
@@ -1130,6 +1136,7 @@ class PairingAuth {
             'name'            => $row['name'],
             'water_type'      => $row['water_type'],
             'spot_level'      => $level,
+            'min_level'       => (int)$row['min_level'],
             'spot_xp'         => $xp,
             'spot_xp_to_next' => $xpToNext,
             'spot_level_ready'=> (bool)$row['spot_level_ready'],
@@ -1147,9 +1154,9 @@ class PairingAuth {
         require_once __DIR__ . '/FishingEvents.php';
         $pdo = db();
         $stmt = $pdo->prepare('
-            SELECT fs.id, fs.name, fs.player_id, wt.name AS water_type, wt.min_level AS water_min_level,
+            SELECT fs.id, fs.name, fs.player_id, wt.name AS water_type,
                    fs.region_name, fs.grid_name, fs.region_x, fs.region_y,
-                   fs.pos_x, fs.pos_y, fs.pos_z,
+                   fs.pos_x, fs.pos_y, fs.pos_z, fs.arrive_x, fs.arrive_y, fs.arrive_z, fs.setup_complete, fs.min_level,
                    fs.is_active, fs.is_public, fs.is_system, fs.archived, fs.created_at,
                    fs.spot_level, fs.spot_xp, fs.spot_level_ready, fs.loot_modifier,
                    p.display_name AS owner_name
@@ -1166,7 +1173,15 @@ class PairingAuth {
         $canManage = $isOwner || (int)$player['is_admin'];
         if ((int)$spot['archived'] && !$canManage) json_error('This spot is no longer in use', 404);
 
+        // Not set up yet: only the setup page, for whoever is doing it.
+        if (!(int)$spot['setup_complete']) {
+            if (!$canManage) json_error('This spot isn\'t set up yet', 404);
+            return ['spot' => $spot, 'can_manage' => true, 'is_owner' => $isOwner, 'setup' => SpotSetup::page($player, $spot)];
+        }
+
         $level = (int)$spot['spot_level'];
+        $spot['size'] = Fishing::sizeFor((int)$spot['min_level']);
+        $spot['max_set_level'] = (int)$player['is_admin'] ? SpotSetup::MAX_LEVEL : $level;
         $spot['spot_xp_to_next'] = Fishing::xpThresholdForNextLevel($level);
 
         $identity = Grid::identityOf((string)$spot['grid_name']);
@@ -1276,30 +1291,6 @@ class PairingAuth {
     }
 
     /**
-     * Owner pressed "Add junk" on the spot page: ask the in-world spot to
-     * show its add-junk box (it needs objects from its own inventory).
-     * Sent live only, never queued: a prompt popping up hours later would
-     * be confusing. The spot shows it only if its owner is in the region.
-     */
-    public static function spotJunkPrompt(array $player, int $spotId): array {
-        require_once __DIR__ . '/PushQueue.php';
-        $stmt = db()->prepare('SELECT player_id, is_system, archived FROM fishing_spots WHERE id = :id');
-        $stmt->execute([':id' => $spotId]);
-        $spot = $stmt->fetch();
-        if (!$spot) json_error('Spot not found', 404);
-        $isOwner = (int)$spot['player_id'] === (int)$player['id'] && !(int)$spot['is_system'];
-        if (!$isOwner && !(int)$player['is_admin']) json_error('Not authorized', 403);
-        if ((int)$spot['archived']) json_error('This spot was deleted', 403);
-
-        $u = db()->prepare("SELECT callback_url FROM prim_callbacks WHERE prim_type = 'fishing_spot' AND ref_id = :id");
-        $u->execute([':id' => $spotId]);
-        $urls = $u->fetchAll(PDO::FETCH_COLUMN);
-        if (!$urls) json_error('The spot isn\'t online right now. Go to it in-world and try again.');
-        foreach ($urls as $url) PushQueue::sendLater($url, ['type' => 'junk_prompt']);
-        return ['message' => 'Sent. A box from the spot will ask which object to add (you need to be in its region).'];
-    }
-
-    /**
      * List a player's owned spots (web portal).
      */
     public static function mySpots(int $playerId): array {
@@ -1307,10 +1298,10 @@ class PairingAuth {
             SELECT fs.id, fs.name, wt.name AS water_type,
                    fs.region_name, fs.pos_x, fs.pos_y, fs.pos_z,
                    fs.is_active, fs.created_at,
-                   fs.spot_level, fs.spot_xp, fs.spot_level_ready
+                   fs.spot_level, fs.spot_xp, fs.spot_level_ready, fs.min_level
             FROM fishing_spots fs
             JOIN water_types wt ON wt.id = fs.water_type_id
-            WHERE fs.player_id = :pid AND fs.is_system = 0 AND fs.archived = 0
+            WHERE fs.player_id = :pid AND fs.is_system = 0 AND fs.archived = 0 AND fs.setup_complete = 1
             ORDER BY fs.created_at DESC
         ');
         $stmt->execute([':pid' => $playerId]);
@@ -1362,10 +1353,14 @@ class PairingAuth {
         // Guarded: two confirms at once level the spot only once
         $stmt = $pdo->prepare('
             UPDATE fishing_spots
-            SET spot_level = :lvl, loot_modifier = :mod, spot_level_ready = 0
+            SET spot_level = :lvl, loot_modifier = :mod,
+                spot_xp = GREATEST(CAST(spot_xp AS SIGNED) - :cost, 0),
+                spot_level_ready = (spot_xp >= :next)
             WHERE id = :id AND spot_level_ready = 1 AND spot_level = :cur
         ');
-        $stmt->execute([':lvl' => $newLevel, ':mod' => $newMod, ':id' => $spotId, ':cur' => (int)$spot['spot_level']]);
+        // spot_level_ready reads the spot_xp just set above
+        $stmt->execute([':lvl' => $newLevel, ':mod' => $newMod, ':id' => $spotId, ':cur' => (int)$spot['spot_level'],
+                        ':cost' => Fishing::xpThresholdForNextLevel((int)$spot['spot_level']), ':next' => $xpToNext]);
         if ($stmt->rowCount() !== 1) json_error('Spot is not ready to level up', 400);
 
         return [
@@ -1373,7 +1368,7 @@ class PairingAuth {
             'new_level'        => $newLevel,
             'new_loot_modifier'=> $newMod,
             'spot_xp_to_next'  => $xpToNext,
-            'message'          => 'Spot leveled up to ' . $newLevel . '!',
+            'message'          => 'Your spot grew to level ' . $newLevel . '! Rare fish bite more often here now.',
         ];
     }
 

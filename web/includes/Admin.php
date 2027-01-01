@@ -248,7 +248,7 @@ class Admin
         if ($view === 'archived') {
             $conditions[] = 'fs.archived = 1';
         } else {
-            $conditions[] = 'fs.archived = 0';
+            $conditions[] = 'fs.archived = 0 AND NOT (fs.setup_complete = 0 AND fs.setup_prim IS NOT NULL)';   // not spots still being set up
         }
         if ($search !== '') {
             $conditions[] = '(fs.name LIKE :s OR fs.region_name LIKE :s2 OR p.display_name LIKE :s3)';
@@ -283,7 +283,7 @@ class Admin
 
     public static function updateSpot(int $spotId, array $data): array {
         $pdo = db();
-        $allowed = ['name','water_type_id','is_active','is_system','player_id','region_name','spot_level'];
+        $allowed = ['name','water_type_id','is_active','is_system','player_id','region_name','spot_level','min_level'];
         $sets = [];
         $params = [':id' => $spotId];
 

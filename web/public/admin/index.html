@@ -651,7 +651,7 @@ function renderSpots() {
         h('td',null,String(s.id)),
         h('td',{style:{fontWeight:600}},s.name),
         h('td',null,s.water_type),
-        isArchived ? null : h('td',{style:{fontWeight:700,color:'var(--accent)'}},s.is_system==1?'Lvl '+(s.spot_level||1)+' (fixed)':'Lvl '+(s.spot_level||1)),
+        isArchived ? null : h('td',{style:{fontWeight:700,color:'var(--accent)'}},'Lvl '+(s.min_level||1)+'+, growth '+(s.spot_level||1)),
         h('td',{style:{fontSize:'12px',color:'var(--muted)'}},s.region_name||'—'),
         h('td',{style:{fontSize:'12px'}},s.is_system==1?h('span',{class:'badge-system'},'SYSTEM'):(s.owner_name||'—')),
         isArchived
@@ -668,9 +668,13 @@ function renderSpots() {
                 }},'Rename'),
                 h('button',{class:'btn btn-sm btn-secondary',onClick:()=>updateSpot(s.id,{is_active:s.is_active==1?'0':'1'})},s.is_active==1?'Deactivate':'Activate'),
                 h('button',{class:'btn btn-sm btn-secondary',onClick:()=>{
-                  const lv=prompt('Set spot level (1–99):',String(s.spot_level||1));
-                  if(lv&&!isNaN(lv)&&Number(lv)>=1)updateSpot(s.id,{spot_level:String(Math.floor(Number(lv)))});
+                  const lv=prompt('Level needed to fish here (1–50). Higher = bigger fish:',String(s.min_level||1));
+                  if(lv&&!isNaN(lv)&&Number(lv)>=1&&Number(lv)<=50)updateSpot(s.id,{min_level:String(Math.floor(Number(lv)))});
                 }},'Set Level'),
+                h('button',{class:'btn btn-sm btn-secondary',onClick:()=>{
+                  const lv=prompt('Growth (1–99). Each level: rare fish bite 5% more often:',String(s.spot_level||1));
+                  if(lv&&!isNaN(lv)&&Number(lv)>=1)updateSpot(s.id,{spot_level:String(Math.floor(Number(lv)))});
+                }},'Set Growth'),
                 h('button',{class:'btn btn-sm btn-secondary',onClick:()=>updateSpot(s.id,{is_system:s.is_system==1?'0':'1'})},s.is_system==1?'Un-system':'System'),
                 h('button',{class:'btn btn-sm btn-danger',onClick:()=>deleteSpot(s.id)},'Delete')
               )

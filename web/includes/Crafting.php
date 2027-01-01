@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/Butcher.php';
+require_once __DIR__ . '/Fishing.php';
 require_once __DIR__ . '/Lore.php';
 
 class Crafting
@@ -30,6 +31,7 @@ class Crafting
     const MAX_STACK   = 999;
     const BIG_FISH    = 0.75;  // this far up its species' weight range = one grade better
     const MUSH_AMOUNT = 3;
+    const OIL_CHUNKS  = 12;    // Fish Chunks that render down to one Plain Fish Oil
 
     const GRADES = [1 => 'Plain', 2 => 'Fine', 3 => 'Prime'];
 
@@ -157,6 +159,7 @@ class Crafting
             'fish'     => self::fish($pid),
             'recipes'  => $recipes,
             'hidden'   => count(self::RECIPES) - count($recipes),
+            'oil_chunks' => self::OIL_CHUNKS,
         ];
     }
 
@@ -210,8 +213,21 @@ class Crafting
     // CHOPPING
     // ═══════════════════════════════════════
 
-    private static function chunksFrom(array $f): int { return max(1, (int)floor((float)$f['weight'] / 2) + 1); }
-    private static function partCount(array $f): int  { return $f['craft_part'] ? ((int)$f['rarity_id'] >= 4 ? 2 : 1) : 0; }
+    /** One per 2 lb up to 10 lb, then one per 20 lb, at most 20: giants give parts instead. */
+    private static function chunksFrom(array $f): int {
+        $w = (float)$f['weight'];
+        return max(1, min(20, 1 + (int)floor(min($w, 10.0) / 2) + (int)floor(max(0.0, $w - 10.0) / 20)));
+    }
+
+    /** One part, two from epics up; more from a fish that is big for its kind, and from a heavy one. */
+    private static function partCount(array $f): int {
+        if (!$f['craft_part']) return 0;
+        $w = (float)$f['weight'];
+        $r = $w / max(0.01, Fishing::usualWeight($f));
+        return ((int)$f['rarity_id'] >= 4 ? 2 : 1)
+             + ($r >= 2.5 ? 2 : ($r >= 1.5 ? 1 : 0))
+             + ($w >= 200 ? 2 : ($w >= 50 ? 1 : 0));
+    }
 
     private static function isBig(array $f): bool {
         $min = (float)$f['min_weight'];
@@ -223,6 +239,23 @@ class Crafting
         $rarity = (int)$f['rarity_id'];
         $grade = $rarity >= 4 ? 3 : ($rarity === 3 ? 2 : 1);
         return min(3, $grade + (self::isBig($f) ? 1 : 0));
+    }
+
+    /** Render Fish Chunks down to Plain Fish Oil. */
+    public static function render(array $player, int $times): array {
+        $pid = (int)$player['id'];
+        self::requireTable($pid);
+        if ($times < 1 || $times > 50) json_error('Choose how much to render first.');
+        return self::transact(function (\PDO $pdo) use ($pid, $times) {
+            $s = $pdo->prepare("UPDATE player_bait SET quantity = quantity - :q
+                                WHERE player_id = :p AND quantity >= :q2 AND bait_id = (SELECT id FROM bait_types WHERE name = 'Fish Chunks' LIMIT 1)");
+            $s->execute([':q' => $times * self::OIL_CHUNKS, ':q2' => $times * self::OIL_CHUNKS, ':p' => $pid]);
+            if ($s->rowCount() !== 1) self::fail($pdo, 'You need ' . $times * self::OIL_CHUNKS . ' Fish Chunks for that.', 409);
+            $name = self::givePart($pdo, $pid, 'oil', 1, $times);
+            if ($name === null) self::fail($pdo, 'You can\'t carry any more Plain Fish Oil. Use some up first.');
+            return ['got' => [['name' => $name, 'qty' => $times, 'grade' => 1, 'special' => false]],
+                    'message' => 'Rendered ' . $times * self::OIL_CHUNKS . ' Fish Chunks'];
+        });
     }
 
     /** Chop fish into chunks, their part, and now and then a special bait. All of them or none. */

@@ -8,9 +8,13 @@
 // Click (set-up spot): targets it — the toucher's HUD fishes here (SPOT).
 // Long press (LONG_PRESS s+), anyone: the toucher's HUD opens this spot's
 //   page in its panel (SPOT_OPEN): details, buffs, their fish here, and for
-//   the owner the settings. Website changes reach us as a spot_refresh push;
-//   the page's Add junk button sends junk_prompt (needs our inventory).
-// Owner chat "/spot menu": the old in-prim menu, a fallback without a HUD.
+//   the owner the settings. Website changes reach us as a spot_refresh push.
+// Not set up yet: the owner's touch asks the server for a draft spot and
+//   opens ITS page on the HUD the same way; they set it up there. We ask how
+//   it went (spot_setup_status) until it's done. There are no dialogs.
+// The page asks us two things only we can see, answered in the push reply:
+//   where   -> AT|x|y|z (where the first of the named avatars stands) or AWAY
+//   objects -> OBJECTS, then the objects in our inventory, one per line
 // ============================================================
 
 string  gApiUrl = "https://osfishing.flamesfall.net/api/";
@@ -24,7 +28,8 @@ integer gIsPublic      = TRUE;
 integer gIsSystem      = FALSE;
 integer gRegistered    = FALSE;
 integer gSetupDone     = FALSE;
-integer gSpotLevel     = 1;
+integer gSpotLevel     = 1;      // what it has grown to (rare fish)
+integer gMinLevel      = 1;      // the owner's choice: level needed, and fish size
 integer gSpotLevelReady = FALSE;
 
 // ── HTTP ──
@@ -66,25 +71,12 @@ string  gLastText      = "";
 vector  gLastTextColor = <0,0,0>;
 float   gLastTextAlpha = 0.0;
 
-// ── Dialog / wizard state ──
-string  gSetupStep    = "";
-key     gSetupPlayer  = NULL_KEY;
-integer gDialogCh     = 0;
-integer gDialogHandle = 0;
-integer gTextCh       = 0;
-integer gTextHandle   = 0;
-
-// ── Player/spot info from server ──
-integer gPlayerIsAdmin      = FALSE;
-list    gAvailableWater     = [];
-integer gSpotCount          = 0;
-integer gSpotLimit          = 0;
-list    gArchivedSpotIds    = [];
-list    gArchivedSpotLabels = [];
-list    gRecoverableSpotTypes = [];
-
-// ── Manage state ──
-string  gPendingJunkName = "";
+// ── Setup on the web page ──
+string  gSiteUrl    = "https://osfishing.flamesfall.net/";
+integer gDraftId    = 0;        // the spot being set up, 0 = none
+integer gDraftUntil = 0;        // stop asking after this (unix time)
+float   DRAFT_POLL  = 10.0;
+integer DRAFT_SECS  = 1200;
 
 
 // ============================================================
@@ -106,11 +98,6 @@ string detectGrid() {
     return h;
 }
 
-cleanupDialog() {
-    if (gDialogHandle) { llListenRemove(gDialogHandle); gDialogHandle = 0; }
-    if (gTextHandle)   { llListenRemove(gTextHandle);   gTextHandle   = 0; }
-}
-
 float computeRange() {
     vector sz = llGetScale();
     float r = sz.x;
@@ -129,7 +116,8 @@ setTextSafe(string text, vector color, float alpha) {
 
 setTextLabel() {
     if (!gSetupDone) {
-        setTextSafe("Fishing Spot\n(Touch to set up)", <1.0, 0.8, 0.3>, 1.0);
+        if (gDraftId) setTextSafe("Fishing Spot\n(Being set up...)", <1.0, 0.8, 0.3>, 1.0);
+        else          setTextSafe("Fishing Spot\n(Touch to set up)", <1.0, 0.8, 0.3>, 1.0);
     } else if (!gIsActive) {
         string levelTag = " (Lvl " + (string)gSpotLevel + " - Inactive)";
         setTextSafe(gSpotName + "\n" + gWaterType + levelTag, <0.5, 0.5, 0.5>, 0.8);
@@ -138,6 +126,7 @@ setTextLabel() {
         if (gSpotLevelReady) levelTag = " (Lvl " + (string)gSpotLevel + " - LEVEL UP!)";
         integer junkCount = llGetInventoryNumber(INVENTORY_OBJECT);
         string extra = "";
+        if (gMinLevel > 1)   extra += "Anglers level " + (string)gMinLevel + "+\n";
         if (junkCount > 0)   extra += "[Junk]";
         if (gHasActiveBuffs) extra += " [Buffs]";
         vector col = gSpotLevelReady ? <1.0, 0.9, 0.1> : <0.3, 0.9, 0.5>;
@@ -164,11 +153,13 @@ pollBuffStatus() {
 }
 
 registerCallback() {
-    if (gCallbackUrl == "" || gSpotId <= 0) return;
+    integer spot = gSpotId;
+    if (gDraftId) spot = gDraftId;
+    if (gCallbackUrl == "" || spot <= 0) return;
     llHTTPRequest(gApiUrl, [
         HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
     ], "action=register_spot_callback" +
-       "&spot_id="      + (string)gSpotId +
+       "&spot_id="      + (string)spot +
        "&prim_uuid="    + llEscapeURL((string)llGetKey()) +
        "&callback_url=" + llEscapeURL(gCallbackUrl) +
        "&region="       + llEscapeURL(llGetRegionName()) +
@@ -189,7 +180,7 @@ notifyPlayer(key av) {
     llRegionSayTo(av, CH_SPOT_TO_HUD,
         "SPOT|" + (string)gSpotId + "|" + gSpotName + "|" +
         (string)pos.x + "|" + (string)pos.y + "|" + (string)pos.z +
-        "|" + gWaterType + "|" + (string)radius + "|" + (string)gSpotLevel);
+        "|" + gWaterType + "|" + (string)radius + "|" + (string)gMinLevel);
 }
 
 saveSpotData() {
@@ -217,10 +208,13 @@ resetToUnsetup() {
     gActiveBuffNames  = [];
     gHasActiveBuffs   = FALSE;
     gSpotLevel        = 1;
+    gMinLevel         = 1;
+    gDraftId          = 0;
     gSpotLevelReady   = FALSE;
     llSensorRemove();
     llSetTimerEvent(0.0);
     setTextLabel();
+    llRequestURL();   // the next setup needs one
 }
 
 applyBuffPush(string bname) {
@@ -287,6 +281,9 @@ integer readStatus(string body) {
     string slvl = llJsonGetValue(body, ["spot_level"]);
     if (slvl != JSON_INVALID && slvl != "") gSpotLevel = (integer)slvl;
 
+    string mlvl = llJsonGetValue(body, ["min_level"]);
+    if (mlvl != JSON_INVALID && mlvl != "") gMinLevel = (integer)mlvl;
+
     string slvlr = llJsonGetValue(body, ["spot_level_ready"]);
     if (slvlr != JSON_INVALID) gSpotLevelReady = (slvlr == "1" || slvlr == "true" || slvlr == JSON_TRUE);
     return TRUE;
@@ -301,8 +298,8 @@ requestStatus(string why) {
 
 // Ask the toucher's HUD to open this spot's page. Region-wide and naming
 // the toucher: llRegionSayTo(<avatar>) may not reach a HUD's script.
-openOnHud(key who) {
-    llRegionSay(CH_SPOT_TO_HUD, "SPOT_OPEN|" + (string)gSpotId + "|" + (string)who);
+openOnHud(key who, integer spotId) {
+    llRegionSay(CH_SPOT_TO_HUD, "SPOT_OPEN|" + (string)spotId + "|" + (string)who);
 }
 
 activateSpotSession() {
@@ -319,168 +316,59 @@ activateSpotSession() {
 }
 
 // ============================================================
-// Setup wizard functions
+// Setup (on the web page)
 // ============================================================
 
-showArchiveRecoveryMenu(key who) {
-    gSetupStep    = "archive_recovery";
-    gSetupPlayer  = who;
-    cleanupDialog();
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", who, "");
-
-    list    buttons = [];
-    integer end     = llGetListLength(gArchivedSpotLabels);
-    if (end > 10) end = 10;
-    integer i;
-    for (i = 0; i < end; i++) buttons += [llList2String(gArchivedSpotLabels, i)];
-
-    string msg = "♻️ You have spots in this region that aren't active.\n" +
-                 "Spots: " + (string)gSpotCount + "/" + (string)gSpotLimit +
-                 "\n\nLoad one to keep its history, or place a new spot.";
-
-    if (!gPlayerIsAdmin && gSpotCount >= gSpotLimit) {
-        msg += "\n(At spot limit — load only)";
-    } else {
-        buttons += ["New Spot"];
-    }
-    buttons += ["Cancel"];
-
-    llDialog(who, msg, buttons, gDialogCh);
-}
-
-showWaterMenu() {
-    gSetupStep    = "water";
-    cleanupDialog();
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-
-    list buttons = [];
-    integer i;
-    for (i = 0; i < llGetListLength(gAvailableWater); i++) {
-        string wt  = llList2String(gAvailableWater, i);
-        string cap = llToUpper(llGetSubString(wt, 0, 0)) + llGetSubString(wt, 1, -1);
-        buttons += [cap];
-    }
-    buttons += ["Cancel"];
-
-    llDialog(gSetupPlayer,
-        "🎣 Fishing Spot Setup\n\nSpots: " + (string)gSpotCount + "/" + (string)gSpotLimit +
-        "\n\nSelect water type:",
-        buttons, gDialogCh);
-}
-
-showNamePrompt() {
-    gSetupStep  = "name";
-    cleanupDialog();
-    gTextCh     = -1 - (integer)llFrand(999999.0);
-    gTextHandle = llListen(gTextCh, "", gSetupPlayer, "");
-    llTextBox(gSetupPlayer, "🎣 Name this fishing spot:", gTextCh);
-}
-
-showSystemMenu() {
-    gSetupStep    = "system";
-    cleanupDialog();
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-    llDialog(gSetupPlayer,
-        "🎣 System Spot?\n\nSystem spots have no owner limit and are managed by admins.",
-        ["Yes", "No", "Cancel"], gDialogCh);
-}
-
-showPublicMenu() {
-    gSetupStep    = "public";
-    cleanupDialog();
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-    llDialog(gSetupPlayer,
-        "🎣 Visibility\n\nPublic spots appear on the grid map.\nPrivate spots work but aren't listed.",
-        ["Public", "Private", "Cancel"], gDialogCh);
-}
-
-showActivateMenu() {
-    gSetupStep    = "activate";
-    cleanupDialog();
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-    llDialog(gSetupPlayer,
-        "🎣 Activate Now?\n\n" + gSpotName + " (" + gWaterType + ")\n" +
-        (gIsPublic ? "Public" : "Private") + (gIsSystem ? " | System" : ""),
-        ["Activate", "Later", "Cancel"], gDialogCh);
-}
-
-registerWithServer(integer activate) {
+// Ask the server for a draft spot here; its reply opens the page.
+beginSetup() {
     vector pos    = llGetPos();
     vector corner = llGetRegionCorner();
-    gHttpAction   = "register";
+    gHttpAction   = "setup_begin";
     gHttpReq      = llHTTPRequest(gApiUrl, [
-        HTTP_METHOD, "POST",
-        HTTP_MIMETYPE, "application/x-www-form-urlencoded",
-        HTTP_BODY_MAXLENGTH, 4096
-    ], "action=spot_register" +
-       "&name="       + llEscapeURL(gSpotName) +
-       "&water_type=" + llEscapeURL(gWaterType) +
-       "&region="     + llEscapeURL(llGetRegionName()) +
-       "&grid_name="  + llEscapeURL(detectGrid()) +
-       "&pos_x="      + (string)pos.x +
-       "&pos_y="      + (string)pos.y +
-       "&pos_z="      + (string)pos.z +
-       "&owner_key="  + llEscapeURL((string)llGetOwner()) +
-       "&is_public="  + (string)gIsPublic +
-       "&is_system="  + (string)gIsSystem +
-       "&region_x="   + (string)((integer)(corner.x / 256.0)) +
-       "&region_y="   + (string)((integer)(corner.y / 256.0)) +
-       "&activate="   + (string)activate);
+        HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
+    ], "action=spot_setup_begin" +
+       "&region="       + llEscapeURL(llGetRegionName()) +
+       "&grid_name="    + llEscapeURL(detectGrid()) +
+       "&region_x="     + (string)((integer)(corner.x / 256.0)) +
+       "&region_y="     + (string)((integer)(corner.y / 256.0)) +
+       "&pos_x="        + (string)pos.x +
+       "&pos_y="        + (string)pos.y +
+       "&pos_z="        + (string)pos.z +
+       "&callback_url=" + llEscapeURL(gCallbackUrl));
 }
 
-// ============================================================
-// Manage functions
-// ============================================================
-
-showManageMenu(key who) {
-    cleanupDialog();
-    gSetupPlayer  = who;
-    gSetupStep    = "manage";
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", who, "");
-    llDialog(who,
-        "🎣 " + gSpotName + "\n" +
-        gWaterType + " | Lvl " + (string)gSpotLevel +
-        " | " + (gIsActive ? "Active" : "Inactive") +
-        " | " + (gIsPublic ? "Public" : "Private") +
-        (gIsSystem ? " | System" : "") +
-        "\nID: " + (string)gSpotId +
-        "\n\nDetails, buffs and settings: hold-click the spot (or Open on HUD).",
-        ["Open on HUD", "Add Junk", "Edit", "Close"], gDialogCh);
+askSetup() {
+    gHttpAction = "setup_status";
+    gHttpReq    = llHTTPRequest(gApiUrl, [
+        HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
+    ], "action=spot_setup_status");
 }
 
-showEditMenu(key who) {
-    cleanupDialog();
-    gSetupPlayer  = who;
-    gSetupStep    = "edit";
-    gDialogCh     = -1 - (integer)llFrand(999999.0);
-    gDialogHandle = llListen(gDialogCh, "", who, "");
-    string activeBtn = gIsActive ? "Deactivate" : "Activate";
-    string pubBtn    = gIsPublic ? "Make Private" : "Make Public";
-    list editBtns = [activeBtn, "Rename", pubBtn, "List Junk"];
-    if (gSpotLevelReady && !gIsSystem) editBtns += ["Level Up!"];
-    editBtns += ["Delete", "Back"];
-    llDialog(who, "🎣 Edit: " + gSpotName, editBtns, gDialogCh);
-}
-
-showJunkPrompt() {
-    gSetupStep  = "add_junk";
-    cleanupDialog();
-    gTextCh     = -1 - (integer)llFrand(999999.0);
-    gTextHandle = llListen(gTextCh, "", gSetupPlayer, "");
-
-    integer count = llGetInventoryNumber(INVENTORY_OBJECT);
-    string  info  = "Enter the name of an object in this prim's inventory to add as junk loot.\n\nInventory objects:";
+// Where the first of these avatars stands, if one is in this region.
+string whereIs(string who) {
+    list ids = llCSV2List(who);
     integer i;
-    for (i = 0; i < count && i < 10; i++)
-        info += "\n• " + llGetInventoryName(INVENTORY_OBJECT, i);
-    if (count == 0) info += "\n(none — drop objects into this prim first)";
-    llTextBox(gSetupPlayer, info, gTextCh);
+    for (i = 0; i < llGetListLength(ids); i++) {
+        key av = (key)llList2String(ids, i);
+        if (llGetAgentSize(av) != ZERO_VECTOR) {
+            list d = llGetObjectDetails(av, [OBJECT_POS]);
+            if (llGetListLength(d) > 0) {
+                vector p = llList2Vector(d, 0);
+                return "AT|" + (string)p.x + "|" + (string)p.y + "|" + (string)p.z;
+            }
+        }
+    }
+    return "AWAY";
+}
+
+// Reply bodies are cut at 2048 bytes: stop well before that.
+string objectNames() {
+    string out = "OBJECTS";
+    integer count = llGetInventoryNumber(INVENTORY_OBJECT);
+    integer i;
+    for (i = 0; i < count && llStringLength(out) < 900; i++)
+        out += "\n" + llGetInventoryName(INVENTORY_OBJECT, i);
+    return out;
 }
 
 // ============================================================
@@ -490,7 +378,7 @@ showJunkPrompt() {
 default {
     state_entry() {
         llListen(CH_SPOT_TO_HUD, "", NULL_KEY, "");
-        llListen(0, "", llGetOwner(), "");
+        llListen(0, "", llGetOwner(), "");   // /spot reset
         llRequestURL();
 
         string storedId    = llLinksetDataRead("spot_id");
@@ -552,15 +440,7 @@ default {
                 llRegionSayTo(who, 0, "This fishing spot hasn't been set up yet.");
                 return;
             }
-            gSetupPlayer = who;
-            gHttpAction  = "archived_check";
-            gHttpReq     = llHTTPRequest(gApiUrl, [
-                HTTP_METHOD, "POST",
-                HTTP_MIMETYPE, "application/x-www-form-urlencoded",
-                HTTP_BODY_MAXLENGTH, 4096
-            ], "action=spot_archived_list&uuid=" + llEscapeURL((string)who) +
-               "&region="    + llEscapeURL(llGetRegionName()) +
-               "&grid_name=" + llEscapeURL(detectGrid()));
+            beginSetup();
             return;
         }
 
@@ -569,7 +449,7 @@ default {
         // Long press: the toucher's HUD opens this spot's page (details,
         // buffs, their fish here; settings too if it's theirs).
         if (holdTime >= LONG_PRESS) {
-            if (gRegistered) openOnHud(who);
+            if (gRegistered) openOnHud(who, gSpotId);
             return;
         }
 
@@ -607,6 +487,13 @@ default {
     }
 
     timer() {
+        if (gDraftId) {
+            if (llGetUnixTime() < gDraftUntil) { askSetup(); return; }
+            gDraftId = 0;
+            llSetTimerEvent(0.0);
+            setTextLabel();
+            return;
+        }
         if (!gRegistered) return;
         integer now = llGetUnixTime();
 
@@ -637,8 +524,6 @@ default {
             return;
         }
 
-        llHTTPResponse(id, 200, "OK");
-
         // The server sends "type" + "buff_label"; older payloads used
         // "event" / "action" and "buff_name".
         string ptype = llJsonGetValue(body, ["type"]);
@@ -647,19 +532,16 @@ default {
         string bname = llJsonGetValue(body, ["buff_label"]);
         if (bname == JSON_INVALID || bname == "") bname = llJsonGetValue(body, ["buff_name"]);
 
+        if (ptype == "where")   { llHTTPResponse(id, 200, whereIs(llJsonGetValue(body, ["who"]))); return; }
+        if (ptype == "objects") { llHTTPResponse(id, 200, objectNames()); return; }
+        llHTTPResponse(id, 200, "OK");
+
+        // The owner finished on the page (or brought back an old spot).
+        if (ptype == "spot_setup") { askSetup(); return; }
         if (ptype == "buff_active")  { applyBuffPush(bname);  return; }
         if (ptype == "buff_expired") { expireBuffPush(bname); return; }
         // Settings changed on the website: re-read them.
         if (ptype == "spot_refresh" && gSpotId > 0) { requestStatus("refresh"); return; }
-        // Owner pressed Add junk on the spot page: ask them here, if they're
-        // in the region (a dialog can't reach them anywhere else).
-        if (ptype == "junk_prompt" && gSetupDone) {
-            key own = llGetOwner();
-            if (llGetAgentSize(own) == ZERO_VECTOR) return;
-            gSetupPlayer = own;
-            showJunkPrompt();
-            return;
-        }
         if (ptype == "spot_removed" && gSpotId > 0) {
             gIsActive = FALSE;
             applyActiveState();   // tells HUDs in range the spot is gone
@@ -678,18 +560,12 @@ default {
             string err = llJsonGetValue(body, ["error"]);
             if (err == JSON_INVALID || err == "") err = "HTTP " + (string)status;
 
-            if (gHttpAction == "delete") {
-                llOwnerSay("⚠️ " + err + " — clearing local data.");
-                clearSpotData();
-                llResetScript();
-                return;
-            }
             if (gHttpAction == "status" && (status == 410 || status == 404)) {
                 clearSpotData();
                 resetToUnsetup();
                 return;
             }
-            if (gHttpAction != "heartbeat") llOwnerSay("⚠️ " + err);
+            if (gHttpAction != "heartbeat" && gHttpAction != "setup_status") llOwnerSay("⚠️ " + err);
             return;
         }
 
@@ -699,13 +575,7 @@ default {
             string err = llJsonGetValue(body, ["error"]);
             if (err == JSON_INVALID || err == "") err = "Unknown error";
 
-            if (gHttpAction == "delete") {
-                llOwnerSay("⚠️ " + err + " — clearing local data.");
-                clearSpotData();
-                llResetScript();
-                return;
-            }
-            if (gHttpAction != "heartbeat") llOwnerSay("⚠️ " + err);
+            if (gHttpAction != "heartbeat" && gHttpAction != "setup_status") llOwnerSay("⚠️ " + err);
             return;
         }
 
@@ -756,213 +626,29 @@ default {
             return;
         }
 
-        // ── Setup: archived_check ──
-        if (gHttpAction == "archived_check") {
-            gSpotCount     = (integer)llJsonGetValue(body, ["spot_count"]);
-            gSpotLimit     = (integer)llJsonGetValue(body, ["spot_limit"]);
-            gPlayerIsAdmin = (llJsonGetValue(body, ["is_admin"]) == "1");
-
-            gArchivedSpotIds      = [];
-            gArchivedSpotLabels   = [];
-            gRecoverableSpotTypes = [];
-
-            string archJson = llJsonGetValue(body, ["archived"]);
-            if (archJson != JSON_INVALID && archJson != "[]" && archJson != "") {
-                integer i = 0;
-                while (i < 10) {
-                    string entry = llJsonGetValue(archJson, [i]);
-                    if (entry == JSON_INVALID) jump arch_done;
-                    string sid     = llJsonGetValue(entry, ["id"]);
-                    string sname   = llJsonGetValue(entry, ["name"]);
-                    string catches = llJsonGetValue(entry, ["catch_count"]);
-                    if (catches == JSON_INVALID) catches = "0";
-                    gArchivedSpotIds      += [sid];
-                    gRecoverableSpotTypes += ["archived"];
-                    string label = sname;
-                    if (llStringLength(label) > 10) label = llGetSubString(label, 0, 9);
-                    gArchivedSpotLabels += [label + " [arc] (" + catches + ")"];
-                    i++;
-                }
-                @arch_done;
-            }
-
-            string inactJson = llJsonGetValue(body, ["inactive"]);
-            if (inactJson != JSON_INVALID && inactJson != "[]" && inactJson != "") {
-                integer j = 0;
-                while (llGetListLength(gArchivedSpotIds) < 10) {
-                    string entry = llJsonGetValue(inactJson, [j]);
-                    if (entry == JSON_INVALID) jump inact_done;
-                    string sid     = llJsonGetValue(entry, ["id"]);
-                    string sname   = llJsonGetValue(entry, ["name"]);
-                    string catches = llJsonGetValue(entry, ["catch_count"]);
-                    if (catches == JSON_INVALID) catches = "0";
-                    gArchivedSpotIds      += [sid];
-                    gRecoverableSpotTypes += ["inactive"];
-                    string label = sname;
-                    if (llStringLength(label) > 10) label = llGetSubString(label, 0, 9);
-                    gArchivedSpotLabels += [label + " [off] (" + catches + ")"];
-                    j++;
-                }
-                @inact_done;
-            }
-
-            if (gPlayerIsAdmin) {
-                string sysJson = llJsonGetValue(body, ["system_spots"]);
-                if (sysJson != JSON_INVALID && sysJson != "[]" && sysJson != "") {
-                    integer k = 0;
-                    while (llGetListLength(gArchivedSpotIds) < 10) {
-                        string entry = llJsonGetValue(sysJson, [k]);
-                        if (entry == JSON_INVALID) jump sys_done;
-                        string sid     = llJsonGetValue(entry, ["id"]);
-                        string sname   = llJsonGetValue(entry, ["name"]);
-                        string catches = llJsonGetValue(entry, ["catch_count"]);
-                        if (catches == JSON_INVALID) catches = "0";
-                        string isArch  = llJsonGetValue(entry, ["archived"]);
-                        gArchivedSpotIds      += [sid];
-                        gRecoverableSpotTypes += ["system"];
-                        string label = sname;
-                        if (llStringLength(label) > 8) label = llGetSubString(label, 0, 7);
-                        string tag = (isArch == "1") ? "[S-arc]" : "[S-off]";
-                        gArchivedSpotLabels += [label + " " + tag + " (" + catches + ")"];
-                        k++;
-                    }
-                    @sys_done;
-                }
-            }
-
-            if (llGetListLength(gArchivedSpotIds) > 0) {
-                showArchiveRecoveryMenu(gSetupPlayer);
-                return;
-            }
-
-            if (!gPlayerIsAdmin && gSpotCount >= gSpotLimit) {
-                llOwnerSay("Spot limit reached (" + (string)gSpotCount + "/" + (string)gSpotLimit + "). Level up for more.");
-                return;
-            }
-
-            gHttpAction = "setup_info";
-            gHttpReq    = llHTTPRequest(gApiUrl, [
-                HTTP_METHOD, "POST",
-                HTTP_MIMETYPE, "application/x-www-form-urlencoded",
-                HTTP_BODY_MAXLENGTH, 4096
-            ], "action=spot_setup_info&uuid=" + llEscapeURL((string)gSetupPlayer) +
-               "&grid_name=" + llEscapeURL(detectGrid()));
+        // ── Setup: the draft is ready, open its page on the owner's HUD ──
+        if (gHttpAction == "setup_begin") {
+            gDraftId    = (integer)llJsonGetValue(body, ["spot_id"]);
+            if (gDraftId <= 0) return;
+            gDraftUntil = llGetUnixTime() + DRAFT_SECS;
+            setTextLabel();
+            openOnHud(llGetOwner(), gDraftId);
+            llOwnerSay("Set up your fishing spot on your HUD's panel. If it doesn't open, use " +
+                       gSiteUrl + "?page=spot&spot_id=" + (string)gDraftId);
+            llSetTimerEvent(DRAFT_POLL);
             return;
         }
 
-        // ── Setup: setup_info ──
-        if (gHttpAction == "setup_info") {
-            gPlayerIsAdmin = (llJsonGetValue(body, ["is_admin"]) == "1");
-            gSpotCount     = (integer)llJsonGetValue(body, ["spot_count"]);
-            gSpotLimit     = (integer)llJsonGetValue(body, ["spot_limit"]);
-
-            gAvailableWater = [];
-            string wtJson   = llJsonGetValue(body, ["water_types"]);
-            integer i = 0;
-            while (i < 10) {
-                string wt = llJsonGetValue(wtJson, [i]);
-                if (wt == JSON_INVALID) jump wt_done;
-                gAvailableWater += [wt];
-                i++;
-            }
-            @wt_done;
-
-            if (llGetListLength(gAvailableWater) == 0) {
-                llOwnerSay("No water types available at your level.");
-                return;
-            }
-            if (gSpotCount >= gSpotLimit && !gPlayerIsAdmin) {
-                llOwnerSay("Spot limit reached (" + (string)gSpotCount + "/" + (string)gSpotLimit + "). Level up for more.");
-                return;
-            }
-            showWaterMenu();
-            return;
-        }
-
-        // ── Setup: register new spot ──
-        if (gHttpAction == "register") {
+        // ── Setup: done? ──
+        if (gHttpAction == "setup_status") {
+            if (llJsonGetValue(body, ["done"]) != "1") return;
+            gDraftId       = 0;
             gSpotId        = (integer)llJsonGetValue(body, ["spot_id"]);
-            gSetupDone     = TRUE;
-            gRegistered    = TRUE;
-            gLastHeartbeat = 0;
-            saveSpotData();
-            llOwnerSay("✅ " + gSpotName + " registered! (ID " + (string)gSpotId + ")");
-            activateSpotSession();
-            return;
-        }
-
-        // ── Setup: restore archived/inactive spot ──
-        if (gHttpAction == "restore") {
-            gSpotId        = (integer)llJsonGetValue(body, ["spot_id"]);
-            string nm      = llJsonGetValue(body, ["name"]);
-            if (nm == JSON_INVALID) nm = "";
-            string restoreStatus = llJsonGetValue(body, ["status"]);
-            if (restoreStatus == "inactive")
-                llOwnerSay("✅ Loaded '" + nm + "'! Spot moved to this prim.");
-            else
-                llOwnerSay("✅ Restored '" + nm + "'! Catch history preserved.");
             gSetupDone     = TRUE;
             gRegistered    = TRUE;
             gLastHeartbeat = 0;
             saveSpotData();
             requestStatus("status");
-            return;
-        }
-
-        // ── Manage: update (activate/rename/public) ──
-        if (gHttpAction == "update") {
-            llOwnerSay("✅ Spot updated.");
-            applyActiveState();
-            showManageMenu(gSetupPlayer);
-            return;
-        }
-
-        // ── Manage: delete ──
-        if (gHttpAction == "delete") {
-            llOwnerSay("🗑️ Spot deleted.");
-            clearSpotData();
-            llResetScript();
-            return;
-        }
-
-        // ── Manage: add_junk ──
-        if (gHttpAction == "add_junk") {
-            llOwnerSay("✅ Junk item added.");
-            showManageMenu(gSetupPlayer);
-            return;
-        }
-
-        // ── Manage: list_junk ──
-        if (gHttpAction == "list_junk") {
-            string junkJson = llJsonGetValue(body, ["junk_items"]);
-            if (junkJson == JSON_INVALID || junkJson == "[]") {
-                llOwnerSay("No junk items. Drop objects into this prim then use Add Junk.");
-            } else {
-                llOwnerSay("=== Junk Loot Table ===");
-                integer i = 0;
-                while (i < 20) {
-                    string entry   = llJsonGetValue(junkJson, [i]);
-                    if (entry == JSON_INVALID) jump junk_done;
-                    string jName   = llJsonGetValue(entry, ["item_name"]);
-                    string jRarity = llJsonGetValue(entry, ["rarity_label"]);
-                    if (jRarity == JSON_INVALID) jRarity = "common";
-                    llOwnerSay("  - " + jName + ", " + jRarity);
-                    i++;
-                }
-                @junk_done;
-            }
-            showManageMenu(gSetupPlayer);
-            return;
-        }
-
-        // ── Level up confirmed ──
-        if (gHttpAction == "level_up") {
-            integer newLvl = (integer)llJsonGetValue(body, ["new_level"]);
-            if (newLvl > 0) gSpotLevel = newLvl;
-            gSpotLevelReady = FALSE;
-            setTextLabel();
-            llSay(0, "[Spot] " + gSpotName + " has reached level " + (string)gSpotLevel + "!");
-            showManageMenu(gSetupPlayer);
             return;
         }
     }
@@ -974,12 +660,6 @@ default {
                 clearSpotData();
                 resetToUnsetup();
                 llOwnerSay("Spot data wiped. Touch to begin setup.");
-            }
-            else if (msg == "/spot menu" && gSetupDone) {
-                // Only the spot(s) near the owner answer, not every spot
-                // they own in the region.
-                if (llVecDist(llGetPos(), llList2Vector(llGetObjectDetails(id, [OBJECT_POS]), 0)) <= 20.0)
-                    showManageMenu(id);
             }
             return;
         }
@@ -997,248 +677,6 @@ default {
                 if (llGetOwnerKey(id) != recipient) return;
                 if (llGetInventoryType(itemName) == INVENTORY_OBJECT)
                     llGiveInventory(recipient, itemName);
-            }
-            return;
-        }
-
-        // ── Setup: archive recovery menu ──
-        if (gSetupStep == "archive_recovery") {
-            cleanupDialog();
-            if (msg == "Cancel") { gSetupStep = ""; return; }
-            if (msg == "New Spot") {
-                gHttpAction = "setup_info";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST",
-                    HTTP_MIMETYPE, "application/x-www-form-urlencoded",
-                    HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_setup_info&uuid=" + llEscapeURL((string)gSetupPlayer) +
-                   "&grid_name=" + llEscapeURL(detectGrid()));
-                return;
-            }
-            integer idx = llListFindList(gArchivedSpotLabels, [msg]);
-            if (idx == -1) { gSetupStep = ""; return; }
-            string sid = llList2String(gArchivedSpotIds, idx);
-            vector pos = llGetPos();
-            gHttpAction = "restore";
-            gHttpReq    = llHTTPRequest(gApiUrl, [
-                HTTP_METHOD, "POST",
-                HTTP_MIMETYPE, "application/x-www-form-urlencoded",
-                HTTP_BODY_MAXLENGTH, 4096
-            ], "action=spot_restore" +
-               "&uuid="      + llEscapeURL((string)gSetupPlayer) +
-               "&spot_id="   + sid +
-               "&prim_uuid=" + (string)llGetKey() +
-               "&pos_x="     + (string)pos.x +
-               "&pos_y="     + (string)pos.y +
-               "&pos_z="     + (string)pos.z +
-               "&region="    + llEscapeURL(llGetRegionName()) +
-               "&grid_name=" + llEscapeURL(detectGrid()));
-            gSetupStep = "";
-            return;
-        }
-
-        // ── Setup: water type ──
-        if (gSetupStep == "water") {
-            cleanupDialog();
-            if (msg == "Cancel") { gSetupStep = ""; return; }
-            gWaterType = llToLower(msg);
-            showNamePrompt();
-            return;
-        }
-
-        // ── Setup: name ──
-        if (gSetupStep == "name") {
-            cleanupDialog();
-            gSpotName = msg;
-            if (gPlayerIsAdmin) showSystemMenu();
-            else { gIsSystem = FALSE; showPublicMenu(); }
-            return;
-        }
-
-        // ── Setup: system ──
-        if (gSetupStep == "system") {
-            cleanupDialog();
-            if (msg == "Cancel") { gSetupStep = ""; return; }
-            gIsSystem = (msg == "Yes");
-            showPublicMenu();
-            return;
-        }
-
-        // ── Setup: public ──
-        if (gSetupStep == "public") {
-            cleanupDialog();
-            if (msg == "Cancel") { gSetupStep = ""; return; }
-            gIsPublic = (msg == "Public");
-            showActivateMenu();
-            return;
-        }
-
-        // ── Setup: activate ──
-        if (gSetupStep == "activate") {
-            cleanupDialog();
-            if (msg == "Cancel") { gSetupStep = ""; return; }
-            gIsActive = (msg == "Activate");
-            registerWithServer(gIsActive);
-            return;
-        }
-
-        // ── Manage: main menu ──
-        if (gSetupStep == "manage") {
-            cleanupDialog();
-            if (msg == "Close")    { gSetupStep = ""; return; }
-            if (msg == "Open on HUD") { openOnHud(id); gSetupStep = ""; return; }
-            if (msg == "Add Junk") { showJunkPrompt(); return; }
-            if (msg == "Edit")     { showEditMenu(gSetupPlayer); return; }
-            return;
-        }
-
-        // ── Manage: edit submenu ──
-        if (gSetupStep == "edit") {
-            cleanupDialog();
-            if (msg == "Back") { showManageMenu(gSetupPlayer); return; }
-
-            if (msg == "Activate" || msg == "Deactivate") {
-                integer newActive = (msg == "Activate") ? TRUE : FALSE;
-                gIsActive   = newActive;
-                gHttpAction = "update";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_update&uuid=" + llEscapeURL((string)llGetOwner()) +
-                   "&spot_id=" + (string)gSpotId + "&is_active=" + (string)newActive);
-                return;
-            }
-
-            if (msg == "Rename") {
-                gSetupStep  = "rename";
-                gTextCh     = -1 - (integer)llFrand(999999.0);
-                gTextHandle = llListen(gTextCh, "", gSetupPlayer, "");
-                llTextBox(gSetupPlayer, "Enter new name for this spot:", gTextCh);
-                return;
-            }
-
-            if (msg == "Make Public" || msg == "Make Private") {
-                gIsPublic   = (msg == "Make Public");
-                gHttpAction = "update";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_update&uuid=" + llEscapeURL((string)llGetOwner()) +
-                   "&spot_id=" + (string)gSpotId + "&is_public=" + (string)gIsPublic);
-                return;
-            }
-
-            if (msg == "List Junk") {
-                gHttpAction = "list_junk";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_list_junk&spot_id=" + (string)gSpotId);
-                return;
-            }
-
-            if (msg == "Level Up!") {
-                gSetupStep    = "confirm_level_up";
-                gDialogCh     = -1 - (integer)llFrand(999999.0);
-                gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-                llDialog(gSetupPlayer,
-                    "Level up " + gSpotName + " to level " + (string)(gSpotLevel + 1) + "?\n\n" +
-                    "This will raise the minimum player level required to fish here.",
-                    ["Confirm", "Cancel"], gDialogCh);
-                return;
-            }
-
-            if (msg == "Delete") {
-                gSetupStep    = "confirm_delete";
-                gDialogCh     = -1 - (integer)llFrand(999999.0);
-                gDialogHandle = llListen(gDialogCh, "", gSetupPlayer, "");
-                llDialog(gSetupPlayer, "⚠️ Delete this fishing spot?\nThis cannot be undone!",
-                         ["Yes Delete", "Cancel"], gDialogCh);
-                return;
-            }
-            return;
-        }
-
-        // ── Manage: confirm level up ──
-        if (gSetupStep == "confirm_level_up") {
-            cleanupDialog();
-            if (msg == "Confirm") {
-                gHttpAction = "level_up";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_level_up&uuid=" + llEscapeURL((string)llGetOwner()) +
-                   "&spot_id=" + (string)gSpotId);
-            } else {
-                showEditMenu(gSetupPlayer);
-            }
-            return;
-        }
-
-        // ── Manage: rename ──
-        if (gSetupStep == "rename") {
-            cleanupDialog();
-            gSpotName   = msg;
-            gHttpAction = "update";
-            gHttpReq    = llHTTPRequest(gApiUrl, [
-                HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-            ], "action=spot_update&uuid=" + llEscapeURL((string)llGetOwner()) +
-               "&spot_id=" + (string)gSpotId + "&name=" + llEscapeURL(gSpotName));
-            return;
-        }
-
-        // ── Manage: add junk step 1 — name ──
-        if (gSetupStep == "add_junk") {
-            cleanupDialog();
-            if (llGetInventoryType(msg) != INVENTORY_OBJECT) {
-                llOwnerSay("Object '" + msg + "' not found in this prim's inventory.");
-                showManageMenu(gSetupPlayer);
-                return;
-            }
-            gPendingJunkName = msg;
-            gSetupStep       = "add_junk_rarity";
-            gDialogCh        = -1 - (integer)llFrand(999999.0);
-            gDialogHandle    = llListen(gDialogCh, "", gSetupPlayer, "");
-            llDialog(gSetupPlayer,
-                "🎁 How rare is '" + msg + "'?\n\n" +
-                "Common — fished up often\n" +
-                "Uncommon — less frequent\n" +
-                "Rare — hard to get\n" +
-                "Legendary — extremely rare find",
-                ["Common", "Uncommon", "Rare", "Legendary", "Cancel"], gDialogCh);
-            return;
-        }
-
-        // ── Manage: add junk step 2 — rarity ──
-        if (gSetupStep == "add_junk_rarity") {
-            cleanupDialog();
-            if (msg == "Cancel") { gPendingJunkName = ""; showManageMenu(gSetupPlayer); return; }
-
-            string rarityWeight = "5.0";
-            string rarityLabel  = "common";
-            if      (msg == "Uncommon")  { rarityWeight = "2.0"; rarityLabel = "uncommon"; }
-            else if (msg == "Rare")      { rarityWeight = "0.5"; rarityLabel = "rare"; }
-            else if (msg == "Legendary") { rarityWeight = "0.1"; rarityLabel = "legendary"; }
-
-            gHttpAction = "add_junk";
-            gHttpReq    = llHTTPRequest(gApiUrl, [
-                HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-            ], "action=spot_add_junk&uuid=" + llEscapeURL((string)llGetOwner()) +
-               "&spot_id="       + (string)gSpotId +
-               "&item_name="     + llEscapeURL(gPendingJunkName) +
-               "&rarity_weight=" + rarityWeight +
-               "&rarity_label="  + llEscapeURL(rarityLabel));
-            gPendingJunkName = "";
-            return;
-        }
-
-        // ── Manage: confirm delete ──
-        if (gSetupStep == "confirm_delete") {
-            cleanupDialog();
-            if (msg == "Yes Delete") {
-                gHttpAction = "delete";
-                gHttpReq    = llHTTPRequest(gApiUrl, [
-                    HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 4096
-                ], "action=spot_delete&uuid=" + llEscapeURL((string)llGetOwner()) +
-                   "&spot_id=" + (string)gSpotId);
-            } else {
-                showManageMenu(gSetupPlayer);
             }
             return;
         }

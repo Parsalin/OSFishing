@@ -22,6 +22,16 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2026-12-31-spot-levels', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'Fishing spots now have two levels. One is the level you need to fish there, and it sets how big the fish are: small at level 1, normal at 10, and giants from 20 up. The other is how far the spot has grown from people fishing it. A grown spot gives rare fish more often, and growing never locks anyone out any more. Owners choose the first one on the spot\'s page, up to what the spot has grown to. Any water can be placed at any level.'],
+        ['id' => '2026-12-31-real-fights', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'A fish that is big for its kind now puts up a real fight: it pulls harder, tires later and takes longer to bring in. In return, lines no longer snap in the blink of an eye. You always have a moment to react, and a stronger line always helps.'],
+        ['id' => '2026-12-31-spot-setup-page', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'Setting up a fishing spot now happens on your HUD\'s panel, with no more pop-up menus. You also choose where visitors arrive: stand there and press the button, and every teleport link to your spot lands them in that place. Adding junk loot works from the same page. (Needs the updated fishing spot.)'],
+        ['id' => '2026-12-31-show-on-map', 'date' => '2026-12-31', 'type' => 'changed',
+         'text' => 'Public and private spots are now one plain question: show it on the public map, yes or no.'],
+        ['id' => '2026-12-31-render-oil', 'date' => '2026-12-31', 'type' => 'new',
+         'text' => 'At a prep table you can render spare Fish Chunks into Fish Oil. Big and heavy fish now give more parts, and giants no longer bury you in chunks.'],
         ['id' => '2026-12-31-daily-tip', 'date' => '2026-12-31', 'type' => 'new',
          'text' => 'Take someone fishing! Once a day you can share a tip about a fish with a lower-level player fishing at the same spot as you. Look for Pass it on on the Home page, or on the spot\'s page. Their HUD tells them, and the tip goes in their journal with your name on it.'],
         ['id' => '2026-12-31-lore-notes', 'date' => '2026-12-31', 'type' => 'new',

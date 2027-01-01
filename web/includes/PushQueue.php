@@ -113,6 +113,16 @@ class PushQueue {
         return self::postRaw(Grid::rewritePushUrl($url), $payload, $timeout);
     }
 
+    /** POST and read what the object answers: ['ok', 'code', 'dead', 'err', 'body']. */
+    public static function ask(string $url, array $payload, int $timeout = 6): array {
+        require_once __DIR__ . '/Grid.php';
+        $ch = self::handle(Grid::rewritePushUrl($url), $payload, $timeout);
+        $body = curl_exec($ch);
+        $res = self::result($ch) + ['body' => is_string($body) ? substr($body, 0, 4096) : ''];
+        curl_close($ch);
+        return $res;
+    }
+
     /** POST to exactly this URL, no host rewrite. */
     public static function postRaw(string $url, array $payload, int $timeout = 3): array {
         $ch = self::handle($url, $payload, $timeout);

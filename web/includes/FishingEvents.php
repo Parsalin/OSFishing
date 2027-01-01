@@ -163,8 +163,8 @@ class FishingEvents
     private static function fetch(string $and, array $params): array {
         if (!$list = self::hostList()) return [];
         $s = db()->prepare("
-            SELECT e.*, p.display_name AS host, fs.name AS spot, fs.region_name, fs.grid_name, fs.spot_level,
-                   fs.pos_x, fs.pos_y, fs.pos_z, wt.name AS water_type,
+            SELECT e.*, p.display_name AS host, fs.name AS spot, fs.region_name, fs.grid_name, fs.min_level AS spot_level,
+                   COALESCE(fs.arrive_x, fs.pos_x) AS pos_x, COALESCE(fs.arrive_y, fs.pos_y) AS pos_y, COALESCE(fs.arrive_z, fs.pos_z) AS pos_z, wt.name AS water_type,
                    g.nickname, g.hop_gateway, g.grid_identity
               FROM fishing_events e
               JOIN players p ON p.id = e.host_id AND p.is_banned = 0
