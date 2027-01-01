@@ -83,6 +83,9 @@ animation that's missing.
 | `dig_idle` | GatherSpot | 4 | yes | Kneeling at a patch, looking the soil over, a trowel low in the right hand |
 | `dig_scoop` | GatherSpot | 5 | no | Leans in, pushes the trowel down, draws the soil back (over `dig_idle`). The soil is up at 1.1 s |
 | `dig_find` | GatherSpot | 5 | no | Picks something up with the left hand, sits back and holds it to the light (over `dig_idle`) |
+| `net_idle` | GatherSpot (minnows) | 4 | yes | Standing bent over the water, short net in the right hand, left hand on the knee |
+| `net_sweep` | GatherSpot (minnows) | 5 | no | Dips the net (0.95 s), draws it slowly across to 2.15 s, lifts it and looks in (over `net_idle`) |
+| `net_find` | GatherSpot (minnows) | 5 | no | Takes something from the net with the left hand, straightens up and holds it to the light (over `net_idle`) |
 
 `fishing_wait` and the fight poses share priority 4, so the HUD stops
 `fishing_wait` at hook set and the fight poses take over cleanly.

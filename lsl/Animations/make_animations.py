@@ -655,6 +655,65 @@ def anim_gather_find():
             (4.2, start)]
 
 
+# ── Netting: standing bent over shallow water, a short net in the right hand ──
+BENT = pose(hip=(0, 50, 0), abdomen=(0, 17, 0), chest=(0, 11, 0), neck=(0, -9, 0), head=(0, -8, 0), hip_pos=(0, 0, -7),
+            lLeg=((10, -100, 3), 84), rLeg=((-8, -94, -3), 78))
+N_HOLD, N_POLE = (-8.5, 26.5, 18.5), (-0.9, 0.3, -0.5)     # hand over the water, the net hangs to it
+KNEE_POLE = (0.9, 0.3, -0.4)
+
+
+def bent(right=N_HOLD, left=None, lpole=KNEE_POLE, **kw):
+    """left None: that hand rests above the knee, wherever the legs put it."""
+    p = pose(BENT, **kw)
+    if left is None:
+        q = pose_quats(p)
+        w = world_pos(q, ground_hip(q, p))
+        left = tuple(a + 0.78 * (b - a) + c for a, b, c in zip(w["lThigh"], w["lShin"], (0.4, 3.2, 1.0)))
+    return reach(reach(p, "l", left, lpole), "r", right, N_POLE)
+
+
+def anim_net_idle():
+    # Watching the water: slow breath, the eyes follow the fish, the net sways. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, breath = math.sin(a), math.cos(a), math.sin(2 * a)
+        return bent(hip_pos=(0.35 * s, 0, -7), chest=(2 * s, 11 + 0.8 * breath, 0), neck=(3 * s, -9, 0), head=(9 * s, -8 + 2 * c, 0),
+                    right=(N_HOLD[0] + 1.3 * s, N_HOLD[1] + 0.5 * breath, N_HOLD[2] + 0.8 * c))
+    return wobble(BENT, 0, 8.0, 1.0, f)
+
+
+def anim_net_sweep():
+    # Reach out, dip, draw the net calmly across, lift it and look inside.
+    low = dict(hip=(0, 54, 0), abdomen=(-2, 19, 0), lLeg=((10, -106, 3), 88), rLeg=((-8, -100, -3), 82))
+    start = anim_net_idle()[0][1]
+    return [(0.0, start),
+            (0.55, bent(right=(-16.5, 27.0, 15.5), chest=(-9, 12, 0), head=(-10, -8, 0))),
+            (0.95, bent(right=(-15.0, 23.8, 16.5), **{**low, "chest": (-10, 13, 0), "head": (-9, -9, 0)})),
+            (1.55, bent(right=(-9.0, 22.4, 19.5), **{**low, "chest": (-3, 14, 0), "head": (-3, -9, 0)})),
+            (2.15, bent(right=(-1.5, 22.6, 19.5), **{**low, "chest": (5, 13, 0), "head": (4, -8, 0)})),
+            (2.65, bent(right=(-4.5, 29.5, 20.0), chest=(2, 10, 0), head=(5, 0, 0), rHand=(0, -8, 0))),
+            (3.1, bent(right=(-5.5, 30.5, 19.5), chest=(1, 10, 0), head=(6, 2, 0), rHand=(0, -8, 0))),
+            (3.7, start)]
+
+
+def anim_net_find():
+    # Something shiny in the net: bring it up, take it out with the left hand, hold it to the light.
+    half = dict(hip=(0, 26, 0), abdomen=(0, 10, 0), chest=(0, 8, 0), neck=(0, 4, 0), hip_pos=(0, 0, -3), lLeg=((8, -46, 3), 36), rLeg=((-7, -42, -3), 32))
+    up = dict(hip=(0, 6, 0), abdomen=(0, 1, 0), chest=(0, -1, 0), neck=(0, 2, 0), hip_pos=(0, 0, -0.5),
+              lLeg=((6, -14, 3), 13), rLeg=((-6, -12, -3), 12))
+    start = anim_net_idle()[0][1]
+    side = (-10.5, 43.5, 8.5)
+    return [(0.0, start),
+            (0.8, bent(right=(-7.5, 38.5, 13.5), left=(6.5, 39.5, 16.0), **{**half, "head": (2, 16, 0)})),
+            (1.35, bent(right=(-7.5, 39.0, 13.3), left=(1.8, 39.5, 14.6), **{**half, "head": (0, 18, 0)})),
+            (1.7, bent(right=(-7.5, 39.0, 13.3), left=(1.6, 39.0, 14.3), **{**half, "head": (0, 18, 0)})),
+            (2.5, bent(right=side, left=(4.5, 58.0, 13.5), lpole=(0.6, -1.0, 0.0), **{**up, "head": (4, 2, 0)})),
+            (3.1, bent(right=side, left=(3.6, 59.0, 13.2), lpole=(0.6, -1.0, 0.0), lHand=(0, 0, 14), **{**up, "head": (3, -2, 4)})),
+            (3.7, bent(right=side, left=(4.2, 58.6, 13.3), lpole=(0.6, -1.0, 0.0), lHand=(0, 0, -10), **{**up, "head": (4, 1, -4)})),
+            (4.1, bent(right=side, left=(4.2, 57.5, 13.3), lpole=(0.6, -1.0, 0.0), **{**up, "head": (3, 6, 0)})),
+            (5.3, start)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 
 ANIMS = {
@@ -677,6 +736,9 @@ ANIMS = {
     "dig_idle":                 (anim_gather_idle, None),
     "dig_scoop":                (anim_gather_dig, None),
     "dig_find":                 (anim_gather_find, None),
+    "net_idle":                 (anim_net_idle, None),
+    "net_sweep":                (anim_net_sweep, None),
+    "net_find":                 (anim_net_find, None),
 }
 
 # ── SL binary .anim (KeyframeMotion v1.0) ──────────────────────────────────
@@ -717,6 +779,9 @@ SETTINGS = {
     "dig_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
     "dig_scoop":                (5, False, 0.0,  0.2, 0.4, HAND_FIST),
     "dig_find":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
+    "net_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "net_sweep":                (5, False, 0.0,  0.2, 0.4, HAND_FIST),
+    "net_find":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 
 

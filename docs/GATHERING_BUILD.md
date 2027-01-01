@@ -107,6 +107,10 @@ count on the HUD, standing up puts the tool away.
 
 ## Next: Minnows, "the slow sweep" (agreed 2027-01-01)
 
+Made: scene `minnow_shallows` (`Base`, `Plants`, `Item`, `Tool`, `Find_Glass`), `hand_net`,
+`net_idle` / `net_sweep` / `net_find`, `water_dip` / `water_fish` / `water_glass`. To do: the game
+itself, settings per kind in `GatherSpot.lsl`, the grip for the net.
+
 - Fish shadows drift in a stream seen from above, drawn freely: nothing in
   rows or tiles. Press, draw the net through them, let go. Three sweeps.
 - Each shadow passed is one chance, mostly luck. Too fast scatters them, too

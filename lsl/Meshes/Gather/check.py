@@ -17,7 +17,7 @@ for f in sorted(glob.glob('*/*.dae')):
         tris[n] = sum(c)
         if max(c) > 21000: err.append(f'{n}: a face of {max(c)} triangles')
         if len(c) > 8: err.append(f'{n}: {len(c)} faces')
-    if 'Base' not in names and 'Trowel' not in names: err.append('no Base')
+    if 'Base' not in names and not {'Trowel', 'Tool'} & set(names): err.append('no Base')
     if re.search(r'\bnan\b', t, re.I): err.append('nan')
     bad += bool(err); print(f'{d:20} {sum(tris.values()):6} tris  {len(tex)} textures  {", ".join(sorted(names))}', '  PROBLEM: ' + '; '.join(err) if err else '')
 print('problems:', bad)

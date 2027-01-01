@@ -25,7 +25,7 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 | corn_basket | cobs | Berries, Beeswax |
 | bread_picnic | dough | Berries, Beeswax |
 | cricket_log | – | Herbs, Beeswax |
-| minnow_shallows * | minnows | Clay |
+| minnow_shallows * | minnows | River Glass |
 | shrimp_trap * | shrimp | Clay, Shell ** |
 | leech_bog * | leeches | Clay |
 | glow_grubs | grubs (set full bright) | Clay ** |
@@ -54,7 +54,8 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
     bash build.sh worm_patch corn_basket
     python check.py
 
-`hand_trowel` is the trowel alone, to hold (`GatherTool.lsl`).
+`hand_trowel` is the trowel alone, to hold (`GatherTool.lsl`). `hand_net` is the minnow net,
+one piece with two faces (wood and hoop; mesh, alpha mode masked), hoop along -Y, handle along +Y.
 `page_art.py` draws the game page's pictures into `web/public/img/gather/`.
 
 `kit.py` = tools, `scenes.py` = one function per scene. +X is away from the player.

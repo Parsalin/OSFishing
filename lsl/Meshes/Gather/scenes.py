@@ -201,10 +201,17 @@ def dip_net(p0, p1, r=.11, depth=.17, tilt=(0, 0, 0)):
 def minnow_shallows():
     gr = ground('river_small_rocks', lambda x, y: .03*bump(x, y, 0, 0, .8, 1)-.02*bump(x, y, 0, 0, .3, 1)+.02*fbm(x, y, 5, 1), .85, size=.8, tint=(.9, .88, .8), gain=1.1)
     base = rocks(ring(7, .4, .5, 20, 250), (.1, .17), sink=.05)+rocks(ring(9, .5, .7), (.05, .09), sink=.02)+stones(22, .08, .6, (.35, .8), (.8, .79, .7))
-    wood, net = dip_net((-.5, -.62, .42), (-.16, -.27, .1)); net_tex('net', 12, .16, (.42, .42, .36), True)
+    tool, net = dip_net((-.47, -.51, .29), (-.255, -.275, .1), .1, .13); net_tex('net', 12, .16, (.42, .42, .36), True)    # hidden while someone holds one
     item = [fish(x, y, kit.ground_z(x, y)+.035+R(0, .03), a, 1.3) for x, y, a in [(.05, .05, 30), (.11, .1, 40), (.0, .12, 20), (.13, .01, 50), (-.1, .13, 200), (.17, .13, 35), (-.05, -.01, 15), (.07, -.1, 320), (.2, -.05, 70)]]
     plants = [('weed_plant_02', scatter('weed_plant_02', ['weed_plant_02_b_LOD0', 'weed_plant_02_c_LOD0'], [(.45, .3, 0), (.5, -.25, 0), (-.25, .48, 0)], (.9, 1.2), tris=600))]
-    return gr, {'Base': base+wood, 'Item': item, 'Find_Clay': clay_lump(-.28, .18)}, {'Plants': plants+[('net', [net])]}, {}
+    glass = [put(lump((a, b, .0055), .38, 2, mat_noise(c1, c2, 40)), x, y, rot=(R(-8, 8), R(-8, 8), r), sink=.0015)       # worn river glass
+             for x, y, r, a, b, c1, c2 in [(-.235, .15, 30, .023, .014, (.02, .13, .08), (.05, .24, .16)), (-.2, .195, 110, .016, .012, (.02, .09, .16), (.05, .2, .3)), (-.19, .145, 75, .014, .01, (.26, .36, .32), (.4, .5, .46))]]
+    return gr, {'Base': base, 'Item': item, 'Tool': tool, 'Find_Glass': glass}, {'Plants': plants, 'Tool': [('net', [net])]}, {}
+
+def hand_net():
+    """The dip net on its own, to hold in one hand: hoop along -Y, handle along +Y, the bag hanging down."""
+    tool, net = dip_net((0, .30, .3), (0, -.06, .3), .1, .13); net_tex('net', 12, .16, (.42, .42, .36), True)
+    return None, {'Tool': tool}, {'Tool': [('net', [net])]}, {}
 
 def shrimp(x, y, a, s=1, z=None):
     m = mat_noise((.36, .22, .17), (.52, .36, .29), 40, 22, (.33, .14, .1)); n = 14; pts, rad = [], []

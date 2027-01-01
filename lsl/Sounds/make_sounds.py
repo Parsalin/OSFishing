@@ -311,6 +311,42 @@ def soil_find(rng):
     return out
 
 
+def water_dip(rng):
+    """A net slips into shallow water, is drawn along, and comes up dripping."""
+    out = silence(2.9)
+    mix(out, shape(bandpass(noise(.4, rng), 1100, .8), hump(.07, .03, .09)), 0, .5)
+    mix(out, bubble(310, .05, .5), .05, .7)
+    bubbles(out, rng, 16, .08, .12, 500, 1700, .24)
+    swirl = lambda t: 430 + 170 * math.sin(3.1 * t) + 90 * math.sin(7.7 * t)
+    mix(out, shape(bandpass(noise(1.5, rng), swirl, .9), hump(.7, .36, .42)), .25, .55)        # drawn along
+    bubbles(out, rng, 22, .35, .5, 420, 1500, .13)
+    mix(out, shape(bandpass(noise(.7, rng), 1900, .7), hump(.12, .06, .2)), 1.65, .34)            # water runs out
+    for _ in range(17):                                                                           # drips, fewer and fewer
+        mix(out, bubble(rng.uniform(850, 2100), rng.uniform(.010, .02), rng.uniform(.25, .6)), 1.85 + abs(rng.gauss(0, .38)), rng.uniform(.10, .34))
+    return out
+
+def water_fish(rng):
+    """A few tiny fish flip about in a wet net, and one soft note."""
+    out = silence(1.1)
+    at = .02
+    for k in range(11):
+        mix(out, shape(bandpass(noise(.05, rng), rng.uniform(900, 2300), 1.3), decay(rng.uniform(.006, .014), .001)), at, rng.uniform(.35, .8) * (1 - k / 15))
+        at += rng.uniform(.03, .085)
+    bubbles(out, rng, 9, .05, .2, 700, 2000, .2)
+    mix(out, ring([(587.3, .5, .15), (1174.7, .13, .07)], .6), .16, .55)
+    return out
+
+def water_glass(rng):
+    """River glass: two small clear clinks, then soft notes going up."""
+    out = silence(1.7)
+    for t, f, g in ((.0, 2350, .30), (.11, 2790, .22)):
+        mix(out, ring([(f, .6, .07), (f * 1.52, .3, .05), (f * 2.31, .14, .03)], .4), t, g)
+    for k, f in enumerate((587.33, 739.99, 880.0)):
+        mix(out, ring([(f, .6, .36), (f * 2, .15, .19), (f * 3.01, .05, .08)], 1.2), .24 + .13 * k, .75)
+    mix(out, shape(bandpass(noise(.7, rng), 6400, 3.0), hump(.22, .12, .2)), .5, .08)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -332,6 +368,10 @@ SOUNDS = {
     "soil_scoop":       (soil_scoop,       0.45, False),
     "soil_worm":        (soil_worm,        0.45, False),
     "soil_find":        (soil_find,        0.5, False),
+    # GatherSpot, minnows
+    "water_dip":        (water_dip,        0.45, False),
+    "water_fish":       (water_fish,       0.45, False),
+    "water_glass":      (water_glass,      0.5, False),
 }
 
 
