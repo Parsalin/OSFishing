@@ -30,7 +30,7 @@
 // ============================================================
 
 string  KIND     = "worm_patch";
-vector  STAND    = <-0.68, 0.0, 0.03>;   // where the sitter kneels: from the middle, height above the bottom. They face +X
+vector  STAND    = <-0.68, 0.0, 0.11>;   // where the sitter kneels: from the middle, height above the bottom. They face +X
 
 string  API_URL  = "https://osfishing.flamesfall.net/api/";
 string  SITE_URL = "https://osfishing.flamesfall.net/";

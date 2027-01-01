@@ -36,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2027.01.01.03";
+string  HUD_VERSION = "2027.01.01.04";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1811,6 +1811,7 @@ default {
         if (llGetObjectName() != hudName) llSetObjectName(hudName);
 
         llStopSound();   // a loop left on the prim by an older script
+        if (!llGetAttached()) state asleep;
         scanLinks();
         placeOnScreen();
         // A page left on the (now hidden) media face from before the reset
@@ -3430,5 +3431,22 @@ default {
             }
             return;
         }
+    }
+}
+
+// Lying on the ground, not worn: no requests, no listens, no pages. A copy
+// that talked to the server here would use the same pairing as the one being
+// worn, and put its request count out of step.
+state asleep {
+    on_rez(integer param) {
+        llResetScript();
+    }
+
+    attach(key id) {
+        if (id) llResetScript();
+    }
+
+    changed(integer change) {
+        if (change & CHANGED_OWNER) llResetScript();
     }
 }
