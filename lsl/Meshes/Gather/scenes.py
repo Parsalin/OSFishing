@@ -470,7 +470,9 @@ def seaweed_green(x, y):
 ALL = ['worm_patch', 'grasshopper_meadow', 'corn_basket', 'minnow_shallows', 'shrimp_trap', 'bread_picnic', 'cricket_log', 'leech_bog', 'glow_grubs', 'clay_bank', 'beehive', 'herb_patch', 'berry_bush', 'beach_pile']
 
 if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--')+1:]; name = a[1]; out = os.path.join(os.path.dirname(os.path.abspath(__file__)), name); os.makedirs(out+'/preview', exist_ok=True)
+    a = sys.argv[sys.argv.index('--')+1:]; name = a[1]; here = os.path.dirname(os.path.abspath(__file__))
+    out = os.path.join(here, '-' + name); out = out if os.path.isdir(out) else os.path.join(here, name)   # '-' = finished
+    os.makedirs(out+'/preview', exist_ok=True)
     start(a[0], out, 7); gr, solids, greens, o = globals()[name]()
     shots = o.pop('shots', [FRONT, PLAYER, CLOSE, EMPTY]); dark = o.pop('dark', False)
     objs = finish(name, gr, solids, greens, **o)

@@ -5,6 +5,8 @@ them all). Made of CC0 photo scans from polyhaven.com plus simple shapes, built
 by script in Blender 4.0. The built files stay on Matthew's PC, not in git.
 
 Each folder has `<scene>.dae`, its textures (all 1024 or smaller) and `preview/`.
+A `-` in front of the folder's name (`-worm_patch`) means that spot is finished in-world,
+so those sort to the top. A rebuild goes into that same folder.
 
 ## Pieces
 
