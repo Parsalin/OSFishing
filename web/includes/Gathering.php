@@ -10,6 +10,7 @@
  *          What is where leaves the server when it is dug up, or at the end.
  *   sweep  a net drawn through fish shadows (NetSweep.php).
  *   hush   creeping up on a cricket while it sings (Hush.php).
+ *   hat    a hat dropped where a grasshopper will land (HatTrick.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -24,6 +25,7 @@ require_once __DIR__ . '/Fridge.php';
 require_once __DIR__ . '/PushQueue.php';
 require_once __DIR__ . '/NetSweep.php';
 require_once __DIR__ . '/Hush.php';
+require_once __DIR__ . '/HatTrick.php';
 
 class Gathering
 {
@@ -45,7 +47,7 @@ class Gathering
     const SHARES = [[0.6, 40], [0.3, 20], [0.1, 10], [0.0, 5]];
 
     /**
-     * game: tiles (default), sweep or hush. digs: goes in a round (default DIGS).
+     * game: tiles (default), sweep, hush or hat. digs: goes in a round (default DIGS).
      * bait/main: how many of it are hidden. finds: part => % chance that one is hidden.
      * cost: energy per round. hints: what a place looks like, by what is in it
      * ('' = nothing), as weights. Never certain, but worth reading.
@@ -67,6 +69,11 @@ class Gathering
         'cricket_log' => [
             'name' => 'Cricket Log', 'game' => 'hush', 'digs' => 3, 'bait' => 'Crickets', 'cost' => 1,
             'finds' => ['herbs' => 22, 'wax' => 22],   // % chance that one lies beside the way, once a round
+        ],
+        'grasshopper_meadow' => [
+            'name' => 'Grasshopper Meadow', 'game' => 'hat', 'digs' => 3, 'bait' => 'Grasshoppers', 'cost' => 1, 'tool' => 'Hat',
+            'keep' => 'hat',              // they can ask for a copy of the tool to keep (the spot gives it)
+            'finds' => ['herbs' => 22, 'wax' => 22],   // % chance that one shows in the grass, once a round
         ],
     ];
 
@@ -206,7 +213,7 @@ class Gathering
         $s->execute([':p' => $pid, ':n' => $kind['bait']]);
         $bait = $s->fetch();
         return [
-            'here' => true, 'kind' => $spot['kind'], 'game' => $kind['game'] ?? 'tiles', 'digs' => $kind['digs'] ?? self::DIGS, 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'owner' => $spot['owner_name'],
+            'here' => true, 'kind' => $spot['kind'], 'game' => $kind['game'] ?? 'tiles', 'digs' => $kind['digs'] ?? self::DIGS, 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'keep' => $kind['keep'] ?? null, 'owner' => $spot['owner_name'],
             'bait' => $bait['name'], 'have' => (int)$bait['have'], 'fridge' => Fridge::note($bait['name'], (int)$bait['have']),
             'ready' => $ready, 'rounds_left' => $left,
             'low' => $ready && $b['energy'] < $b['max'] * self::SHARES[1][0],
@@ -236,7 +243,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -377,6 +384,53 @@ class Gathering
         return ['crept' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /** The hat dropped at a place, at a tick of the meadow's own clock. */
+    public static function hat(array $player, int $roundId, int $t, int $x, int $y): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'hat') json_error('There is nothing jumping here.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $t, $x, $y, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            self::requireRealTime($pdo, $round, $layout, $t * HatTrick::TICK, ($t + HatTrick::FALL) * HatTrick::TICK);
+            $d = HatTrick::drop($layout, $t, $x, $y);
+            if ($d === null) self::fail($pdo, 'The hat slipped. Try that again.', 409);
+
+            $got = []; $full = false;
+            foreach ($d['under'] as $h) {
+                if (!HatTrick::stays()) continue;
+                if (self::giveBait($pdo, $pid, $kind['bait']) === null) $full = true; else $got[] = $h;
+            }
+            $find = null; $part = '';
+            if ($d['find']) {
+                $find = Crafting::giveFoundPart($pdo, $pid, $layout['find']['part']);
+                if ($find === null) $full = true; else { $part = $layout['find']['part']; $layout['took'] = 1; }
+            }
+            $n = count($got);
+            $layout['drops'][] = ['t' => $t, 'x' => $x, 'y' => $y, 'got' => $got] + ($find !== null ? ['find' => 1] : []);
+            $layout['got'] += $n;
+            $layout['end'] = round(($t + HatTrick::FALL) * HatTrick::TICK, 2);
+            $left = (int)$round['digs_left'] - 1;
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => json_encode($layout), ':d' => $left, ':o' => $left > 0 ? 1 : 0, ':i' => $roundId]);
+            $round = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0] + $round;
+            return ['round' => $round, 'n' => $n, 'got' => $got, 'under' => count($d['under']), 'find' => $find, 'part' => $part, 'full' => $full, 'total' => $layout['got']];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['hat' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
+    /** They'd like a copy of the tool to keep. The spot hands it over; this only says they may. */
+    public static function keep(array $player): void {
+        $spot = self::requireHere((int)$player['id']);
+        if (empty(self::KINDS[$spot['kind']]['keep'])) json_error('There is nothing to keep here.');
+    }
+
     /** What the page says happened took real time: after the last go, never ahead of the server's clock (4 s of leeway). */
     private static function requireRealTime(\PDO $pdo, array $round, array $layout, float $from, float $until): void {
         if ($from < $layout['end'] - 0.1 || $until > (int)$round['age'] + 4) self::fail($pdo, 'That went wrong. Try it again.', 409);
@@ -425,6 +479,7 @@ class Gathering
         $base = ['id' => (int)$round['id'], 'digs_left' => (int)$round['digs_left'], 'open' => $open];
         $layout = json_decode($round['layout'], true);
         if (isset($layout['fish'])) return $base + NetSweep::shown($layout) + ['age' => (int)$round['age']];
+        if (isset($layout['hoppers'])) return $base + HatTrick::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {

@@ -767,6 +767,71 @@ def anim_cricket_peek():
             (4.5, anim_cricket_idle()[0][1])]
 
 
+# ── Grasshoppers: a low crouch, ready to pounce, a straw hat in the right hand ──
+FEET = 4.0           # where the feet stay, inches ahead of the seat
+
+
+def crouch(right, left=None, low=0.0, lpole=KNEE_POLE, rpole=(-0.9, 0.3, -0.5), **kw):
+    """low: 0 = half crouch, 1 = right down. Left foot ahead; the feet stay where they are.
+    left None: that hand rests above the knee."""
+    hip = kw["hip"][1]
+    rt, rk = 40 + 38 * low, 84 + 56 * low
+    T, S = (math.sqrt(_dot(OFFSET[j], OFFSET[j])) for j in ("lShin", "lFoot"))
+    drop = T * math.cos(math.radians(rt)) + S * math.cos(math.radians(rk - rt))      # as far down as the right foot
+    shin = 10 + 8 * low                                                                # the front one stands nearly upright
+    lt = math.degrees(math.acos((drop - S * math.cos(math.radians(shin))) / T))
+    lk = lt + shin
+    p = pose(BENT, lLeg=((11, -lt - hip, 3), lk), rLeg=((-9, -rt - hip, -3), rk), **{**kw, "hip_pos": (0, 0, 0)})
+    q = pose_quats(p)
+    w = world_pos(q, ground_hip(q, p))
+    p = pose(p, hip_pos=(kw.get("sway", 0), 0, FEET - (w["lFoot"][2] + w["rFoot"][2]) / 2))
+    if left is None:
+        w = world_pos(q, ground_hip(q, p))
+        left = tuple(a + 0.74 * (b - a) + c for a, b, c in zip(w["lThigh"], w["lShin"], (0.6, 3.2, 1.0)))
+    return reach(reach(p, "l", left, lpole), "r", right, rpole)
+
+
+READY = dict(hip=(0, 34, 0), abdomen=(0, 13, 0), chest=(0, 9, 0), neck=(0, -8, 0))
+HAT_AT = (-9.0, 31.0, 19.5)
+OVER = dict(hip=(0, 52, 0), abdomen=(0, 20, 0), chest=(0, 14, 0), neck=(0, -16, 0), low=1.0)
+
+
+def anim_hat_idle():
+    # Watching them jump: springy knees, the head goes from one to the next, the hat is ready. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, d = math.sin(a), math.cos(a), math.sin(2 * a)
+        return crouch((HAT_AT[0] + 1.2 * s, HAT_AT[1] + 0.7 * d, HAT_AT[2] + 0.8 * c), low=0.05 + 0.03 * d, sway=0.5 * s,
+                      **{**READY, "chest": (3 * s, 9 + 0.7 * d, 0), "head": (14 * s, -6 + 4 * c, 0)})
+    return wobble(BENT, 0, 8.0, 1.0, f)
+
+
+def anim_hat_drop():
+    # Up with the hat, then down on them: clapped on the grass at 0.7 s and held there with both hands.
+    start = anim_hat_idle()[0][1]
+    held = dict(right=(-5.5, 4.6, 21.5), left=(5.0, 5.0, 21.0), lpole=(0.9, 0.4, -0.4))
+    return [(0.0, start),
+            (0.35, crouch((-9.0, 37.0, 21.0), (10.0, 33.0, 13.5), **{**READY, "hip": (0, 24, 0), "head": (-2, 2, 0)})),
+            (0.72, crouch(held["right"], (8.0, 10.0, 22.0), lpole=(0.9, 0.4, -0.4), **{**OVER, "head": (0, -2, 0)})),
+            (1.0, crouch(**held, **{**OVER, "head": (3, 0, 0)})),
+            (1.5, crouch(**held, **{**OVER, "head": (-4, 1, 4)})),
+            (1.95, crouch(**held, **{**OVER, "head": (0, 2, 0)})),
+            (2.35, crouch((-8.0, 17.5, 21.0), (8.0, 17.0, 18.5), **{**OVER, "hip": (0, 40, 0), "low": 0.6, "head": (0, 2, 0)})),
+            (3.1, start)]
+
+
+def anim_hat_peek():
+    # Starts where the hat is held down: lift the brim, head to the side to look under, take it out, look at it.
+    under = {**OVER, "head": (-10, 6, 16)}
+    return [(0.0, anim_hat_drop()[5][1]),
+            (0.55, crouch((-9.0, 8.5, 21.5), (6.0, 5.0, 20.5), **under)),
+            (1.0, crouch((-9.5, 10.0, 21.5), (0.5, 5.5, 20.0), **under)),
+            (1.45, crouch((-9.5, 10.0, 21.5), (0.0, 5.5, 20.2), **under)),
+            (2.3, crouch((-11.0, 28.5, 12.0), (2.5, 35.0, 16.0), lpole=(0.6, -1.0, 0.0), low=0.3, **{**READY, "hip": (0, 18, 0), "head": (4, 10, 0)})),
+            (3.0, crouch((-11.0, 28.5, 12.0), (2.0, 36.0, 15.5), lpole=(0.6, -1.0, 0.0), low=0.28, **{**READY, "hip": (0, 17, 0), "head": (2, 12, -6)})),
+            (4.1, anim_hat_idle()[0][1])]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 
 ANIMS = {
@@ -795,6 +860,9 @@ ANIMS = {
     "cricket_idle":             (anim_cricket_idle, None),
     "cricket_cup":              (anim_cricket_cup, None),
     "cricket_peek":             (anim_cricket_peek, None),
+    "hat_idle":                 (anim_hat_idle, None),
+    "hat_drop":                 (anim_hat_drop, None),
+    "hat_peek":                 (anim_hat_peek, None),
 }
 
 # ── SL binary .anim (KeyframeMotion v1.0) ──────────────────────────────────
@@ -841,6 +909,9 @@ SETTINGS = {
     "cricket_idle":             (4, True,  0.0,  0.6, 0.5, HAND_RELAXED),
     "cricket_cup":              (5, False, 0.0,  0.2, 0.3, HAND_RELAXED),
     "cricket_peek":             (5, False, 0.0,  0.2, 0.5, HAND_RELAXED),
+    "hat_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "hat_drop":                 (5, False, 0.0,  0.2, 0.3, HAND_FIST),
+    "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 
 

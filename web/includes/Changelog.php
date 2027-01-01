@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-grasshopper-meadow', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Grasshoppers have a gathering spot of their own, with its own game. Take the straw hat and drop it where one is about to land. Each grasshopper has its own way of jumping, so watch for a moment first. If you like the hat, you can keep it.'],
         ['id' => '2027-01-01-cricket-log', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Crickets have a gathering spot of their own, with its own game. Kneel by an old log at dusk and creep closer while the cricket sings. When it goes quiet, keep still. There is no hurry, and it plays just as well without sound.'],
         ['id' => '2027-01-01-minnow-shallows', 'date' => '2027-01-01', 'type' => 'new',

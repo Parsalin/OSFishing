@@ -57,6 +57,8 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 `hush_film.py` films `cricket_log` for its game on the page (`web/public/img/gather/hush_*`). Its hand needs
 MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` (CC0) in `_assets/makehuman/`.
 
+`meadow_film.py` makes the grasshopper game's pictures (`hat_*`). `hand_hat` is the straw hat alone, to hold.
+
 `hand_trowel` is the trowel alone, to hold (`GatherTool.lsl`). `hand_net` is the minnow net,
 one piece with two faces (wood and hoop; mesh, alpha mode masked), hoop along -Y, handle along +Y.
 `page_art.py` draws the game page's pictures into `web/public/img/gather/`.

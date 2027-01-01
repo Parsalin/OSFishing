@@ -25,13 +25,18 @@
 //   animations: cricket_idle, cricket_cup, cricket_peek
 //   sounds:     leaf_rustle, cricket_caught, leaf_find, and cricket_song: the log
 //               sings by itself now and then, until someone sits down
+//               grasshoppers
+//   animations: hat_idle, hat_drop, hat_peek
+//   sounds:     hat_flop, hopper_caught, meadow_find, and hopper_leap while nobody is there
+//   object:     OSFishing Straw Hat
 //
 // CHANNEL -7710005 (shared with fishing spots, markets and prep tables):
 //   out: GATHER_OPEN|<spot id>|<sitter>   region-wide, for the sitter's HUD
 //        GATHER_CLOSE|<sitter>            they got up
 //   in:  GATHER_ACK                       from that HUD: "I've got it"
 //        GATHER_ACT|<result>|<part>       from that HUD: act it out.
-//                                         result: none, bait or find
+//                                         result: none, bait or find; or keep: give
+//                                         them a copy of the tool (a button on the page)
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -47,7 +52,8 @@ string  SND_ACT;
 string  SND_BAIT;
 string  SND_FIND;
 float   DIG_SEC;             // into ANIM_ACT, it comes up
-float   DIP_SEC  = 0.0;      // water only: into ANIM_ACT, the net goes in
+float   DIP_SEC  = 0.0;      // into ANIM_ACT, the net goes in or the hat comes down. 0 = at once
+integer WATER    = FALSE;    // a splash then, not a puff
 string  SND_ALONE = "";      // heard now and then while nobody sits here
 integer PEEK     = FALSE;    // ANIM_FIND also follows a catch, not just an extra find
 vector  DUST     = <0.30, 0.21, 0.14>;   // colour of what gets stirred up
@@ -59,8 +65,22 @@ setKind() {
         TOOL = "OSFishing Minnow Net";
         ANIM_IDLE = "net_idle";   ANIM_ACT = "net_sweep"; ANIM_FIND = "net_find";
         SND_ACT = "water_dip";    SND_BAIT = "water_fish"; SND_FIND = "water_glass";
+        WATER = TRUE;
         DIP_SEC = 0.9;
         DIG_SEC = 2.65;
+        return;
+    }
+    if (llGetInventoryType("hat_idle") == INVENTORY_ANIMATION) {
+        KIND = "grasshopper_meadow";
+        STAND = <-0.68, 0.0, 0.03>;
+        TOOL = "OSFishing Straw Hat";
+        ANIM_IDLE = "hat_idle";   ANIM_ACT = "hat_drop"; ANIM_FIND = "hat_peek";
+        SND_ACT = "hat_flop";     SND_BAIT = "hopper_caught"; SND_FIND = "meadow_find";
+        SND_ALONE = "hopper_leap";
+        PEEK = TRUE;
+        DUST = <0.62, 0.64, 0.28>;
+        DIP_SEC = 0.6;
+        DIG_SEC = 1.9;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -109,6 +129,7 @@ float   gDigAt   = 0.0;
 float   gDipAt   = 0.0;      // the net goes in then. 0 = it has
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
+float   gGiveAt  = 0.0;      // no other copy of the tool before then
 float   gSingAt  = 0.0;      // when SND_ALONE is next
 vector  gFace    = ZERO_VECTOR;   // and which way they face, in degrees
 vector  gFit     = ZERO_VECTOR;   // the sitter's own place, from STAND
@@ -299,6 +320,13 @@ checkSeat() {
     setTimer();
 }
 
+// A copy of the tool to keep, for the sitter only. Not twice for a double click.
+giveTool() {
+    if (llGetInventoryType(TOOL) != INVENTORY_OBJECT || gSitter == NULL_KEY || llGetTime() < gGiveAt) return;
+    gGiveAt = llGetTime() + 5.0;
+    llGiveInventory(gSitter, TOOL);
+}
+
 // Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
     if (gResult == "") {
@@ -314,11 +342,12 @@ act(string result, string part) {
     setTimer();
 }
 
-// The net goes in.
+// The net goes in, or the hat is down.
 dip() {
     gDipAt = 0.0;
     playSound(SND_ACT, 0.6);
-    ripple();
+    if (WATER) ripple();
+    else puff();
 }
 
 // It is up: show what was in it.
@@ -326,7 +355,7 @@ turnUp() {
     string r = gResult;
     gResult = "";
     if (DIP_SEC == 0.0) puff();
-    else if (gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
+    else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
         playSound(SND_BAIT, 0.6);
@@ -468,7 +497,8 @@ default {
         }
         else if (llSubStringIndex(msg, "GATHER_ACT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);
-            act(llList2String(p, 1), llList2String(p, 2));
+            if (llList2String(p, 1) == "keep") giveTool();
+            else act(llList2String(p, 1), llList2String(p, 2));
         }
         else if (llSubStringIndex(msg, "GATHER_FIT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);

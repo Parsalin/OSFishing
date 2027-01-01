@@ -128,6 +128,71 @@ def rocks(places, scale=(.1, .16), tint=(.95, .95, .9), sat=.9, tris=260, sink=.
 def grass(places, kinds='abc', scale=(.8, 1.2), tris=300):
     return ('grass_medium_02', scatter('grass_medium_02', ['grass_medium_02_'+c for c in kinds], places, scale, tris=tris))
 
+# ---------------------------------------------------------------- the straw hat
+def straw_skin():
+    """Plaited straw: eight sewn rounds of braid up, a strand pattern across. Tiles both ways."""
+    n = 1024; v, u = np.meshgrid((np.arange(n)+.5)/n*8, (np.arange(n)+.5)/n*16, indexing='ij'); row = v.astype(int); w = (v % 1)*2-1; rng = np.random.default_rng(5)
+    def plait(shift):
+        q = u+shift*(row % 2)*.5+np.where(w > 0, .5, 0)-np.abs(w)*.95; i = np.floor(q).astype(int) % 16; f = q % 1
+        tone = rng.normal(0, 1, (8, 2, 16))[row, (w > 0).astype(int), i]; side = np.minimum(f, 1-f); return f, tone, side
+    f, tone, side = plait(1); fib = np.sin((u*3.1+np.abs(w)*6.5)*9+tone*3)*.5+np.sin((u*7+np.abs(w)*15)*6)*.3
+    k = (.90+.085*tone+.045*fib)*(.36+.64*np.clip(side/.13, 0, 1)**.7)*(.82+.28*np.sin(np.pi*f))
+    edge = np.clip((1-np.abs(w))/.12, 0, 1)**.6; k *= (.42+.58*edge)*(1+.10*w)                                # each round lies over the next
+    dry = np.clip(tone-.9, 0, 1)[..., None]; col = np.array([.93, .80, .53])*(1-dry)+np.array([.86, .66, .36])*dry
+    return draw('straw', np.dstack([np.clip(k[..., None]*col, 0, 1), np.ones((n, n))]).astype(np.float32))
+
+def straw_hat(seg=56):
+    """An old fishing hat, front along +X: creased crown, wavy brim, a blue ribbon and a fly stuck in it."""
+    prof = [(.0, 1)]+[(k, 1) for k in (.25, .5, .7, .86)]+[(.95, .985), (1.0, .93), (1.03, .84), (1.06, .70), (1.09, .54), (1.12, .38), (1.145, .22), (1.165, .10), (1.20, .035), (1.27, .008)]; H_ = .118
+    brim = [.018, .034, .05, .066, .082, .098, .112]
+    def at(i, a, off=0):
+        ca, sa = math.cos(a), math.sin(a)
+        if i < len(prof):
+            k, h = prof[i]; k += off/.085; x, y, z = .086*k*ca, .068*k*sa, H_*h
+            top = max(0, min(1, (h-.5)/.45)); z -= .024*math.exp(-(y/.020)**2)*top*(1-.35*(x/.086)) - .007*top*x/.086             # the crease, lower at the front
+            pin = math.exp(-((abs(math.degrees(math.atan2(sa, ca)))-42)/17)**2)*max(0, 1-abs(h-.84)/.34); x -= .011*pin*ca; y -= .013*pin*sa   # two thumb dents
+        else:
+            d = brim[i-len(prof)]; r = (d/.112); x, y = (.109+d)*ca, (.0864+d)*sa
+            z = .0005+.010*r*r*abs(sa)**2*1.9 - .017*r*r*abs(ca)**1.5 + r**2*(.0055*math.sin(3*a+.6)+.003*math.sin(5*a+2))           # sides up, front and back down
+        return Vector((x, y, z))
+    rows = len(prof)+len(brim); V, F, U, s, dist = [], [], [], seg+1, 0
+    for i in range(rows):
+        if i: dist += (at(i, .7)-at(i-1, .7)).length
+        for j in range(s): a = 2*math.pi*j/seg; V.append(at(i, a)); U.append((j/seg*9, -dist/.066))
+    for i in range(rows-1):
+        for j in range(seg): F.append((i*s+j, (i+1)*s+j, (i+1)*s+j+1, i*s+j+1))
+    straw = mat_uv(straw_skin().filepath_raw, (1, .93, .78), 1.05, 1.0); straw['rough'] = .62
+    hat = new_obj('hat', V, F, U, straw, solid=False); b = bmesh.new(); b.from_mesh(hat.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); b.to_mesh(hat.data); b.free(); hat.data.polygons.foreach_set('use_smooth', [True]*len(hat.data.polygons)); m = hat.modifiers.new('t', 'SOLIDIFY'); m.thickness = .0034; m.offset = -1; apply(hat)
+    rim = tube([at(rows-1, 2*math.pi*j/seg) for j in range(seg+1)], .0034, 6, straw, cap=False)
+    for l in rim.data.uv_layers[0].data: l.uv = (l.uv[1]*11, l.uv[0]*.25+.1)
+    out = [hat, rim]; blue = mat_noise((.028, .070, .155), (.042, .100, .205), 300, 0, None, 1, (2, 700)); blue['rough'] = .7
+    def side(h, a, off):                                                                                       # a place on the crown's wall
+        i = next(k for k in range(5, len(prof)-1) if prof[k+1][1] <= h); f = (prof[i][1]-h)/(prof[i][1]-prof[i+1][1]); return at(i, a, off).lerp(at(i+1, a, off), f)
+    hs = [.065, .09, .17, .25, .30, .31]; of = [-.001, .0022, .0026, .0026, .0022, -.001]; V, F, U = [], [], []
+    for i, h in enumerate(hs):
+        for j in range(s): a = 2*math.pi*j/seg; V.append(side(h+.006*math.sin(2*a+1), a, of[i])); U.append((j/seg, h*.1))
+    for i in range(len(hs)-1):
+        for j in range(seg): F.append((i*s+j, i*s+j+1, (i+1)*s+j+1, (i+1)*s+j))
+    out.append(new_obj('ribbon', V, F, U, blue))
+    def strip(pts, w, mat):                                                                                    # lies on the wall: points (angle, height, away)
+        P = [side(h, math.radians(a), o) for a, h, o in pts]; return leaf(P, w, mat, 0, Vector((0, 0, 1)))
+    b = 104
+    for sgn in (-1, 1): out.append(strip([(b, .18, .004), (b+sgn*8, .21, .012), (b+sgn*19, .19, .013), (b+sgn*25, .18, .006), (b+sgn*17, .165, .0045), (b, .175, .004)], [.005, .010, .012, .011, .010, .005], blue))
+    out.append(strip([(b-4.5, .18, .005), (b-3, .18, .010), (b+3, .18, .010), (b+4.5, .18, .005)], .0085, blue))
+    for a1, h1 in ((b-15, .075), (b+13, .07)): out.append(strip([(b, .16, .005), (b+(a1-b)*.6, .115, .006), (a1, h1, .007)], [.005, .0075, .0085], blue))
+    fa = math.radians(-52); p = side(.2, fa, .006); n_ = Vector((math.cos(fa), math.sin(fa), 0)).normalized(); tn = Vector((0, 0, 1)).cross(n_)    # the fly
+    steel = mat_noise((.30, .30, .32), (.55, .55, .58), 60); steel['rough'] = .25; red = mat_noise((.42, .035, .02), (.62, .07, .035), 400)
+    q = lambda x, z, o=0: p+tn*x+Vector((0, 0, z))+n_*o
+    out.append(tube([q(.016, .004), q(0, .003), q(-.012, .001), q(-.017, -.004), q(-.013, -.009), q(-.007, -.008)], .0007, 5, steel)); out.append(tube([q(.013, .0036), q(.004, .0033), q(-.006, .002)], [.0011, .0024, .0013], 7, red))
+    for k, (ang, ln, c1, c2) in enumerate([(62, .052, (.36, .19, .07), (.62, .40, .19)), (84, .045, (.55, .52, .46), (.78, .75, .68)), (40, .038, (.05, .16, .20), (.09, .30, .34))]):
+        A = math.radians(ang); d = -tn*math.cos(A)+Vector((0, 0, 1))*math.sin(A); P = [q(.012, .004, .002+.0012*k)+d*ln*t+n_*(.010*t*t) for t in (0, .15, .35, .6, .82, 1)]
+        out.append(leaf(P, [.0006, .0036, .0052, .0050, .0032, .0004], mat_noise(c1, c2, 240), .25, d.cross(n_)))
+    return out
+
+def hand_hat():
+    """The straw hat on its own, to hold: crown up, front along +X."""
+    return None, {'Tool': [join(straw_hat())]}, {}, {'sizes': {'Tool': 1024}}
+
 # ---------------------------------------------------------------- bait spots
 def grasshopper_meadow():
     kit.TINT['grass_medium_02'] = (.82, .95, .62)
@@ -136,7 +201,8 @@ def grasshopper_meadow():
     plants = [grass(ring(12, .2, .48, -125, 125), 'e', (.9, 1.3), 420), grass(ring(12, .45, .72), 'cd', (.9, 1.25), 300),
               ('flower_ursinia', scatter('flower_ursinia', ['flower_ursinia_d_LOD0', 'flower_ursinia_c_LOD0'], ring(5, .25, .55, -100, 130), (1.1, 1.5), tris=700)),
               ('flower_empodium', scatter('flower_empodium', ['flower_empodium_d_LOD0', 'flower_empodium_e_LOD0', 'flower_empodium_c_LOD0'], ring(6, .25, .6, -110, 150), (1.1, 1.5), tris=300))]
-    return gr, {'Base': base, 'Find_Beeswax': honeycomb(.1, -.12, rot=(0, 0, 25))}, {'Plants': merge(plants), 'Find_Herbs': herb_bunch(-.12, .1)}, {}
+    hat = put(join(straw_hat()), -.06, -.43, rot=(-9, 7, 118), sink=.014)
+    return gr, {'Base': base, 'Tool': [hat], 'Find_Beeswax': honeycomb(.1, -.12, rot=(0, 0, 25))}, {'Plants': merge(plants), 'Find_Herbs': herb_bunch(-.12, .1)}, {'sizes': {'Base': 1024, 'Tool': 1024}}
 
 def merge(sets):
     d = {}

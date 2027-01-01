@@ -88,6 +88,9 @@ animation that's missing.
 | `net_find` | GatherSpot (minnows) | 5 | no | Takes something from the net with the left hand, straightens up and holds it to the light (over `net_idle`) |
 | `cricket_idle` | GatherSpot (crickets) | 4 | yes | Kneeling low, both bare hands over the leaves, listening to one side and the other |
 | `cricket_cup` | GatherSpot (crickets) | 5 | no | Creeps in, waits, closes both hands together at 1.75 s (over `cricket_idle`) |
+| `hat_idle` | GatherSpot (grasshoppers) | 4 | yes | Springy half crouch, left foot ahead, a straw hat level in the right hand, looking from one to the next |
+| `hat_drop` | GatherSpot (grasshoppers) | 5 | no | Winds up and pounces: the hat is flat on the grass at 0.72 s, held with both hands to 1.95 s (over `hat_idle`) |
+| `hat_peek` | GatherSpot (grasshoppers) | 5 | no | Starts where the hat is held: lifts the brim, looks under, takes something out and looks at it (over `hat_idle`) |
 | `cricket_peek` | GatherSpot (crickets) | 5 | no | Starts where the cup closes: sits back and peeks in between the thumbs (over `cricket_idle`) |
 
 `fishing_wait` and the fight poses share priority 4, so the HUD stops

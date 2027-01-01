@@ -147,6 +147,27 @@ count on the HUD, standing up puts the tool away.
   removes itself. Film it at two pictures a second.
 - A find looks purple for half a second the first time (its texture loading).
 
+## Grasshoppers, "Hat Trick" (built 2027-01-01)
+
+- Three drops of a straw hat on three grasshoppers, each with its own way of
+  jumping (even hops, zigzag, long waits and far leaps). One that sits alert
+  springs off when the hat comes; one just landing doesn't, so you aim ahead.
+  That is guessing, not reflexes: a HUD 0.3 s late catches just as many.
+- The result is told when the hat is lifted, not when it lands. It twitches if
+  something is under it. A find shows in the grass in 44% of rounds.
+- Rules: `web/includes/HatTrick.php`. Meadow and hat: `web/public/hud/hat.js`.
+  The whole dance is sent, since the page shows it; each drop is sent with its
+  tick and replayed with all earlier drops in it.
+- Pictures: `lsl/Meshes/Gather/meadow_film.py`, one camera for everything. The
+  grass clumps are pieces of their own, so they sway and part.
+- Measured over 8,400 drops, page against server, 0 disagree: aiming ahead about
+  2 a round in 17 s, clicking on sitting ones 0.5, blind 0.2.
+- **Keep the hat** (`'keep'` in `KINDS`, `web_gather_keep`): the spot gives the
+  sitter a copy of its tool (`GATHER_ACT|keep|`). Any kind can offer it. The tool
+  must be copy and transfer for the next owner.
+- The hat is `hand_hat`; its grip was worked out so it lies flat at 0.72 s of
+  `hat_drop`. A held thing turns around its box's middle, so add that to the sum.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

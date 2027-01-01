@@ -389,6 +389,48 @@ def leaf_find(rng):
     return out
 
 
+def whirr(dst, rng, at, sec, gain):
+    """A grasshopper takes off: a dry flick, then paper wings."""
+    mix(dst, shape(bandpass(noise(.03, rng), 3400, 1.4), decay(.005, .0004)), at, gain * 1.3)
+    w = bandpass(noise(sec, rng), 2300, 1.5); f = rng.uniform(40, 50)
+    mix(dst, [v * max(0, math.sin(TAU * f * i / SR)) ** 2 * math.sin(math.pi * min(1, i / SR / sec)) ** .7 for i, v in enumerate(w)], at + .02, gain)
+    mix(dst, shape(bandpass(noise(.05, rng), 1300, 1.0), decay(.009, .001)), at + sec + .03, gain * .5)     # down in the grass
+
+def hopper_leap(rng):
+    """Two or three grasshoppers about in the grass, at their own pace."""
+    out = silence(3.6)
+    for at, sec, g in ((.05, .5, .8), (1.25, .38, .5), (2.1, .75, 1)): whirr(out, rng, at, sec, g)
+    return out
+
+def hat_flop(rng):
+    """A straw hat comes down flat on dry grass: a breath of air, a soft clap, a crackle of straw."""
+    out = silence(1.1)
+    mix(out, shape(bandpass(noise(.3, rng), lambda t: 500 + 900 * t, .8), hump(.13, .06, .03)), 0, .35)
+    mix(out, shape(bandpass(noise(.3, rng), 210, .9), hump(.02, .01, .07)), .13, 1.5)
+    mix(out, shape(bandpass(noise(.2, rng), 1100, .7), hump(.01, .006, .04)), .135, .7)
+    for _ in range(40):
+        mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1800, 5200), 1.8), decay(rng.uniform(.0015, .005), .0004)), .14 + rng.expovariate(7), rng.uniform(.06, .35))
+    return out
+
+def hopper_caught(rng):
+    """Something drums against the inside of a straw hat, and one soft note."""
+    out = silence(1.2)
+    for a, n, d in ((.02, 6, .035), (.38, 4, .045)):
+        for k in range(n):
+            mix(out, shape(bandpass(noise(.05, rng), rng.uniform(380, 720), 2.2), decay(.010, .001)), a + k * d, rng.uniform(.5, .9))
+            mix(out, shape(bandpass(noise(.02, rng), 3000, 1.5), decay(.003, .0004)), a + k * d, .18)
+    mix(out, ring([(622.3, .5, .15), (1244.5, .13, .07)], .6), .15, .55)
+    return out
+
+def meadow_find(rng):
+    """Something good in the grass: a rustle, then soft notes going up."""
+    out = silence(1.6)
+    mix(out, shape(bandpass(noise(.35, rng), 2600, .8), hump(.1, .05, .09)), 0, .22)
+    for k, f in enumerate((554.4, 698.5, 830.6)):
+        mix(out, ring([(f, .6, .34), (f * 2, .16, .18), (f * 3.01, .05, .08)], 1.1), .18 + .13 * k, .8)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -419,6 +461,11 @@ SOUNDS = {
     "leaf_rustle":      (leaf_rustle,      0.45, False),
     "cricket_caught":   (cricket_caught,   0.45, False),
     "leaf_find":        (leaf_find,        0.5, False),
+    # GatherSpot, grasshoppers
+    "hopper_leap":      (hopper_leap,      0.35, False),
+    "hat_flop":         (hat_flop,         0.5, False),
+    "hopper_caught":    (hopper_caught,    0.45, False),
+    "meadow_find":      (meadow_find,      0.5, False),
 }
 
 

@@ -6,6 +6,8 @@
 // get up. Attached temporarily: it never lands in anyone's inventory.
 //
 // The object must be copy and transfer, or it can't be handed over.
+// A copy someone keeps (the spot's "keep") never gets a channel, so there this
+// script does nothing: it is simply a hat. Give it modify too, so it can be fitted.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -27,6 +29,11 @@ vector   gMove = ZERO_VECTOR;
 vector   gTurn = ZERO_VECTOR;   // degrees
 
 useGrip() {
+    if (llSubStringIndex(llGetObjectName(), "Hat") != -1) {   // by the brim, level, the crown up
+        HOLD_POS = <0.055, -0.067, 0.149>;
+        HOLD_ROT = <-23.2, -61.4, -70.9>;
+        return;
+    }
     if (llSubStringIndex(llGetObjectName(), "Net") == -1) return;
     HOLD_POS = <0.040, -0.198, -0.067>;
     HOLD_ROT = <0.0, 30.0, 20.0>;

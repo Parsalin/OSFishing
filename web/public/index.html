@@ -2279,10 +2279,41 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
+}
+// Grasshoppers. The result is told when the hat is lifted, not before.
+async function gatherHat(t, x, y) {
+  const r = await api('web_gather_hat', { round_id: state.gatherRound.id, t, x, y });
+  if (!r.success) { showToast(r.error || 'That did not work', true); loadGather(); return null; }
+  const c = r.hat, bait = r.view.bait;
+  return { got: c.got, find: c.find ? 1 : 0, tell(scared) {
+    state.gather = r.view; state.gatherRound = r.view.round; state.gatherDug = { ...c, scared };
+    if (c.n) state.gatherGot[bait] = (state.gatherGot[bait] || 0) + c.n;
+    if (c.find) state.gatherGot[c.find] = (state.gatherGot[c.find] || 0) + 1;
+    render();
+  } };
+}
+async function gatherKeep(b) {
+  b.disabled = true; setTimeout(() => { b.disabled = false; }, 6000);
+  const r = await api('web_gather_keep');
+  showToast(r.success ? 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.' : r.error || 'That did not work', !r.success);
+}
+function hatLine(round) {
+  const d = state.gatherDug, got = gatherGotLine();
+  if (!d) return ['Click where one is about to land.', h('small',null,'Each has its own way of jumping. Watch them for a moment first.')];
+  const what = d.n > 1 ? 'Two under one hat!' : d.n ? 'Got one!' : d.under ? (d.full ? 'You caught it, but you can\'t carry any more.' : 'It was under there, but it shot out past your hand.') : d.find ? `You found ${d.find}!` : 'Nothing under it.';
+  const tip = d.find && (d.n || d.under) ? `And you found ${d.find}.` : !d.n && !d.find && !d.under ? (d.scared ? 'They see the hat coming when they sit still. Aim for where one comes down.' : 'Look which way one leans, then aim ahead of it.') : '';
+  const extra = d.extra.join(' ');
+  if (!round.open) return [got ? `You came home with ${got}.` : 'They were too quick this time.', h('small',null, [what, extra].filter(Boolean).join(' '))];
+  return [what, h('small',null, [tip, extra].filter(Boolean).join(' ') || 'The hat is in your hand again.')];
+}
+function hatBed(round) {
+  if (!window.HatMeadow) return craftNote('The meadow did not load. Close this and open it again.');
+  HatMeadow.show(round, gatherHat, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
+  return h('div',{class:'ga-bed sw'}, HatMeadow.el);
 }
 // Crickets
 async function gatherCreep(from, moves, pick) {
@@ -2341,6 +2372,7 @@ function sweepLine(round) {
 function gatherLine(g, round) {
   if (g.game === 'sweep') return sweepLine(round);
   if (g.game === 'hush') return hushLine(round);
+  if (g.game === 'hat') return hatLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
@@ -2386,6 +2418,7 @@ const GAME_WORDS = {
   tiles: { how:'Look for signs in the soil, then dig.', where:'in the ground', start:'Start digging', again:'Dig again', go:'digs' },
   sweep: { how:'Draw the net through the shadows, not too fast.', where:'in the shallows', start:'Take the net', again:'Again', go:'sweeps' },
   hush:  { how:'Follow the singing. When it stops, keep still.', where:'singing', start:'Start listening', again:'Again', go:'crickets' },
+  hat:   { how:'Drop your hat where one is about to land.', where:'jumping', start:'Take the hat', again:'Again', go:'drops of the hat' },
 };
 function renderGather() {
   const g = state.gather;
@@ -2397,7 +2430,8 @@ function renderGather() {
       h('div',null,'Put on your HUD and sit down at a spot in-world. It opens here, and you gather by hand.'))));
   if (state.fitOpen) return h('div',{class:'fade-in'}, head, renderFit(g));
   const fit = h('button',{class:'link',onClick:()=>fitOpen(true)},'Adjust');
-  const round = state.gatherRound, open = round && round.open, words = GAME_WORDS[g.game];
+  const keep = g.keep ? h('button',{class:'link',onClick:e=>gatherKeep(e.currentTarget)},`Keep the ${g.keep}`) : null;
+  const round = state.gatherRound, open = round && round.open, words = GAME_WORDS[g.game], view = GAME_JS[g.game] && window[GAME_JS[g.game][0]];
   const more = g.ready && g.rounds_left > 0;
   const left = h('div',{class:'cr-note'}, g.ready ? (g.rounds_left === 1 ? '1 round left today' : `${g.rounds_left} rounds left today`) : '');
   if (!round) return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
@@ -2407,14 +2441,14 @@ function renderGather() {
         : g.ready ? 'You have gathered all you can here. It is ready for you again tomorrow.'
         : `There is nothing ${words.where} right now. Fishing nearby gives the gathering spots time to recover.`),
       more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, words.start) : null,
-      more ? left : null, fit)));
+      more ? left : null, h('div',{style:{display:'flex',gap:'22px'}}, fit, keep))));
   const dug = state.gatherDug ? state.gatherDug.place : -1;
   const f = g.fridge;
   return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-top'},
       h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
-      fit, g.game === 'hush' && window.HushLog ? h('button',{class:'link',onClick:()=>{ HushLog.sound(!HushLog.sound()); render(); }}, HushLog.sound() ? 'Sound on' : 'Sound off') : null, left),
-    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+      fit, open && view && view.sound ? h('button',{class:'link',onClick:()=>{ view.sound(!view.sound()); render(); }}, view.sound() ? 'Sound on' : 'Sound off') : null, open ? null : keep, left),
+    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),
