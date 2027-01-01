@@ -1122,10 +1122,11 @@ def anim_roll_eat():
     # Standing or anything else: only the right arm and the head. Up, one bite at 0.75 s, and down.
     def at(x, y, z, head, along):
         return points(reach(pose(STAND, head=head, neck=(0, 3, 0)), "r", (x, y, z), (-0.8, -0.8, 0.0)), "r", along)
-    over = (0.80, 0.42, -0.42)
+    # A broad body holds it 3 in further out (body_check.py), so the hand aims past the middle and the head turns to it
+    over = (0.72, 0.40, -0.57)
     down = at(-9.5, 45.0, 10.0, (0, 2, 0), (0.25, 0.75, 0.60))
-    return [(0.0, down), (0.55, at(-5.4, MOUTH[1] - 2.0, MOUTH[2] + 3.4, (-3, 7, 0), over)), (0.75, at(-4.6, MOUTH[1] - 1.5, MOUTH[2] + 2.3, (-3, 12, 0), over)),
-            (1.0, at(-6.2, MOUTH[1] - 3.2, MOUTH[2] + 4.0, (-1, 5, 0), over)), (1.9, down)]
+    return [(0.0, down), (0.55, at(-2.6, MOUTH[1] - 1.1, MOUTH[2] + 1.6, (-3, 7, -14), over)), (0.75, at(-0.9, MOUTH[1] - 0.7, MOUTH[2] + 0.3, (-3, 12, -19), over)),
+            (1.0, at(-3.4, MOUTH[1] - 2.8, MOUTH[2] + 2.6, (-1, 5, -9), over)), (1.9, down)]
 
 
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
