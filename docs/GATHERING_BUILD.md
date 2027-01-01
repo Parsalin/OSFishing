@@ -140,6 +140,12 @@ count on the HUD, standing up puts the tool away.
 - The log sings by itself now and then while nobody sits there, never while
   someone plays (it would mislead them).
 - Find pieces: `Find_Beeswax` (the part is `wax`, the script maps it), `Find_Herbs`.
+- In-world: the root was right, faces as expected (log 0 none, ground 1 blend),
+  and the seat fitted first time because its height was measured in the `.dae`.
+- To see the movements without playing: a small script in another object of the
+  sitter's says `GATHER_ACT|bait|` and `GATHER_ACT|find|wax` on -7710005, then
+  removes itself. Film it at two pictures a second.
+- A find looks purple for half a second the first time (its texture loading).
 
 ## For the next kind
 
