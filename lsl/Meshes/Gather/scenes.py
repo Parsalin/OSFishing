@@ -1,0 +1,400 @@
+"""The gathering spots. Run one (from this folder):
+  blender -b -P scenes.py -- <assets folder> <scene name> [draft]
+Writes <scene>/<scene>.dae, its textures and preview pictures.
+"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit import *
+import kit
+R = random.uniform
+
+def ring(n, r0, r1, a0=0, a1=360, cx=0, cy=0):
+    """n random places between two distances round the scene's middle."""
+    for i in range(n):
+        a = math.radians(a0+(a1-a0)*(i+R(.15, .85))/n); d = R(r0, r1); yield cx+d*math.cos(a), cy+d*.85*math.sin(a), math.degrees(a)
+
+def scatter(aid, names, places, scale=(.8, 1.1), sink=.008, tilt=6, tris=None):
+    return [put(asset(aid, random.choice(names), tris), x, y, rot=(R(-tilt, tilt), R(-tilt, tilt), R(0, 360)), scale=R(*scale), sink=sink)
+            for x, y, _ in places]
+
+def clods(n, mat, r0, r1, size=(.005, .018), cx=0, cy=0):
+    return [put(lump((s, s*R(.8, 1.2), s*R(.55, .8)), .75, 1 if s < .016 else 2, mat, 3.5), x, y, rot=(0, 0, R(0, 360)), sink=s*.3)
+            for x, y, _ in ring(n, r0, r1, cx=cx, cy=cy) for s in [R(*size)]]
+
+def stones(n, r0, r1, scale=(.5, .9), tint=(.9, .88, .84), a0=0, a1=360):
+    return [put(asset('rock_moss_set_02', 'rock_moss_set_02_rock'+random.choice(['07', '08', '09', '10', '11', '12', '13']), 110, tint, .5, 1.1), x, y, rot=(R(-20, 20), R(-20, 20), R(0, 360)), scale=(k, k, k*.75), sink=.012)
+            for x, y, _ in ring(n, r0, r1, a0, a1) for k in [.055*R(*scale)]]
+
+def surf(x, y, objs):
+    """Height of the top of these objects, or of the ground."""
+    best = kit.ground_z(x, y)
+    for o in objs:
+        h, loc, _, _ = o.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))
+        if h: best = max(best, loc.z)
+    return best
+
+def clay_chunk(x, y, size, mat, z=None):
+    """A torn handful: flat cuts and ridges, not a pebble."""
+    o = lump((size, size*.82, size*.6), .5, 3, mat, 3.4)
+    for _ in range(4):                                       # slice marks from fingers or a blade
+        n = Vector((R(-1, 1), R(-1, 1), R(-.1, 1))).normalized(); d = size*R(.42, .6)
+        for v in o.data.vertices:
+            e = v.co.dot(n)-d
+            if e > 0: v.co -= n*e*.92
+    return put(o, x, y, z, rot=(0, 0, R(0, 360)), sink=size*.15 if z is None else 0)
+
+def clay_lump(x, y, s=1):
+    m = mat_box('clay_plaster', .28, (1, .88, .80), .62, .92)
+    return [clay_chunk(x, y, .052*s, m), clay_chunk(x+.068*s, y+.03*s, .032*s, m), clay_chunk(x+.02*s, y-.06*s, .024*s, m)]
+
+def worm_patch():
+    def h(x, y):
+        z = bump(x, y, .05, 0, .75, .1) - bump(x, y, 0, 0, .17, .075) + bump(x, y, .24, .2, .2, .06) + bump(x, y, .27, -.16, .2, .05) + bump(x, y, .0, .34, .17, .03)
+        return z + .016*fbm(x, y, 7, 5)
+    gr = ground('farm_soil', h, .8, tex2='mud_forest', mask=lambda x, y: min(1, max(0, 1.6-math.hypot(x, y)/.24)), relief=.03, tint=(.8, .74, .68), sat=.85)
+    soil = mat_box('farm_soil', .35, (.72, .64, .57), .85); dark = mat_box('mud_forest', .5)
+    base = clods(75, soil, .17, .4) + clods(45, dark, .05, .24, (.004, .013)) + clods(9, soil, .2, .36, (.02, .03)) + stones(6, .5, .68)
+    base.append(put(asset('trowel_01', tris=1200), .17, -.17, rot=(58, 6, -50), sink=.075))
+    base.append(put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 300), .32, .5, rot=(0, 0, 75), scale=.5, sink=.02))
+    worm = mat_noise((.235, .088, .066), (.36, .155, .12), 60, 22, (.16, .055, .042)); bait = []
+    for x, y, a, n in [(-.05, .05, 20, .13), (.05, -.04, 100, .12), (-.07, -.06, 200, .1), (.05, .09, 320, .11), (0, 0, 150, .12), (.13, .03, 60, .09)]:
+        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); p = Vector((x, y, 0)); pts = []
+        for i in range(6): q = p + d*n*(i/5-.5) + s*R(-.022, .022); q.z = kit.ground_z(q.x, q.y)+.009; pts.append(q)
+        pts[0].z -= .025; pts = spline(pts, 22)                                    # one end still in the soil
+        bait.append(tube(pts, [.005*(1-.55*abs(2*i/21-1)**4)*(1.18 if 5 <= i <= 7 else 1) for i in range(22)], 7, worm))
+    plants = [('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abde'], ring(9, .42, .66), (1.3, 2), tris=340)),
+              ('dandelion_01', scatter('dandelion_01', ['dandelion_01_c_LOD0', 'dandelion_01_e_LOD0'], [(.55, .36, 0), (-.25, -.55, 0), (.6, -.3, 0)], (.9, 1.2), tris=700)),
+              ('grass_medium_02', scatter('grass_medium_02', ['grass_medium_02_a', 'grass_medium_02_b'], ring(9, .58, .72), (.7, 1.1), tris=300))]
+    return gr, {'Base': base, 'Item': bait, 'Find_Clay': clay_lump(.2, .13)}, {'Plants': plants}, {}
+
+# ---------------------------------------------------------------- things several scenes share
+def honeycomb(x, y, rows=5, cols=8, size=.011, rot=(0, 0, 0), z=None, sink=0, seed=1):
+    """A torn piece of comb with real cells."""
+    wax = mat_noise((.50, .25, .04), (.72, .42, .10), 45); honey = mat_noise((.42, .13, .006), (.62, .25, .012), 25); V, F, MI = [], [], []; h = size*1.5
+    for j in range(rows):
+        for i in range(cols):
+            cx, cy = (i+.5*(j % 2)-cols/2)*size*1.732, (j-rows/2)*size*1.5
+            if math.hypot(cx/(cols*size*.9), cy/(rows*size*.85)) + .22*noise.noise(Vector((cx*40+seed, cy*40, seed))) > 1: continue
+            b = len(V)
+            for r, z_ in ((1, 0), (1, h), (.8, h), (.76, h*(.72 if noise.noise(Vector((cx*30, cy*30, seed+4))) > -.25 else .2))):
+                for k in range(6): a = math.radians(60*k+30); V.append((cx+r*size*math.cos(a), cy+r*size*math.sin(a), z_+.002*noise.noise(Vector((cx*60, cy*60, 0)))))
+            for l in range(3):
+                for k in range(6): q = (k+1) % 6; F.append((b+l*6+k, b+l*6+q, b+l*6+6+q, b+l*6+6+k)); MI.append(0)
+            F.append(tuple(b+18+k for k in range(6))); MI.append(1); F.append(tuple(b+5-k for k in range(6))); MI.append(0)
+    o = new_obj('comb', V, F, mat=wax, smooth=False, solid=False); o.data.materials.append(honey)
+    for p, m in zip(o.data.polygons, MI): p.material_index = m
+    return [put(o, x, y, z, rot, sink=sink)]
+
+def berries(x, y, n=12, spread=.035, r=.0085, z=None):
+    m = mat_noise((.42, .012, .02), (.66, .04, .035), 50); out = []
+    for i in range(n):
+        a = R(0, 6.28); d = spread*math.sqrt(i/n); px, py = x+d*math.cos(a), y+d*math.sin(a); s = r*R(.85, 1.1)
+        out.append(put(lump((s, s, s*.95), .05, 2 if n < 15 else 1, m), px, py, None if z is None else z+(.011 if i < n/3 else 0)+s, sink=.001 if i >= n/3 else -.011))
+    return out
+
+def herb_bunch(x, y, rot=30):
+    """Cut stems lying together, tied with string."""
+    g = [put(asset('shrub_03', 'shrub_03_'+c, 420), x+R(-.012, .012), y+R(-.012, .012), rot=(84+R(-5, 5), R(-15, 15), rot+R(-12, 12)), scale=.75, sink=.01) for c in 'cdc']
+    return [('shrub_03', g)]
+
+def strand(x, y, a, n=.3, w=.006, mat=None):
+    """One limp, crinkled ribbon of weed."""
+    d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
+    for i in range(7): q = Vector((x, y, 0))+d*n*(i/6-.5)+s*R(-.035, .035); q.z = kit.ground_z(q.x, q.y)+.004+R(0, .016); pts.append(q)
+    pts = [p+s*.004*math.sin(i*2.1+x*90)+Vector((0, 0, .003*math.sin(i*1.7+y*70))) for i, p in enumerate(spline(pts, 20))]
+    return leaf(pts, [w*(.35+.75*math.sin(math.pi*(i+.8)/20.6))*R(.65, 1.25) for i in range(20)], mat, .5)
+
+def seaweed(x, y, n=14, spread=.1, long=.28, cols=((.022, .026, .007), (.075, .07, .018))):
+    m = mat_noise(*cols, 45); a = R(-30, 30)
+    return [strand(x+random.gauss(0, spread*.5), y+random.gauss(0, spread*.4), a+random.gauss(0, 30), long*R(.5, 1.2), R(.0035, .0075), m) for _ in range(n)]
+
+def blades(x, y, n, h, mat, w=.011, lean=.3, spread=.07):
+    """Reeds and maize leaves: long blades curving out from one foot."""
+    out = []
+    for _ in range(n):
+        a = R(0, 6.28); l = h*R(.65, 1.05); k = lean*R(.3, 1.2)*l; fx, fy = x+R(-spread, spread), y+R(-spread, spread); z = kit.ground_z(fx, fy)-.02
+        pts = [(fx+k*t*t*math.cos(a), fy+k*t*t*math.sin(a), z+l*(t-.18*t**3)) for t in [i/8 for i in range(9)]]
+        out.append(leaf(pts, [w*(1-(i/8)**2.5*.95) for i in range(9)], mat, .3))
+    return out
+
+def rocks(places, scale=(.1, .16), tint=(.95, .95, .9), sat=.9, tris=260, sink=.04, squash=.75):
+    return [put(asset('rock_moss_set_02', 'rock_moss_set_02_rock'+random.choice(['07', '08', '09', '10', '12']), tris, tint, sat), x, y, rot=(R(-12, 12), R(-12, 12), R(0, 360)), scale=(s, s, s*squash), sink=sink)
+            for x, y, _ in places for s in [R(*scale)]]
+
+def grass(places, kinds='abc', scale=(.8, 1.2), tris=300):
+    return ('grass_medium_02', scatter('grass_medium_02', ['grass_medium_02_'+c for c in kinds], places, scale, tris=tris))
+
+# ---------------------------------------------------------------- bait spots
+def grasshopper_meadow():
+    kit.TINT['grass_medium_02'] = (.82, .95, .62)
+    gr = ground('sparse_grass', lambda x, y: .05*bump(x, y, 0, 0, .7, 1)+.015*fbm(x, y, 5, 2), .8, gain=1.7, tint=(.82, 1, .7), tex2='dirt', mask=lambda x, y: .9-math.hypot(x+.1, y)/.35, tint2=(.8, .72, .6), size=.8)
+    base = stones(4, .3, .6) + rocks([(.2, .32, 0), (.33, .24, 0)], (.1, .15), sink=.03) + [put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 260), -.3, .45, rot=(0, 0, 20), scale=.5, sink=.01)]
+    plants = [grass(ring(12, .2, .48, -125, 125), 'e', (.9, 1.3), 420), grass(ring(12, .45, .72), 'cd', (.9, 1.25), 300),
+              ('flower_ursinia', scatter('flower_ursinia', ['flower_ursinia_d_LOD0', 'flower_ursinia_c_LOD0'], ring(5, .25, .55, -100, 130), (1.1, 1.5), tris=700)),
+              ('flower_empodium', scatter('flower_empodium', ['flower_empodium_d_LOD0', 'flower_empodium_e_LOD0', 'flower_empodium_c_LOD0'], ring(6, .25, .6, -110, 150), (1.1, 1.5), tris=300))]
+    return gr, {'Base': base, 'Find_Beeswax': honeycomb(.1, -.12, rot=(0, 0, 25))}, {'Plants': merge(plants), 'Find_Herbs': herb_bunch(-.12, .1)}, {}
+
+def merge(sets):
+    d = {}
+    for a, o in sets: d.setdefault(a, []).extend(o)
+    return list(d.items())
+
+def cob_tex():
+    w, h = 512, 512; X, Y = np.meshgrid((np.arange(w)+.5)/w*14, (np.arange(h)+.5)/h*26); row = np.floor(X); Y = Y+.5*(row % 2)
+    fx, fy = X % 1-.5, Y % 1-.5; d = np.clip(1-(np.abs(fx)*2)**3.2-(np.abs(fy)*2)**3.2, 0, 1)**.5
+    rnd = np.sin(row*12.9+np.floor(Y)*78.2)*43758.5; rnd -= np.floor(rnd); c = np.array([.97, .76, .2])*(.86+.16*rnd)[..., None]*np.array([1, 1, 1])
+    c = c*(.38+.66*d)[..., None]+np.clip(d-.9, 0, 1)[..., None]*.6; return draw('corn', np.dstack([c, np.ones((h, w))]))
+
+def cob(x, y, rot, tex, husk, z=None, l=.17, husks=5, sink=.004):
+    prof = [(.004, 0), (.02, .004), (.0235, .03), (.024, l*.45), (.021, l*.75), (.013, l*.94), (.003, l)]; m = mat_uv_img(tex)
+    o = [lathe(prof, 12, m)]
+    for i in range(husks):
+        a = math.radians(360*i/husks+R(-15, 15)); c, s = math.cos(a), math.sin(a); k = R(.6, 1.3)
+        o.append(leaf([(c*r_*k**(.5 if j > 1 else 0), s*r_*k**(.5 if j > 1 else 0), z_) for j, (r_, z_) in enumerate([(.012, -.012), (.03, .012), (.05, .03), (.075, .03), (.1, .01)])], [.01, .02, .022, .016, .003], husk, .2, side=Vector((-s, c, 0))))
+    return put(join(o), x, y, z, rot, sink=sink)
+
+def mat_uv_img(im):
+    kit._imgs['mem:'+im.name] = im; return mat_uv('mem:'+im.name)
+
+def corn_basket():
+    gr = ground('dirt', lambda x, y: .035*bump(x, y, .1, 0, .8, 1)+.012*fbm(x, y, 6, 2), .78, tint=(.85, .72, .58), tex2='sparse_grass', mask=lambda x, y: math.hypot(x, y)/.5-.9, gain2=1.5)
+    tex = cob_tex(); husk = mat_noise((.50, .52, .22), (.72, .68, .40), 25); green = mat_noise((.10, .19, .035), (.20, .31, .07), 18); stem = mat_noise((.17, .25, .06), (.30, .36, .12), 20, 9, (.12, .16, .04))
+    b = put(asset('wooden_bucket_02', tris=1500, gain=1.15), .16, .05, rot=(0, 73, 200), scale=.72, sink=.02); base = [b]
+    for x, y, h in [(.42, .34, 1.25), (.55, .05, 1.4), (.5, -.3, 1.15), (.3, .55, .95)]:
+        z = kit.ground_z(x, y)-.02; lx, ly = R(-.06, .06), R(-.06, .06); base.append(tube([(x+lx*t*t, y+ly*t*t, z+h*t) for t in [i/7 for i in range(8)]], [.013*(1-.6*i/7) for i in range(8)], 6, stem))
+        a0 = R(0, 360)
+        for i in range(7):
+            t = .12+.8*i/6; a = math.radians(a0+180*i+R(-25, 25)); l = R(.34, .48)*(1-.45*abs(t-.45)); zz = z+h*t; c, s = math.cos(a), math.sin(a)
+            base.append(leaf([(x+lx*t*t+c*l*u, y+ly*t*t+s*l*u, zz+l*(.75*u-1.15*u*u)) for u in [j/7 for j in range(8)]], [.024*min(1, .45+2*j/7)*(1-(j/7)**3*.95) for j in range(8)], green, .35))
+    item = [cob(-.13, .02, (88, 0, 60), tex, husk), cob(-.08, -.12, (86, 0, 110), tex, husk), cob(-.2, .15, (90, 0, 20), tex, husk), cob(-.05, .17, (87, 0, 150), tex, husk), cob(-.24, -.08, (91, 0, 75), tex, husk),
+            cob(-.02, .03, (70, 0, 95), tex, husk, sink=-.02), cob(.0, -.05, (80, 0, 70), tex, husk, sink=-.005)]
+    plants = [grass(ring(7, .5, .68), 'abc')]
+    return gr, {'Base': base+clods(25, mat_box('dirt', .4, (.7, .58, .45)), .2, .6), 'Item': item, 'Find_Berries': berries(-.33, -.02), 'Find_Beeswax': honeycomb(-.12, -.28, rot=(0, 0, 15))}, {'Plants': plants}, {'sizes': {'Base': 1024, 'Item': 1024}}
+
+def fish(x, y, z, a, s=1):
+    m = mat_noise((.13, .15, .12), (.36, .39, .35), 90); prof = [(.0005, 0), (.0045, .006), (.0075, .018), (.007, .032), (.0035, .046), (.0022, .052)]
+    o = lathe(prof, 8, m); t = leaf([(0, 0, .05), (0, 0, .057), (0, 0, .066)], [.002, .006, .0095], m, 0, side=Vector((0, 1, 0)))
+    o = join([o, t]); o.data.transform(Matrix.Diagonal((.55, 1, 1, 1))); return put(turned(o, a), x, y, z, scale=s)
+
+def turned(o, a):
+    """Lay a thing drawn standing up on its side edge, pointing along angle a."""
+    o.data.transform(Matrix.Rotation(math.radians(a), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(90), 4, 'Z')); return o
+
+def dip_net(p0, p1, r=.11, depth=.17, tilt=(0, 0, 0)):
+    """Handle from p0 to p1, hoop and bag beyond p1."""
+    wood = mat_noise((.30, .18, .09), (.47, .31, .17), 14); metal = mat_noise((.12, .11, .1), (.26, .24, .22), 40)
+    a, b = Vector(p0), Vector(p1); d = (b-a).normalized(); c = b+d*r; side = d.cross(Vector((0, 0, 1))).normalized(); n = side.cross(d)
+    hoop = tube([c+(d*math.cos(q)+side*math.sin(q))*r for q in [2*math.pi*i/28 for i in range(29)]], .004, 6, metal, cap=False)
+    V, F, U = [], [], []; w = 21
+    for i in range(7):
+        t = i/6; rr = r*math.sqrt(max(0, 1-t**2.4))*.99+.004; sag = Vector((0, 0, -1))*depth*t
+        for s in range(w): q = 2*math.pi*s/(w-1); p = c+(d*math.cos(q)+side*math.sin(q))*rr+sag; p.z = max(p.z, kit.ground_z(p.x, p.y)+.006+.01*(1-t)); V.append(p); U.append((s/(w-1)*3, t))
+    for i in range(6):
+        for s in range(w-1): F.append((i*w+s, i*w+s+1, (i+1)*w+s+1, (i+1)*w+s))
+    return [tube([a, a.lerp(b, .5), b], [.011, .012, .01], 8, wood), hoop], new_obj('net', V, F, U, solid=False)
+
+# The next three stand in shallow water (land or sea bed); none of them has water of its own.
+def minnow_shallows():
+    gr = ground('river_small_rocks', lambda x, y: .03*bump(x, y, 0, 0, .8, 1)-.02*bump(x, y, 0, 0, .3, 1)+.02*fbm(x, y, 5, 1), .85, size=.8, tint=(.9, .88, .8), gain=1.1)
+    base = rocks(ring(7, .4, .5, 20, 250), (.1, .17), sink=.05)+rocks(ring(9, .5, .7), (.05, .09), sink=.02)+stones(22, .08, .6, (.35, .8), (.8, .79, .7))
+    wood, net = dip_net((-.5, -.62, .42), (-.16, -.27, .1)); net_tex('net', 12, .16, (.42, .42, .36), True)
+    item = [fish(x, y, kit.ground_z(x, y)+.035+R(0, .03), a, 1.3) for x, y, a in [(.05, .05, 30), (.11, .1, 40), (.0, .12, 20), (.13, .01, 50), (-.1, .13, 200), (.17, .13, 35), (-.05, -.01, 15), (.07, -.1, 320), (.2, -.05, 70)]]
+    plants = [('weed_plant_02', scatter('weed_plant_02', ['weed_plant_02_b_LOD0', 'weed_plant_02_c_LOD0'], [(.45, .3, 0), (.5, -.25, 0), (-.25, .48, 0)], (.9, 1.2), tris=600))]
+    return gr, {'Base': base+wood, 'Item': item, 'Find_Clay': clay_lump(-.28, .18)}, {'Plants': plants+[('net', [net])]}, {}
+
+def shrimp(x, y, a, s=1, z=None):
+    m = mat_noise((.36, .22, .17), (.52, .36, .29), 40, 22, (.33, .14, .1)); n = 14; pts, rad = [], []
+    for i in range(n): q = math.radians(-35+215*i/(n-1)); rr = .021-.004*i/n; pts.append((rr*math.cos(q), rr*math.sin(q), 0)); rad.append([.002, .0055, .0072, .008, .0082, .0078, .0074, .007, .0064, .0058, .005, .0042, .0032, .0022][i])
+    o = [tube(pts, rad, 7, m)]; e = Vector(pts[-1])
+    for k in (-35, 0, 35): d = Vector((math.cos(math.radians(-90+k)), math.sin(math.radians(-90+k)), 0)); o.append(leaf([e, e+d*.007, e+d*.014], [.0015, .0035, .002], m, .1))
+    h = Vector(pts[0])
+    for k in (-.006, .006): o.append(tube([h, h+Vector((.02, -.012, k)), h+Vector((.05, -.008, k*3))], [.0008, .0006, .0003], 3, m))
+    return put(join(o), x, y, z, (R(-10, 10), R(-10, 10), a), s, sink=.001)
+
+def rope_coil(x, y, turns=3.4, r=.1, mat=None, tail=None):
+    m = mat or mat_noise((.24, .18, .10), (.42, .33, .2), 60, 60, (.13, .09, .05)); pts = []; n = int(turns*18)
+    for i in range(n): t = i/18*2*math.pi; rr = r*(.62+.38*i/n)+.006*noise.noise(Vector((t, 2, 0))); px, py = x+rr*math.cos(t), y+rr*math.sin(t)*.9; pts.append((px, py, kit.ground_z(px, py)+.008+.012*(1-i/n)*(i % 36 < 18)+.004*math.sin(t*1.7)))
+    if tail: pts = pts[:-1]+[tuple(p) for p in spline([pts[-1]]+tail, 16)]
+    return tube(pts, .0075, 6, m)
+
+def shrimp_trap():
+    gr = ground('damp_beach_sand', lambda x, y: .03*bump(x, y, 0, 0, .8, 1)+.014*fbm(x, y, 4, 2)-.03*bump(x, y, 0, 0, .28, 1), .82, tint=(1, .93, .8), gain=1.0, size=1.3, relief=.01)
+    net_tex('wire', 18, .11, (.34, .32, .28)); metal = mat_noise((.16, .12, .09), (.33, .25, .18), 35); L, W, H = .27, .17, .2; z = kit.ground_z(0, 0)-.014
+    V, F, U = [], [], []; fl = [((-L, -W, 0), (2*L, 0, 0), (0, 0, H)), ((-L, W, 0), (2*L, 0, 0), (0, 0, H)), ((-L, -W, H), (2*L, 0, 0), (0, 2*W, 0)), ((L, -W, 0), (0, 2*W, 0), (0, 0, H))]
+    for o, a, b in fl:
+        o, a, b = map(Vector, (o, a, b)); k = len(V); V += [o, o+a, o+a+b, o+b]; U += [(0, 0), (a.length/.27, 0), (a.length/.27, b.length/.27), (0, b.length/.27)]; F.append((k, k+1, k+2, k+3))
+    k = len(V); w = 17                                                                 # the funnel they swim in by
+    for i, (r_, x_) in enumerate([(1, 0), (.6, .07), (.34, .15)]):
+        for s in range(w): q = 2*math.pi*s/(w-1); V.append((-L+x_, W*r_*.98*math.cos(q), H/2+H/2*r_*.98*math.sin(q))); U.append((s/(w-1)*3, i*.35))
+    for i in range(2):
+        for s in range(w-1): F.append((k+i*w+s, k+i*w+s+1, k+(i+1)*w+s+1, k+(i+1)*w+s))
+    cage = new_obj('cage', V, F, U, solid=False, smooth=False); fr = []
+    for a, b in [((-1, -1, 0), (1, -1, 0)), ((-1, 1, 0), (1, 1, 0)), ((-1, -1, 1), (1, -1, 1)), ((-1, 1, 1), (1, 1, 1))] + [((s, -1, t), (s, 1, t)) for s in (-1, 1) for t in (0, 1)] + [((s, t, 0), (s, t, 1)) for s in (-1, 1) for t in (-1, 1)]:
+        fr.append(tube([(a[0]*L, a[1]*W, a[2]*H), (b[0]*L, b[1]*W, b[2]*H)], .0055, 6, metal))
+    fr.append(tube([(-L, W*.98*math.cos(q), H/2+H/2*.98*math.sin(q)) for q in [2*math.pi*i/20 for i in range(21)]], .004, 5, metal, cap=False))
+    T = Matrix.Translation((.06, .04, z)) @ Matrix.Rotation(math.radians(24), 4, 'Z')
+    for o in fr+[cage]: o.data.transform(T)
+    top = T @ Vector((-L, -W, H)); rope = rope_coil(-.28, -.34, tail=[(-.3, -.2, kit.ground_z(-.3, -.2)+.01), (top.x-.04, top.y-.03, z+.09), tuple(top)])
+    base = fr+[rope, put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 500, (1.5, 1.45, 1.35), .5), .1, .5, rot=(0, 0, 80), scale=.8, sink=.03)]+stones(9, .4, .65, (.3, .7))+seaweed(.42, -.3, 18)+seaweed(-.3, .36, 12)
+    item = []
+    for i in range(9): p = T @ Vector((R(-.06, .22), R(-.12, .12), .006+R(0, .01))); item.append(shrimp(p.x, p.y, R(0, 360), 1.35, p.z+.008))
+    item += [shrimp(-.2, -.12, 40, 1.35), shrimp(-.13, -.2, 190, 1.3)]
+    shell = [put(asset('lambis_shell', tris=900), -.36, .1, rot=(0, 0, 50), scale=.8, sink=.008)]
+    return gr, {'Base': base, 'Item': item, 'Find_Shell': shell, 'Find_Clay': clay_lump(-.02, -.36)}, {'Plants': [('wire', [cage])]}, {}
+
+def bread_picnic():
+    gr = ground('sparse_grass', lambda x, y: .01, .72, gain=1.9, tint=(.72, 1, .62), ragged=.3)
+    n = 30; s = .47; V, F, U = [], [], []; rot = math.radians(12)
+    for j in range(n+1):
+        for i in range(n+1):
+            x, y = s*(2*i/n-1), s*(2*j/n-1); e = max(abs(x), abs(y))/s; z = .024+.010*fbm(x, y, 4, 9)+.016*max(0, fbm(x, y, 2.5, 4))*e-.008*max(0, e-.9)*10
+            X, Y = x*math.cos(rot)-y*math.sin(rot), x*math.sin(rot)+y*math.cos(rot); V.append((X+.01*fbm(x, y, 3, 1), Y+.01*fbm(x, y, 3, 2), max(.024, z+.005))); U.append((i/n*1.6, j/n*1.6))
+    for j in range(n):
+        for i in range(n): q = j*(n+1)+i; F.append((q, q+1, q+n+2, q+n+1))
+    cloth = new_obj('cloth', V, F, U, mat_uv(f'{kit.ASSETS}/gingham_check/diff.jpg', (1, 1, 1), 1, .92), solid=False); double(cloth, .002)
+    sack_m = mat_box('hessian_230', .3, (1.1, 1.02, .88), .8); flour = mat_noise((.58, .54, .46), (.74, .70, .62), 20); dough = mat_noise((.50, .36, .18), (.66, .51, .30), 30)
+    sack = lathe([(.001, 0), (.085, .004), (.1, .03), (.105, .09), (.098, .15), (.08, .18), (.045, .2), (.032, .208), (.04, .222), (.068, .25), (.06, .246), (.03, .212), (.001, .205)], 22, sack_m)
+    for v in sack.data.vertices: a = math.atan2(v.co.y, v.co.x); k = 1+.05*math.sin(a*5+1)*(.4+v.co.z*6)+.05*noise.noise(v.co*14); v.co.x *= k; v.co.y *= k*.88
+    T = .034; base = [cloth, put(sack, .3, .22, .024, (0, -4, 0)), put(tube([(.034*math.cos(q), .031*math.sin(q), 0) for q in [6.283*i/16 for i in range(17)]], .0045, 5, mat_noise((.35, .25, .14), (.5, .38, .22), 60), cap=False), .288, .22, .23), put(asset('wooden_cutting_board', tris=300), .14, -.2, T-.008, (0, 0, 30), .9), put(asset('wooden_bowl_01', tris=900), .05, .2, T-.01, (0, 0, 0), .78)]
+    base += [put(asset('hamburger_buns', 'hamburger_buns_01', 500, (.92, .74, .5), 1.05), .17, -.17, T+.028, (0, 0, 40), (2, 1.7, 1.5)), put(asset('hamburger_buns', 'hamburger_buns_03', 400, (.95, .78, .55)), .05, -.28, T+.026, (0, 0, 100), 1.1)]
+    base += [put(lump((.05, .035, .004), .5, 3, flour), -.1, .02, T-.004)]
+    def ball(x, y, r, z=T): return put(lump((r*1.12, r*R(.95, 1.1), r*.58), .26, 3, dough, 2.0), x, y, z+r*.44, (0, 0, R(0, 360)))
+    item = [ball(.05, .2, .072, T-.005), ball(-.1, .0, .03), ball(-.16, .06, .027), ball(-.05, .055, .025), ball(-.17, -.03, .029), ball(-.1, -.075, .026), ball(-.23, .02, .025)]
+    bz = .036; plants = [grass(ring(10, .56, .68), 'abc')]
+    return gr, {'Base': base, 'Item': item, 'Find_Berries': berries(-.24, .2, 14, z=bz), 'Find_Beeswax': honeycomb(-.2, -.22, rot=(0, 0, 40), z=bz)}, {'Plants': plants}, {'sizes': {'Base': 1024}, 'soft': {'Item': .55, 'Base': .7}}
+
+def cricket_log():
+    gr = ground('mud_forest', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.015*fbm(x, y, 5, 2), .85, tint=(1.15, 1.1, 1), tex2='forest_leaves_03', mask=lambda x, y: .55+.9*fbm(x, y, 2, 6), gain2=.95, size2=.7)
+    log = put(asset('dead_tree_trunk', tris=2600, gain=1.1), .14, .02, rot=(20, 0, 82), scale=(.44, .95, .95), sink=.05)
+    flat = [put(asset('rock_moss_set_02', 'rock_moss_set_02_rock'+n, 320), x, y, rot=(R(-5, 5), R(-5, 5), a), scale=(s, s, s*.45), sink=.02) for n, x, y, a, s in [('10', -.2, .12, 20, .14), ('07', -.22, -.2, 80, .13), ('12', -.38, -.02, 140, .11), ('08', .38, -.35, 30, .15)]]
+    base = [log]+flat+stones(6, .35, .65, (.4, .8))+[put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 360), -.1, -.5, rot=(0, 0, 65), scale=.6, sink=.01)]
+    cap = mat_noise((.42, .24, .11), (.60, .40, .22), 40); stalk = mat_noise((.45, .36, .25), (.6, .52, .4), 30)
+    for x, y, s in [(.0, .33, 1), (.035, .36, .7), (-.02, .39, .8), (.01, -.3, .75), (.03, -.33, .55)]:
+        m = join([lathe([(.001, .05), (.02, .047), (.027, .036), (.026, .033), (.006, .037)], 12, cap), tube([(0, 0, 0), (.002, 0, .02), (0, 0, .039)], [.007, .0055, .005], 7, stalk)]); base.append(put(m, x, y, rot=(R(-9, 9), R(-9, 9), 0), scale=s*1.25, sink=.006))
+    plants = [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.5, .3, 0), (.45, -.1, 0), (.1, .62, 0), (.15, -.6, 0)], (.6, .85))), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(7, .35, .68, 90, 270), (1.2, 1.9), tris=340)), grass(ring(5, .6, .75), 'ab')]
+    return gr, {'Base': base, 'Find_Beeswax': honeycomb(-.06, -.07, rot=(0, 0, 70))}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.1, .28, 80)}, {}
+
+def leech_bog():
+    gr = ground('brown_mud_03', lambda x, y: .04*bump(x, y, .1, 0, .8, 1)+.025*fbm(x, y, 5, 1), .88, tint=(.66, .6, .49), size=.9, tex2='forest_leaves_03', mask=lambda x, y: .25+.9*fbm(x, y, 2.5, 2), gain2=.6)
+    reed = mat_noise((.16, .2, .06), (.33, .35, .13), 12); head = mat_noise((.14, .06, .03), (.24, .12, .06), 60); base = []
+    for x, y, n, h in [(.36, .3, 9, .8), (.5, .05, 8, .95), (.3, -.38, 8, .7), (-.05, .5, 6, .55)]: base += blades(x, y, n, h, reed, .009, .28, .06)
+    for x, y, h in [(.42, .26, .85), (.5, .12, 1.0), (.36, -.33, .75), (.46, .0, .8)]:
+        z = kit.ground_z(x, y)-.02; lx = R(-.05, .05); base += [tube([(x+lx*t*t, y, z+h*t) for t in (0, .35, .7, 1)], [.005, .0045, .004, .002], 5, reed), tube([(x+lx*t*t, y, z+h*t) for t in (.76, .775, .83, .9, .915)], [.005, .012, .013, .012, .004], 8, head)]
+    branch = put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 2400, (.62, .55, .46)), -.02, -.06, rot=(8, 0, 118), scale=(.72, .72, .6), sink=.03); base += [branch]
+    base += stones(5, .5, .7)+rocks([(-.38, .2, 0), (-.3, .36, 0), (.1, .48, 0), (-.46, -.06, 0), (.05, -.46, 0)], (.1, .15), (.8, .8, .68), sink=.03)
+    m = mat_noise((.010, .012, .004), (.040, .040, .012), 35, 70, (.022, .016, .005)); item = []; bpy.context.view_layer.update(); big = base[-5:]
+    for x, y, a, l in [(-.1, .17, 10, .12), (-.2, -.05, 60, .1), (-.36, .2, 120, .1), (-.14, -.2, 30, .11), (-.28, .06, 85, .1), (.06, -.3, 150, .1), (-.4, .17, 40, .08), (-.44, -.05, 95, .08)]:
+        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
+        for i in range(5): q = Vector((x, y, 0))+d*l*(i/4-.5)+s*R(-.016, .016); q.z = surf(q.x, q.y, big)+.008; pts.append(q)
+        item.append(tube(spline(pts, 14), [.0025, .005, .007, .0085, .0098, .0112, .0122, .0125, .012, .0105, .0088, .0066, .006, .0045], 8, m, squash=.62))
+    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.5, .12)}, {'Plants': [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.62, -.25, 0), (-.25, .6, 0)], (.55, .75))), grass(ring(7, .6, .78), 'abc')]}, {}
+
+def glow_grubs():
+    dk = (.42, .44, .5)
+    gr = ground('river_small_rocks', lambda x, y: .05*bump(x, y, .2, 0, .6, 1)+.02*fbm(x, y, 5, 2), .85, tint=(.45, .47, .53), sat=.5, size=.8)
+    base = rocks([(.34, .05, 0)], (.34, .34), dk, .4, 1300, .05, .9)+rocks([(.22, .36, 0), (.28, -.33, 0)], (.2, .24), dk, .4, 700, .05)+rocks(ring(9, .2, .6), (.05, .09), dk, .4, 200, .02)+stones(10, .1, .5, (.4, .9), (.4, .42, .48))
+    g = mat_noise((.06, .62, .5), (.35, 1, .78), 50, 32, (.02, .38, .34)); item = []
+    bpy.context.view_layer.update()
+    for x, y, a in [(.18, .02, 20), (.22, .12, 100), (.16, -.08, 200), (.26, -.02, 310), (.02, .04, 50), (-.05, -.1, 160), (.05, .18, 250), (.14, .3, 80), (.2, -.26, 30), (-.1, .08, 340), (.3, .08, 140)]:
+        pts = []; l = R(.038, .052)
+        for i in range(9): q = math.radians(a+(i-4)*17); d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); p = Vector((x, y, 0))+l*.55*Vector((math.cos(q), math.sin(q), 0))-d*l*.55; p.z = surf(p.x, p.y, base[:3])+.007; pts.append(p)
+        z = sorted(p.z for p in pts)[4]
+        for p in pts: p.z = min(max(p.z, z-.012), z+.012)
+        item.append(tube(pts, [.004, .0075, .0092, .01, .0102, .0098, .009, .0075, .004], 9, g))
+    dark = ((1.0, -1.15, .8), (.12, 0, .1), 42, ())
+    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.2, -.02)}, {}, {'glow': {'Item': 1.0}, 'dark': True, 'shots': [dark, PLAYER, CLOSE, EMPTY]}
+
+# ---------------------------------------------------------------- part spots
+def clay_bank():
+    def h(x, y):
+        z = .34*min(1, max(0, (x+.02)/.42))**1.3*max(0, 1-(y/.78)**2)*(1 if x < .42 else max(0, 1-(x-.42)/.42)) + .03*bump(x, y, -.1, 0, .5, 1)
+        z -= .1*bump(x, y, .2, .1, .15, 1)+.08*bump(x, y, .22, -.2, .13, 1); return z+.022*fbm(x, y, 6, 2)
+    gr = ground('brown_mud_02', h, .88, tint=(1.5, 1.14, .92), sat=.9, size=.75, relief=.022, gain=1.12, tex2='farm_soil', mask=lambda x, y: max((x-.36)/.2, math.hypot(x, y)/.34-1.75)+.5*fbm(x, y, 4, 3), tint2=(.85, .78, .7))
+    m = mat_box('clay_plaster', .45, (.96, .8, .69), .8); wet = mat_box('clay_plaster', .28, (1, .87, .78), .68, .95)
+    def heap(x, y, s, z=None): return clay_chunk(x, y, .052*s, wet, z)
+    b = put(asset('wooden_bucket_01', tris=1300), -.12, .36, rot=(0, 0, 30), scale=.68, sink=.015); bz = kit.ground_z(-.12, .36)
+    base = [b]+clods(40, m, .08, .45, (.006, .02))+stones(5, .45, .65)
+    base.append(put(asset('rusted_spade_01', tris=1100), .12, -.36, rot=(14, -10, 60), scale=.85, sink=.14))
+    item = [heap(-.06, .02, 1), heap(-.15, -.08, .8), heap(.03, -.06, .9), heap(-.17, .08, .7), heap(.0, .1, .75), heap(-.05, -.15, .65), heap(-.12, .36, 1.45, bz+.19), heap(-.09, .385, .9, bz+.222)]
+    worm = mat_noise((.235, .088, .066), (.36, .155, .12), 60, 22, (.16, .055, .042)); ws = []
+    for x, y, a in [(-.3, -.02, 30), (-.26, .05, 120), (-.33, .06, 80)]:
+        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
+        for i in range(6): q = Vector((x, y, 0))+d*.12*(i/5-.5)+s*R(-.022, .022); q.z = kit.ground_z(q.x, q.y)+.009; pts.append(q)
+        ws.append(tube(spline(pts, 20), [.005*(1-.55*abs(2*i/19-1)**4) for i in range(20)], 7, worm))
+    plants = [grass([(.5, .1, 0), (.46, -.2, 0), (.55, .3, 0), (.6, -.05, 0), (.4, .42, 0), (.1, .62, 0), (-.5, -.35, 0)], 'bcd', (.8, 1.1), 380), ('dandelion_01', scatter('dandelion_01', ['dandelion_01_e_LOD0'], [(-.45, .4, 0), (.3, -.55, 0)], (1, 1.2), tris=700))]
+    return gr, {'Base': base, 'Item': item, 'Find_Worms': ws}, {'Plants': plants}, {}
+
+def beehive():
+    gr = ground('leafy_grass', lambda x, y: .03*bump(x, y, .1, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.1, y)/.3, size=.9)
+    st = put(asset('tree_stump_01', tris=1800), .12, 0, rot=(0, 0, 40), scale=(.46, .46, .7), sink=.1); base = [st]; top = max(v.co.z for v in st.data.vertices); n = 15; prof = []
+    R0, H = .175, .33
+    for i in range(n):
+        t = i/(n-1); r_ = R0*(1-.10*(1-t)**3)*math.sqrt(max(0, 1-(max(0, t-.28)/.72)**2.3)); z = H*t*.94; prof += [(max(.003, r_), z), (max(.003, r_+.010*(1-t*.3)), z+H*.94/n*.5)]
+    prof.append((.001, H)); straw = mat_noise((.26, .15, .045), (.56, .37, .14), grain=(26, 330)); hive = lathe(prof, 30, straw)
+    for v in hive.data.vertices: v.co += v.co.normalized()*.004*noise.noise(v.co*18)
+    hz = top-.05; base.append(put(hive, .12, 0, hz)); dark = mat_noise((.02, .012, .006), (.05, .03, .015), 30)
+    d = lathe([(.001, 0), (.022, .002), (.026, .0)], 14, dark); d.data.transform(Matrix.Diagonal((1.25, .8, 1, 1))); ex = R0*.985+.004
+    d.data.transform(Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(180), 4, 'Y')); base.append(put(d, .12-ex-.007, 0, hz+.055))
+    board = new_obj('board', [(x, y, z) for z in (0, .012) for x, y in ((-.21, -.17), (.21, -.17), (.21, .17), (-.21, .17))], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat=mat_box('moss_wood', .5, (1.3, .95, .8), .25, .9), smooth=False); base.append(put(board, .1, 0, hz-.011))
+    item = honeycomb(-.28, .1, 7, 10, rot=(0, 0, 20), seed=2)+honeycomb(-.3, -.12, 6, 8, rot=(0, 8, 75), seed=5)+honeycomb(-.16, .24, 5, 7, rot=(0, 0, 110), seed=9)+honeycomb(-.2, -.02, 8, 9, rot=(0, -62, 8), seed=4, sink=-.045)
+    plants = [('flower_gazania', scatter('flower_gazania', ['flower_gazania_'+c+'_LOD0' for c in 'bcd'], [(.1, .46, 0), (.42, .3, 0), (-.05, -.5, 0), (.5, -.15, 0)], (.9, 1.15), tris=700)), ('periwinkle_plant', scatter('periwinkle_plant', ['periwinkle_plant_06_LOD0', 'periwinkle_plant_05_LOD0'], [(.34, .46, 0), (.28, -.44, 0), (.55, .1, 0), (-.25, .5, 0)], (1, 1.3), tris=900)), grass(ring(7, .5, .68), 'abc')]
+    return gr, {'Base': base+stones(4, .4, .6), 'Item': item}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.42, 0, 70)}, {}
+
+def herb_patch():
+    gr = ground('farm_soil', lambda x, y: .05*bump(x, y, .05, 0, .75, 1)+.018*fbm(x, y, 6, 2), .8, tint=(.85, .78, .7), tex2='sparse_grass', mask=lambda x, y: math.hypot(x, y)/.42-.95+.5*fbm(x, y, 3, 1), gain2=1.5)
+    base = clods(50, mat_box('farm_soil', .35, (.72, .64, .57), .85), .1, .55, (.004, .014))+stones(8, .4, .66)+[put(asset('wicker_basket_02', 'wicker_basket_02_base', 1100), -.38, .3, rot=(0, 0, 25), scale=.8, sink=.005)]
+    spots = [(x+R(-.02, .02), y+R(-.02, .02)) for x in (-.14, .0, .14, .28) for y in (-.27, -.09, .09, .27)]
+    tall = [put(asset('shrub_03', 'shrub_03_'+random.choice('aabcd'), 430), x, y, rot=(R(-12, 12), R(-12, 12), R(0, 360)), scale=(k*1.35, k*1.35, k), sink=.06) for x, y in spots for k in [R(.75, 1.0)]]
+    low = [put(asset('nettle_plant', 'nettle_plant_'+n+'_LOD0', 480), x, y, rot=(R(-6, 6), R(-6, 6), R(0, 360)), scale=R(1.1, 1.5), sink=.01) for x, y, n in [(.42, .1, 'medium_a'), (.38, -.32, 'medium_b'), (.05, .36, 'medium_a'), (-.3, -.36, 'small_a'), (.44, -.08, 'medium_b')]]
+    plants = [('nettle_plant', low), ('periwinkle_plant', scatter('periwinkle_plant', ['periwinkle_plant_06_LOD0'], [(.45, .3, 0), (-.05, -.48, 0), (.2, .48, 0)], (1, 1.3), tris=700)), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .5, .68), (1.2, 1.8), tris=300))]
+    return gr, {'Base': base, 'Find_Beeswax': honeycomb(-.36, -.05, rot=(0, 0, 60))}, {'Plants': plants, 'Item': [('shrub_03', tall)]}, {}
+
+def berry_bush():
+    gr = ground('leafy_grass', lambda x, y: .035*bump(x, y, .12, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.14, y)/.34, size=.9)
+    bush = []
+    for i, (x, y, s) in enumerate([(.14, 0, 1.9), (.24, .2, 1.6), (.22, -.22, 1.6), (.02, .12, 1.35), (.03, -.13, 1.4), (.34, .02, 1.7)]):
+        bush.append(put(asset('shrub_04', tris=1500), x, y, rot=(R(-8, 8), R(-8, 8), i*67), scale=(s*.72, s*1.5, s*1.15), sink=.03))
+    pts = [v.co.copy() for o in bush for v in o.data.vertices if v.co.z > .1]; random.shuffle(pts); red = mat_noise((.42, .012, .02), (.68, .05, .04), 50); item = []; used = []
+    c = Vector((.17, 0, .15))
+    for p in pts:
+        d = p-c; r_ = math.hypot(d.x, d.y)+max(0, d.z)*.5                        # only where they'd show, not deep inside
+        if r_ < .17 or p.z < .14 or not all((p-q).length > .065 for q in used): continue
+        used.append(p); out = Vector((d.x, d.y, .25*abs(d.z))).normalized()*.012
+        for n in range(3): o = decimate(lump((.0092,)*3, .03, 1, red), 48); o.data.transform(Matrix.Translation(p+out+Vector((R(-.011, .011), R(-.011, .011), -.006-.008*n)))); item.append(o)
+        if len(used) > 52: break
+    base = [put(asset('wicker_basket_02', 'wicker_basket_02_base', 1100), -.34, .24, rot=(0, 0, 15), scale=.8, sink=.005)]+stones(5, .45, .65)
+    plants = [('shrub_04', bush), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .42, .65), (1.2, 1.8), tris=300)), grass(ring(7, .52, .68), 'abc')]
+    return gr, {'Base': base, 'Item': item}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.34, -.1, 60)}, {}
+
+def beach_pile():
+    gr = ground('damp_beach_sand', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.016*fbm(x, y, 4, 2), .85, tint=(1.12, 1.03, .88), size=1.3, relief=.01)
+    pale = (1.55, 1.5, 1.4); base = [put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 3000, pale, .45), .16, .05, rot=(0, 0, 65), scale=.85, sink=.03), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 1400, pale, .45), .2, -.08, rot=(4, 0, 110), scale=.8, sink=.0), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 1000, pale, .45), -.02, .32, rot=(0, 0, 20), scale=.7, sink=.02)]
+    base += stones(14, .2, .68, (.3, .8), (.95, .92, .88))+seaweed(.18, .18, 22, .16)+seaweed(.22, -.3, 16, .13)
+    item = []; cream = mat_noise((.55, .42, .3), (.75, .65, .52), 25, 0)
+    def scallop(x, y, a, s, t):
+        V, F = [(0, 0, 0)], []; n, m = 26, 5; col = mat_noise(*t, 14)
+        for j in range(1, m+1):
+            for i in range(n+1): q = math.radians(-68+136*i/n); r = .038*j/m*(1+.035*math.cos(i*math.pi)*j/m); V.append((r*math.cos(q)*(1.04-.1*abs(math.sin(q))), r*math.sin(q), .016*math.sin(math.pi*(.12+.76*(j/m)))*(1-.35*math.sin(q)**2)+(.0016*(1 if i % 2 else -1)*j/m)))
+        for i in range(n): F.append((0, i+1, i+2))
+        for j in range(m-1):
+            for i in range(n): k = 1+j*(n+1)+i; F.append((k, k+n+1, k+n+2, k+1))
+        o = new_obj('scallop', V, F, mat=col, smooth=False, solid=False); double(o, .0012); return put(o, x, y, rot=(R(-8, 8), R(-8, 8), a), scale=s, sink=.003)
+    A, B, C = ((.42, .19, .11), (.68, .42, .3)), ((.5, .43, .34), (.74, .68, .58)), ((.3, .15, .13), (.58, .36, .3))
+    for x, y, a, s, t in [(-.15, .05, 40, 1.1, A), (-.08, -.1, 150, 1, B), (-.24, -.06, 260, .9, C), (-.2, .17, 310, 1, B), (-.02, .12, 80, .8, A), (-.3, .07, 10, .8, B), (-.12, -.22, 200, .9, A)]: item.append(scallop(x, y, a, s, t))
+    item += [put(asset('lambis_shell', tris=800), .02, -.2, rot=(0, 0, 120), scale=.9, sink=.008), put(asset('lambis_shell', tris=600, tint=(1.1, 1.05, 1)), -.26, -.2, rot=(160, 0, 30), scale=.6, sink=.008)]
+    glass = []
+    for x, y, c1, c2 in [(-.37, -.02, (.03, .17, .10), (.08, .30, .19)), (-.33, .16, (.03, .13, .24), (.09, .27, .4)), (-.05, .02, (.30, .42, .38), (.48, .6, .55)), (-.17, -.14, (.12, .05, .01), (.24, .11, .02)), (-.4, .08, (.03, .17, .10), (.08, .30, .19))]:
+        glass.append(put(lump((R(.014, .02), R(.011, .015), .0065), .22, 2, mat_noise(c1, c2, 40)), x, y, rot=(0, 0, R(0, 360)), sink=.001))
+    return gr, {'Base': base, 'Item': item, 'Find_Glass': glass, 'Find_Waterweed': seaweed_green(-.14, .3)}, {'Plants': [grass([(.5, .35, 0), (.58, .2, 0), (.5, -.4, 0), (.62, -.2, 0)], 'cd', (.8, 1.1), 420)]}, {}
+
+def seaweed_green(x, y):
+    return seaweed(x, y, 14, .08, .22, ((.05, .11, .012), (.13, .22, .04)))
+
+ALL = ['worm_patch', 'grasshopper_meadow', 'corn_basket', 'minnow_shallows', 'shrimp_trap', 'bread_picnic', 'cricket_log', 'leech_bog', 'glow_grubs', 'clay_bank', 'beehive', 'herb_patch', 'berry_bush', 'beach_pile']
+
+if __name__ == '__main__':
+    a = sys.argv[sys.argv.index('--')+1:]; name = a[1]; out = os.path.join(os.path.dirname(os.path.abspath(__file__)), name); os.makedirs(out+'/preview', exist_ok=True)
+    start(a[0], out, 7); gr, solids, greens, o = globals()[name]()
+    shots = o.pop('shots', [FRONT, PLAYER, CLOSE, EMPTY]); dark = o.pop('dark', False)
+    objs = finish(name, gr, solids, greens, **o)
+    preview(name, objs, shots, dark=dark)

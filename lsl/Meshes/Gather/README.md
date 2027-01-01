@@ -1,0 +1,56 @@
+# Gathering spot scenes
+
+Fourteen small scenes for gathering bait and crafting parts (`SHEET.jpg` shows
+them all). Made of CC0 photo scans from polyhaven.com plus simple shapes, built
+by script in Blender 4.0. The built files stay on Matthew's PC, not in git.
+
+Each folder has `<scene>.dae`, its textures (all 1024 or smaller) and `preview/`.
+
+## Pieces
+
+| Name | What it is | Shown |
+|---|---|---|
+| `Base` | ground and props | always |
+| `Plants` | grass, flowers, net, wire (cut-out textures) | always |
+| `Item` | what the spot gives | hidden when picked clean |
+| `Find_*` | an extra part that can turn up here | shown when a script says so |
+
+Grasshopper and cricket spots have no `Item`: no insects are modelled.
+
+| Scene | Item | Finds |
+|---|---|---|
+| worm_patch | worms | Clay |
+| grasshopper_meadow | – | Herbs, Beeswax |
+| corn_basket | cobs | Berries, Beeswax |
+| bread_picnic | dough | Berries, Beeswax |
+| cricket_log | – | Herbs, Beeswax |
+| minnow_shallows * | minnows | Clay |
+| shrimp_trap * | shrimp | Clay, Shell ** |
+| leech_bog * | leeches | Clay |
+| glow_grubs | grubs (set full bright) | Clay ** |
+| clay_bank | clay | Worms ** |
+| beehive | comb | Herbs ** |
+| herb_patch | herbs | Beeswax ** |
+| berry_bush | berries | Herbs ** |
+| beach_pile | shells | Glass, Waterweed ** |
+
+\* stands on the bed of shallow water; has no water of its own.
+\** not in the server's find lists yet (`Crafting::GATHER_FINDS`), and part spots need server work.
+
+## Uploading
+
+1. Build > Upload > Mesh Model, pick the `.dae`. It comes in as one linked object.
+2. Upload options: tick **Include textures**. Scale 1.0 (each is about 1.8 m wide).
+3. Level of detail: small objects drop detail early, so raise Medium and Low.
+4. Physics: lowest. Then set every piece but `Base` to physics shape None.
+5. Alpha mode on the textures: `Plants` = **Alpha masking** (cutoff about 100).
+   `Base` ground = Alpha blending, so its edge fades into the land.
+6. Check the piece names survived; the script will look for them.
+
+## Rebuilding
+
+    python fetch_assets.py _assets
+    bash build.sh worm_patch corn_basket
+    python check.py
+
+`kit.py` = tools, `scenes.py` = one function per scene. +X is away from the player.
