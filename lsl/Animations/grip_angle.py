@@ -10,8 +10,8 @@ def handR(p):
 def rz(a):a=math.radians(a);return np.array([[math.cos(a),-math.sin(a),0],[math.sin(a),math.cos(a),0],[0,0,1]])
 def ry(a):a=math.radians(a);return np.array([[math.cos(a),0,math.sin(a)],[0,1,0],[-math.sin(a),0,math.cos(a)]])
 def rx(a):a=math.radians(a);return np.array([[1,0,0],[0,math.cos(a),-math.sin(a)],[0,math.sin(a),math.cos(a)]])
-def eul(M): # LSL: Rz*Ry*Rx
-    y=-math.asin(M[2,0]); return [round(math.degrees(v),1) for v in(math.atan2(M[2,1],M[2,2]),y,math.atan2(M[1,0],M[0,0]))]
+def eul(M): # llEuler2Rot is Rx*Ry*Rz as matrices (measured in-world with the straw hat)
+    return [round(math.degrees(v),1) for v in(math.atan2(-M[1,2],M[2,2]),math.asin(M[0,2]),math.atan2(-M[0,1],M[0,0]))]
 idle=handR(m.anim_net_idle()[0][1]); sw=[handR(p) for _,p in m.anim_net_sweep()]
 f=lambda v:[round(float(x),2) for x in v]
 show=lambda L:(f(idle@L@[0,-1,0]),f(idle@L@[0,0,1]))

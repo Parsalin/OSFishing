@@ -88,6 +88,7 @@ count on the HUD, standing up puts the tool away.
 | A stopped script keeps control of the viewer for 3 minutes | Always release; wait, don't force |
 | Digs weren't acted out | The server had the HUD's old address; the HUD now retries |
 | Updating `GatherSpot` while someone sits loses them | Stand up first |
+| Matthew was playing while Claude worked | Look for an open round on the server before making him stand up |
 | The tool was only placed once | `GatherTool` keeps checking its grip |
 
 ## Checklist to copy
@@ -165,6 +166,11 @@ count on the HUD, standing up puts the tool away.
 - **Keep the hat** (`'keep'` in `KINDS`, `web_gather_keep`): the spot gives the
   sitter a copy of its tool (`GATHER_ACT|keep|`). Any kind can offer it. The tool
   must be copy and transfer for the next owner.
+- In-world: parts and faces were as expected. The hat first hung on edge:
+  `llEuler2Rot` combines the angles as Rx*Ry*Rz, and `grip_angle.py` had it the other
+  way round (now right). Small tilts, like the trowel's, hide that.
+  The seat height ended at 0.29: standing poses need more than kneeling ones. Judge it
+  by the shoes, and film the pounce from the side.
 - The hat is `hand_hat`; its grip was worked out so it lies flat at 0.72 s of
   `hat_drop`. A held thing turns around its box's middle, so add that to the sum.
 

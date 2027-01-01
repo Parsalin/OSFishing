@@ -31,7 +31,7 @@ vector   gTurn = ZERO_VECTOR;   // degrees
 useGrip() {
     if (llSubStringIndex(llGetObjectName(), "Hat") != -1) {   // by the brim, level, the crown up
         HOLD_POS = <0.055, -0.067, 0.149>;
-        HOLD_ROT = <-23.2, -61.4, -70.9>;
+        HOLD_ROT = <-63.7, 6.1, -80.9>;
         return;
     }
     if (llSubStringIndex(llGetObjectName(), "Net") == -1) return;

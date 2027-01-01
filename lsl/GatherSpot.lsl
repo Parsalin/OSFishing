@@ -72,7 +72,7 @@ setKind() {
     }
     if (llGetInventoryType("hat_idle") == INVENTORY_ANIMATION) {
         KIND = "grasshopper_meadow";
-        STAND = <-0.68, 0.0, 0.03>;
+        STAND = <-0.68, 0.0, 0.29>;
         TOOL = "OSFishing Straw Hat";
         ANIM_IDLE = "hat_idle";   ANIM_ACT = "hat_drop"; ANIM_FIND = "hat_peek";
         SND_ACT = "hat_flop";     SND_BAIT = "hopper_caught"; SND_FIND = "meadow_find";
