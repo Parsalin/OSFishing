@@ -513,6 +513,57 @@ def corn_munch(rng):
     return out
 
 
+# ── Bread dough ─────────────────────────────────────────────
+def dough_fold(rng):
+    """Dough folded over and pressed down on a board: a soft stretch, a deep thump, a little sticky squish."""
+    out = silence(.9)
+    mix(out, shape(bandpass(noise(.35, rng), lambda t: 420 + 500 * t, 1.1), hump(.16, .08, .05)), 0, .35)
+    mix(out, shape(bandpass(noise(.3, rng), 110, 1.0), hump(.02, .012, .07)), .28, 2.2)
+    mix(out, ring([(92, .8, .05), (171, .25, .03)], .25), .29, .8)
+    for _ in range(16): mix(out, shape(bandpass(noise(.05, rng), rng.uniform(480, 1500), 5), hump(.008, .004, .012)), .30 + abs(rng.gauss(.05, .08)), rng.uniform(.15, .45))
+    return out
+
+def flour_puff(rng):
+    """A pinch of flour shaken out over the board."""
+    out = silence(.9)
+    for at, g in ((.02, .7), (.19, 1.0), (.36, .8)): mix(out, shape(bandpass(noise(.3, rng), rng.uniform(2600, 3600), .7), hump(.07, .035, .07)), at, .5 * g)
+    for _ in range(60): mix(out, shape(bandpass(noise(.01, rng), rng.uniform(3000, 7000), 2), decay(.002, .0003)), .05 + .6 * rng.random(), rng.uniform(.03, .14))
+    return out
+
+def dough_splash(rng):
+    """A few drops of water flicked from the fingers."""
+    out = silence(.8)
+    for at in (.03, .12, .17, .29, .36):
+        f = rng.uniform(600, 1100); n = int(.07 * SR); ph = 0.0; d = []
+        for i in range(n):
+            t = i / SR; ph += 2 * math.pi * f * (1 + 9 * t) / SR; d.append(math.sin(ph) * math.exp(-t / .016) * min(1, t / .001))
+        mix(out, d, at, rng.uniform(.3, .6)); mix(out, shape(bandpass(noise(.05, rng), 2400, 1.5), decay(.008, .0005)), at, .3)
+    return out
+
+def dough_pat(rng):
+    """Little balls patted into shape, and two warm notes: that will do."""
+    out = silence(1.9)
+    for at, g in ((0, .8), (.17, 1), (.34, .9), (.55, .8), (.70, 1)):
+        mix(out, shape(bandpass(noise(.15, rng), rng.uniform(210, 290), 1.3), hump(.010, .005, .028)), at, 1.5 * g); mix(out, shape(bandpass(noise(.04, rng), 900, 1.2), decay(.008, .0008)), at, .25 * g)
+    for k, f in enumerate((392.0, 493.9)): mix(out, ring([(f, .6, .32), (f * 2, .15, .16), (f * 3.01, .04, .07)], 1.0), .86 + .15 * k, .5)
+    return out
+
+def picnic_find(rng):
+    """Something picked up off a cloth, and two light notes."""
+    out = silence(1.4)
+    mix(out, shape(bandpass(noise(.3, rng), 1700, .8), hump(.10, .05, .06)), 0, .35)
+    for k, f in enumerate((659.3, 880.0)): mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .24 + .13 * k, .6)
+    return out
+
+def roll_bite(rng):
+    """A bite out of a crusty roll: the crust gives way, and a soft chew."""
+    out = silence(1.1)
+    for _ in range(46):
+        a = .02 + abs(rng.gauss(.03, .05)); mix(out, shape(bandpass(noise(.03, rng), rng.uniform(1100, 4200), 1.5), decay(rng.uniform(.002, .007), .0004)), a, rng.uniform(.2, .8))
+    for at, g in ((.06, .8), (.42, .35), (.70, .28)): mix(out, shape(bandpass(noise(.2, rng), 300, .9), hump(.04, .018, .05)), at, g)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -557,6 +608,12 @@ SOUNDS = {
     "corn_drop":        (corn_drop,        .65, False),
     "corn_find":        (corn_find,        .60, False),
     "corn_crunch":      (corn_munch,       .60, False),
+    "dough_squish":     (dough_fold,       .65, False),
+    "flour_puff":       (flour_puff,       .45, False),
+    "dough_splash":     (dough_splash,     .50, False),
+    "dough_pat":        (dough_pat,        .60, False),
+    "picnic_find":      (picnic_find,      .55, False),
+    "roll_bite":        (roll_bite,        .60, False),
 }
 
 

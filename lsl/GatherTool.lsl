@@ -9,7 +9,8 @@
 // A copy someone keeps (the spot's "keep") never gets a channel, so there this
 // script does nothing: it is simply a hat. Give it modify too, so it can be fitted.
 // A kept lantern goes on and off when its owner touches it. A kept ear of corn (corn_munch and
-// corn_crunch inside) is munched: three times, and the next touch is a fresh one.
+// corn_crunch inside) is munched: three times, and the next touch is a fresh one. So is a
+// bread roll (roll_eat and roll_bite inside).
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -40,11 +41,19 @@ integer isLantern() { return llSubStringIndex(llGetObjectName(), "Lantern") != -
 
 integer isCorn() { return llSubStringIndex(llGetObjectName(), "Corn") != -1; }
 
-// Its faces: 0, 1, 2 the kernels from the tip down, 3 cob and husk.
+integer isBread() { return llSubStringIndex(llGetObjectName(), "Bread") != -1; }
+
+// Faces: 0, 1, 2 what is eaten, from the tip down; 3 cob and husk, or the last bit of bread.
 bites(integer n) {
     gBites = n;
     integer i;
     for (; i < 3; ++i) llSetAlpha((float)(i >= n), i);
+}
+
+// The animation (0) and the sound (1) of a bite.
+string food(integer i) {
+    if (isBread()) return llList2String(["roll_eat", "roll_bite"], i);
+    return llList2String(["corn_munch", "corn_crunch"], i);
 }
 
 munch() {
@@ -55,8 +64,8 @@ munch() {
         return;
     }
     if (llGetAttached() == ATTACH_RHAND && (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION)
-        && llGetPermissionsKey() == llGetOwner() && llGetInventoryType("corn_munch") == INVENTORY_ANIMATION)
-        llStartAnimation("corn_munch");
+        && llGetPermissionsKey() == llGetOwner() && llGetInventoryType(food(0)) == INVENTORY_ANIMATION)
+        llStartAnimation(food(0));
     llSetTimerEvent(0.75);          // the cob is at the mouth
 }
 
@@ -76,6 +85,11 @@ useGrip() {
     }
     if (isCorn()) {                                           // by the stalk, in either hand, the ear out by the thumb
         HOLD_POS = <0.051, 0.0, -0.015>;
+        HOLD_ROT = <0.0, 90.0, 0.0>;
+        return;
+    }
+    if (isBread()) {                                          // round its lower half, standing up out of the fist
+        HOLD_POS = <0.022, 0.0, -0.030>;
         HOLD_ROT = <0.0, 90.0, 0.0>;
         return;
     }
@@ -172,7 +186,7 @@ default {
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
             }
-            if (isCorn()) {
+            if (isCorn() || isBread()) {
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);
                 integer at = llGetAttached();
                 if (!gWorn && (at == ATTACH_RHAND || at == ATTACH_LHAND)) {
@@ -194,13 +208,13 @@ default {
     touch_start(integer n) {
         if (gCh || llDetectedKey(0) != llGetOwner()) return;
         if (isLantern()) light(!gLit);
-        else if (isCorn()) munch();
+        else if (isCorn() || isBread()) munch();
     }
 
     timer() {
         if (!gCh) {                                           // a bite of the kept ear
             llSetTimerEvent(0.0);
-            if (llGetInventoryType("corn_crunch") == INVENTORY_SOUND) llTriggerSound("corn_crunch", 0.6);
+            if (llGetInventoryType(food(1)) == INVENTORY_SOUND) llTriggerSound(food(1), 0.6);
             bites(gBites + 1);
             return;
         }

@@ -2279,7 +2279,7 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=2'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=2'], dough:['DoughBoard','/hud/dough.js?v=1'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
@@ -2300,7 +2300,7 @@ async function gatherKeep(b) {
   b.disabled = true; setTimeout(() => { b.disabled = false; }, 6000);
   const r = await api('web_gather_keep');
   const what = state.gather && state.gather.keep;
-  showToast(r.success ? (what === 'corn' ? 'The corn is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
+  showToast(r.success ? (what === 'roll' ? 'The bread roll is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'corn' ? 'The corn is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
 }
 function hatLine(round) {
   const d = state.gatherDug, got = gatherGotLine();
@@ -2377,6 +2377,37 @@ function shuckBed(round) {
   ShuckBucket.show(round, gatherShuck, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
   return h('div',{class:'ga-bed sw'}, ShuckBucket.el);
 }
+// Bread dough
+async function gatherDough(what) {
+  const r = await api('web_gather_dough', { round_id: state.gatherRound.id, do: what });
+  if (!r.success) { showToast(r.error || 'That did not work', true); loadGather(); return null; }
+  const c = r.dough, bait = r.view.bait, now = r.view.round;
+  return { look: now.dough, on: now.on, n: c.n, tell() {
+    state.gather = r.view; state.gatherRound = now; state.gatherDug = c;
+    if (c.n) state.gatherGot[bait] = (state.gatherGot[bait] || 0) + c.n;
+    if (c.find) state.gatherGot[c.find] = (state.gatherGot[c.find] || 0) + 1;
+    render();
+  } };
+}
+const DOUGH_WET = ['It cracks where it folds.', 'A little dry and stiff.', 'It feels just soft enough.', 'It clings to your fingers.', 'It sticks and pulls into strings.'];
+const DOUGH_SMOOTH = ['Still shaggy.', 'Coming together, but lumpy.', 'Nearly smooth.', 'Smooth, and it slowly springs back.', 'Very tight now. Much more would make it tough.'];
+const DOUGH_WHY = { right:'Just right.', wet:'It was still too wet.', dry:'It was still too dry.', early:'It could have done with more folding.', tough:'It was worked a little too long.' };
+function doughLine(round) {
+  const d = state.gatherDug, extra = d ? d.extra.join(' ') : '', o = round.dough;
+  if (!round.open) {
+    const other = Object.entries(state.gatherGot).filter(([k]) => k !== state.gather.bait).map(([k]) => k), n = round.got, got = [n ? (n > 1 ? `${n} good balls of dough` : 'one good ball of dough') : '', ...other].filter(Boolean).join(' and ');
+    return [got ? `You made ${got}.` : 'It fell apart. Nothing this time.', h('small',null, d && d.full ? 'You can\'t carry any more dough.' : extra || (d ? DOUGH_WHY[d.why] : ''))];
+  }
+  if (d && d.do === 'find') return [d.find ? `You found ${d.find}!` : 'You can\'t carry any more of that.', h('small',null, extra || (round.digs_left ? 'Now, back to the dough.' : 'No moves left. Roll it into balls.'))];
+  if (round.on) return [round.on === 'flour' ? 'A pinch of flour.' : 'A splash of water.', h('small',null, round.digs_left ? 'Fold it in to feel the difference.' : 'No moves left. Roll it into balls.')];
+  if (!o) return ['Drag the dough towards you to fold it.', h('small',null, round.find ? `${round.find === 'wax' ? 'There is honeycomb' : 'There are berries'} by the board. Picking that up costs two moves.` : 'Every batch is different. A fold tells you what it needs.')];
+  return [DOUGH_WET[o.wet + 2], h('small',null, DOUGH_SMOOTH[o.smooth] + (round.digs_left ? '' : ' No moves left: roll it into balls.'))];
+}
+function doughBed(round) {
+  if (!window.DoughBoard) return craftNote('The board did not load. Close this and open it again.');
+  DoughBoard.show(round, gatherDough, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
+  return h('div',{class:'ga-bed sw'}, DoughBoard.el);
+}
 // Crickets
 async function gatherCreep(from, moves, pick) {
   const r = await api('web_gather_creep', { round_id: state.gatherRound.id, from, moves, pick });
@@ -2437,6 +2468,7 @@ function gatherLine(g, round) {
   if (g.game === 'hat') return hatLine(round);
   if (g.game === 'lights') return lightsLine(round);
   if (g.game === 'shuck') return shuckLine(round);
+  if (g.game === 'dough') return doughLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
@@ -2485,6 +2517,7 @@ const GAME_WORDS = {
   hat:   { how:'Drop your hat where one is about to land.', where:'jumping', start:'Take the hat', again:'Again', go:'drops of the hat' },
   lights:{ how:'Cover the lantern, see what glows, and remember where.', where:'glowing', start:'Take the lantern', again:'Again', go:'reaches' },
   shuck: { how:'Peel the corn strip by strip, and choose which ears are worth it.', where:'in the bucket', start:'Look in the bucket', again:'Another bucket', go:'pulls' },
+  dough: { how:'Fold the dough, feel what it needs, and stop when it is just right.', where:'in the bowl', start:'Flour your hands', again:'Another batch', go:'moves' },
 };
 function renderGather() {
   const g = state.gather;
@@ -2513,9 +2546,9 @@ function renderGather() {
   const f = g.fridge;
   return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-top'},
-      h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
+      !open && g.digs > 5 ? null : h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
       fit, open && view && view.sound ? h('button',{class:'link',onClick:()=>{ view.sound(!view.sound()); render(); }}, view.sound() ? 'Sound on' : 'Sound off') : null, open ? null : keep, left),
-    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : g.game === 'shuck' ? shuckBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : g.game === 'shuck' ? shuckBed(round) : g.game === 'dough' ? doughBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),
@@ -2523,7 +2556,7 @@ function renderGather() {
     })),
     h('div',{class:'ga-foot'},
       h('div',{class:'ga-line',role:'status'}, ...gatherLine(g, round)),
-      open ? null : more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, words.again) : null),
+      open ? (round.dough ? h('button',{class:'btn btn-primary',onClick:()=>DoughBoard.roll()},'Roll it into balls') : null) : more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, words.again) : null),
     !open && !more ? craftNote(g.asleep ? 'It is getting light, and they are going to sleep.' : g.ready ? 'That was your last round here today.' : 'It is picked clean. Fishing nearby gives it time to recover.') : null,
     !open && g.low ? craftNote('This spot is getting thin. If you fish here, it recovers faster.') : null,
     !open && f && f.extra ? craftNote(`${f.safe} ${g.bait} keep fresh. Your ${f.extra} extra will slowly spoil, so use those first.`) : null));

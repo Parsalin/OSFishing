@@ -64,6 +64,9 @@ MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` (CC0) in `_as
 `corn_film.py` makes the corn game's pictures (`corn_*`). `hand_corn` is the peeled ear alone, to hold by its
 stalk: faces 0, 1, 2 the kernels from the tip down, 3 cob and husk.
 
+`dough_film.py` makes the bread game's pictures (`dough_*`; `python dough_film.py sheet` joins the 25 doughs).
+`hand_roll` is the bread roll alone, to keep and eat: faces 0, 1, 2 the bites from the tip down, 3 the last bit.
+
 `grub_film.py` makes the glow grub game's pictures (`grub_*`). `hand_lamp` is the brass lantern alone, to hold:
 face 0 flame (full bright), 1 glass (alpha blending), 2 brass (give it some shine). The importer sorts a
 mesh's faces by material name, not by the order in the file.

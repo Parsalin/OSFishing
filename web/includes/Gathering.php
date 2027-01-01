@@ -13,6 +13,7 @@
  *   hat    a hat dropped where a grasshopper will land (HatTrick.php).
  *   lights a lantern covered and uncovered to find what glows (LightsOut.php).
  *   shuck  husks pulled off ears of corn to see which is worth it (Shuck.php).
+ *   dough  bread dough folded until it feels right (Dough.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -30,6 +31,7 @@ require_once __DIR__ . '/Hush.php';
 require_once __DIR__ . '/HatTrick.php';
 require_once __DIR__ . '/LightsOut.php';
 require_once __DIR__ . '/Shuck.php';
+require_once __DIR__ . '/Dough.php';
 
 class Gathering
 {
@@ -89,6 +91,11 @@ class Gathering
             'name' => 'Corn Basket', 'game' => 'shuck', 'digs' => 8, 'bait' => 'Corn Kernels', 'cost' => 1, 'tool' => 'Corn',
             'keep' => 'corn',
             'finds' => ['berries' => 30, 'wax' => 30],   // % chance that one lies under an ear
+        ],
+        'bread_picnic' => [
+            'name' => 'Bread Picnic', 'game' => 'dough', 'digs' => 8, 'bait' => 'Bread Dough', 'cost' => 1,
+            'keep' => 'roll',
+            'finds' => ['berries' => 22, 'wax' => 22],   // % chance that one lies beside the bowl
         ],
     ];
 
@@ -259,7 +266,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -491,6 +498,54 @@ class Gathering
         return ['shuck' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /**
+     * One move on the dough. $do: fold, flour, water, find (pick up what lies there) or roll.
+     * Out of moves the round stays open: rolling it into balls is always free, and ends it.
+     */
+    public static function dough(array $player, int $roundId, string $do): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'dough') json_error('There is no dough here.');
+        if (!in_array($do, ['fold', 'flour', 'water', 'find', 'roll'], true)) json_error('Unknown move', 400);
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $do, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            $left = (int)$round['digs_left'];
+            $r = ['do' => $do, 'n' => 0, 'why' => '', 'find' => null, 'part' => '', 'full' => false];
+            $cost = ['find' => Dough::TAKE, 'roll' => 0][$do] ?? 1;
+            if ($left < $cost) self::fail($pdo, $do === 'find' ? 'You would need two moves for that.' : 'No moves left. Roll it into balls.', 409);
+            $left -= $cost;
+            if ($do === 'fold') $layout = Dough::fold($layout);
+            elseif ($do === 'flour' || $do === 'water') $layout = Dough::add($layout, $do === 'water');
+            elseif ($do === 'find') {
+                if (!$layout['find'] || !empty($layout['find']['took'])) self::fail($pdo, 'There is nothing lying there.', 409);
+                $layout['find']['took'] = 1;
+                $r['find'] = Crafting::giveFoundPart($pdo, $pid, $layout['find']['part']);
+                if ($r['find'] === null) $r['full'] = true; else $r['part'] = $layout['find']['part'];
+            } else {
+                if (!$layout['folds']) self::fail($pdo, 'Fold it first.', 409);
+                for ($i = Dough::balls($layout); $i > 0; $i--) {
+                    if (self::giveBait($pdo, $pid, $kind['bait']) === null) { $r['full'] = true; break; }
+                    $r['n']++;
+                }
+                $r['why'] = Dough::why($layout);
+                $layout['got'] = $r['n'];
+            }
+            $open = $do !== 'roll';
+            $new = ['layout' => json_encode($layout), 'digs_left' => $open ? $left : 0, 'is_open' => $open ? 1 : 0];
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => $new['layout'], ':d' => $new['digs_left'], ':o' => $new['is_open'], ':i' => $roundId]);
+            return $r + ['round' => $new + $round];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['dough' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
     /** A hand between the stones by lamplight. $darks: how long the lamp was covered each time since the last one (LightsOut::readDarks). */
     public static function lights(array $player, int $roundId, string $darks, int $x, int $y): array {
         $pid = (int)$player['id'];
@@ -603,6 +658,7 @@ class Gathering
         if (isset($layout['hoppers'])) return $base + HatTrick::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['grubs'])) return $base + LightsOut::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['ears'])) return $base + Shuck::shown($layout, $open);
+        if (isset($layout['need'])) return $base + Dough::shown($layout);
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {

@@ -33,6 +33,10 @@
 //   animations: corn_idle, corn_pull, corn_rub, corn_pick
 //   sounds:     husk_tear, corn_kernels, corn_drop, corn_find
 //   object:     OSFishing Corn (with corn_munch and corn_crunch inside it)
+//               bread (bare hands, no tool)
+//   animations: dough_idle, dough_fold, dough_dust, dough_ball, dough_pick
+//   sounds:     dough_squish, flour_puff, dough_splash, dough_pat, picnic_find
+//   object:     OSFishing Bread Roll (with roll_eat and roll_bite inside it): only to keep
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -46,7 +50,9 @@
 //                                         result: none, bait or find; or keep: give
 //                                         them a copy of the tool (a button on the page);
 //                                         or dark / light: the lantern was covered, uncovered.
-//                                         part swap: they put one ear back for another
+//                                         part swap: they put one ear back for another;
+//                                         flour / water: that went on the dough;
+//                                         roll: the dough is rolled into balls
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -69,6 +75,10 @@ integer PEEK     = FALSE;    // ANIM_FIND also follows a catch, not just an extr
 string  ANIM_BAIT = "";      // follows a catch (when it isn't ANIM_FIND)
 string  ANIM_PICK = "";      // picks a find up, instead of ANIM_ACT
 string  SND_SWAP = "";
+string  ANIM_ADD = "";       // puts flour or water on, instead of ANIM_ACT
+string  SND_FLOUR = "";
+string  SND_WATER = "";
+string  KEEP     = "";       // what they may keep, when it isn't the tool
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -123,6 +133,20 @@ setKind() {
         SND_SWAP = "corn_drop";
         DUST = <0.68, 0.72, 0.40>;
         DIP_SEC = 0.5;
+        DIG_SEC = 1.3;
+        return;
+    }
+    if (llGetInventoryType("dough_idle") == INVENTORY_ANIMATION) {
+        KIND = "bread_picnic";
+        STAND = <-0.68, 0.0, 0.03>;
+        TOOL = "";
+        KEEP = "OSFishing Bread Roll";
+        ANIM_IDLE = "dough_idle"; ANIM_ACT = "dough_fold"; ANIM_FIND = "";
+        ANIM_BAIT = "dough_ball"; ANIM_PICK = "dough_pick"; ANIM_ADD = "dough_dust";
+        SND_ACT = "dough_squish"; SND_BAIT = "dough_pat"; SND_FIND = "picnic_find";
+        SND_FLOUR = "flour_puff"; SND_WATER = "dough_splash";
+        DUST = <0.95, 0.93, 0.88>;
+        DIP_SEC = 0.75;
         DIG_SEC = 1.3;
         return;
     }
@@ -384,6 +408,9 @@ checkSeat() {
         llRegionSay(CH_HUD, "GATHER_CLOSE|" + (string)gSitter);
         anim(ANIM_FIND, FALSE);
         anim(ANIM_ACT, FALSE);
+        anim(ANIM_BAIT, FALSE);
+        anim(ANIM_PICK, FALSE);
+        anim(ANIM_ADD, FALSE);
         anim(ANIM_IDLE, FALSE);
         anim(ANIM_DARK, FALSE);
         takeTool();
@@ -409,24 +436,31 @@ checkSeat() {
 
 // A copy of the tool to keep, for the sitter only. Not twice for a double click.
 giveTool() {
-    if (llGetInventoryType(TOOL) != INVENTORY_OBJECT || gSitter == NULL_KEY || llGetTime() < gGiveAt) return;
+    string what = KEEP;
+    if (what == "") what = TOOL;
+    if (llGetInventoryType(what) != INVENTORY_OBJECT || gSitter == NULL_KEY || llGetTime() < gGiveAt) return;
     gGiveAt = llGetTime() + 5.0;
-    llGiveInventory(gSitter, TOOL);
+    llGiveInventory(gSitter, what);
 }
 
 // Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
     if (gResult == "") {
         integer pick = ANIM_PICK != "" && result == "find";
+        string go = ANIM_ACT;
+        if (pick) go = ANIM_PICK;
+        else if (part == "roll" && ANIM_ADD != "") go = ANIM_BAIT;
+        else if ((part == "flour" || part == "water") && ANIM_ADD != "") go = ANIM_ADD;
         anim(ANIM_FIND, FALSE);
         anim(ANIM_BAIT, FALSE);
         anim(ANIM_PICK, FALSE);
+        anim(ANIM_ADD, FALSE);
         anim(ANIM_ACT, FALSE);
-        if (pick) anim(ANIM_PICK, TRUE);
-        else anim(ANIM_ACT, TRUE);
+        anim(go, TRUE);
         if (part == "swap") playSound(SND_SWAP, 0.5);
         gDigAt = llGetTime() + DIG_SEC;
-        if (pick) gDipAt = 0.0;
+        if (pick || go == ANIM_BAIT) gDipAt = 0.0;
+        else if (go == ANIM_ADD) gDipAt = llGetTime() + 1.2;     // shaken off over the dough
         else if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
         else playSound(SND_ACT, 0.6);
     }
@@ -438,7 +472,12 @@ act(string result, string part) {
 // The net goes in, or the hat is down.
 dip() {
     gDipAt = 0.0;
-    playSound(SND_ACT, 0.6);
+    if (gPart == "water" && SND_WATER != "") {
+        playSound(SND_WATER, 0.5);
+        return;
+    }
+    if (gPart == "flour" && SND_FLOUR != "") playSound(SND_FLOUR, 0.5);
+    else playSound(SND_ACT, 0.6);
     if (WATER) ripple();
     else puff();
 }
@@ -451,7 +490,7 @@ turnUp() {
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
-        anim(ANIM_BAIT, TRUE);
+        if (gPart != "roll") anim(ANIM_BAIT, TRUE);     // rolling has begun already
         playSound(SND_BAIT, 0.6);
     }
     else if (r == "find") {

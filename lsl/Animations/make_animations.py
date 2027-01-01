@@ -1031,6 +1031,99 @@ def anim_corn_munch():
 MOUTH = (0, 68.6, 5.6)
 
 
+# ── Bread: on the knees at a board, both bare hands on a lump of dough ─────
+KNEAD = dict(hip=(0, 44, 0), abdomen=(0, 23, 0), chest=(0, 15, 0), neck=(0, -18, 0))
+PUSH = dict(hip=(0, 49, 0), abdomen=(0, 28, 0), chest=(0, 21, 0), neck=(0, -26, 0))
+
+
+def dough(left, right, lroll=-12, rroll=12, rpole=(-0.9, 0.5, -0.5), **kw):
+    """Kneeling like hands(), but each hand goes its own way. x = the avatar's left."""
+    kw = {**KNEAD, **kw}
+    thigh = -61 - kw["hip"][1]
+    p = pose(KNEEL, lLeg=((10, thigh, 0), 150, 62), rLeg=((-10, thigh, 0), 150, 62), **kw)
+    p = reach(p, "l", left, (0.9, 0.5, -0.5), lroll)
+    return reach(p, "r", right, rpole, rroll)
+
+
+def both(apart, y, z, roll=-12, **kw):
+    return dough((apart, y, z), (-apart, y, z), roll, -roll, **kw)
+
+
+def anim_dough_idle():
+    # Hands resting on the dough, feeling it: a slow press with one and then the other. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, breath = math.sin(a), math.cos(a), math.sin(2 * a)
+        return dough((2.9, 5.3 + 0.4 * s, 19.8 + 0.5 * c), (-2.9, 5.3 - 0.4 * s, 19.8 - 0.5 * c),
+                     chest=(0, 15 + 0.6 * breath, 0), head=(3 * s, 4 + 1.2 * c, 3 * s))
+    return wobble(KNEEL, 0, 8.0, 1.0, f)
+
+
+def anim_dough_fold():
+    # Over the far edge, bring it back over itself, and lean in with the heels of both hands (1.0 s).
+    start = anim_dough_idle()[0][1]
+    return [(0.0, start),
+            (0.35, both(3.2, 5.6, 22.4, -20, head=(0, 8, 0), **{**KNEAD, "hip": (0, 46, 0)})),
+            (0.7, both(2.7, 9.2, 19.0, -24, head=(0, 12, 0))),
+            (1.0, both(2.4, 4.6, 20.2, 0, head=(0, 6, 0), **PUSH)),
+            (1.25, both(2.4, 4.3, 21.6, 0, head=(0, 4, 0), **PUSH)),
+            (1.65, dough((3.8, 5.2, 20.6), (-2.2, 5.4, 18.6), head=(2, 11, 2))),
+            (2.1, start)]
+
+
+def anim_dough_dust():
+    # The left hand fetches a pinch from the bowl, or wet fingers from the cup, and shakes it over the dough.
+    start = anim_dough_idle()[0][1]
+    rest = (-3.2, 5.3, 19.4)
+    low = {**KNEAD, "hip": (0, 50, 0), "abdomen": (6, 27, 0), "neck": (0, -18, 0)}
+    return [(0.0, start),
+            (0.5, dough((8.5, 7.4, 25.0), rest, head=(14, 4, 0), **low)),
+            (0.75, dough((8.3, 6.4, 25.2), rest, head=(14, 4, 0), **low)),
+            (1.25, dough((1.6, 14.0, 20.5), rest, head=(2, 9, 0))),
+            (1.42, dough((0.6, 13.2, 20.9), rest, head=(1, 9, 0))),
+            (1.59, dough((1.9, 14.0, 20.2), rest, head=(1, 9, 0))),
+            (1.76, dough((0.7, 13.2, 20.7), rest, head=(1, 9, 0))),
+            (2.4, start)]
+
+
+def anim_dough_ball():
+    # A piece of it rolled round between the palms in front of the chest, a look, and a nod.
+    start = anim_dough_idle()[0][1]
+    up = dict(hip=(0, 15, 0), abdomen=(0, 8, 0), chest=(0, 6, 0), neck=(0, 5, 0))
+
+    def roll(a):
+        c, s = 0.9 * math.cos(a), 0.9 * math.sin(a)
+        return dough((1.9, 20.5 + s, 15.5 + c), (-1.9, 20.5 - s, 15.5 - c), CUPPED, -CUPPED, head=(0, 15, 0), **up)
+    k = [(0.0, start), (0.3, both(2.4, 5.0, 19.8, -30, head=(0, 11, 0))), (0.85, roll(0))]
+    k += [(round(0.85 + 0.19 * i, 3), roll(i * math.pi / 2)) for i in range(1, 9)]
+    return k + [(2.75, dough((2.3, 21.0, 15.0), (-2.3, 21.0, 15.0), CUPPED, -CUPPED, head=(0, 21, 0), **up)),
+                (3.05, dough((2.3, 21.0, 15.0), (-2.3, 21.0, 15.0), CUPPED, -CUPPED, head=(0, 12, 0), **up)),
+                (3.9, start)]
+
+
+def anim_dough_pick():
+    # Something lies beside the board: the right hand picks it up and lifts it to look.
+    start = anim_dough_idle()[0][1]
+    rest = (3.2, 5.3, 19.4)
+    low = {**KNEAD, "hip": (0, 49, 0), "abdomen": (-7, 26, 0), "neck": (0, -18, 0)}
+    return [(0.0, start),
+            (0.7, dough(rest, (-9.5, 5.2, 21.0), head=(-15, 6, 0), **low)),
+            (1.0, dough(rest, (-9.3, 4.2, 21.0), head=(-15, 6, 0), **low)),
+            (1.7, dough((4.5, 11.5, 15.5), (-3.6, 25.5, 15.5), rroll=20, rpole=(-0.8, -0.6, -0.2), head=(-3, 9, 0), **{**KNEAD, "hip": (0, 24, 0), "neck": (0, 0, 0)})),
+            (2.3, dough((4.5, 11.5, 15.5), (-3.8, 26.0, 15.3), rroll=30, rpole=(-0.8, -0.6, -0.2), head=(-3, 10, -5), **{**KNEAD, "hip": (0, 24, 0), "neck": (0, 0, 0)})),
+            (3.2, start)]
+
+
+def anim_roll_eat():
+    # Standing or anything else: only the right arm and the head. Up, one bite at 0.75 s, and down.
+    def at(x, y, z, head, along):
+        return points(reach(pose(STAND, head=head, neck=(0, 3, 0)), "r", (x, y, z), (-0.8, -0.8, 0.0)), "r", along)
+    over = (0.80, 0.42, -0.42)
+    down = at(-9.5, 45.0, 10.0, (0, 2, 0), (0.25, 0.75, 0.60))
+    return [(0.0, down), (0.55, at(-5.4, MOUTH[1] - 2.0, MOUTH[2] + 3.4, (-3, 7, 0), over)), (0.75, at(-4.6, MOUTH[1] - 1.5, MOUTH[2] + 2.3, (-3, 12, 0), over)),
+            (1.0, at(-6.2, MOUTH[1] - 3.2, MOUTH[2] + 4.0, (-1, 5, 0), over)), (1.9, down)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1070,6 +1163,12 @@ ANIMS = {
     "corn_rub":                 (anim_corn_rub, None),
     "corn_pick":                (anim_corn_pick, None),
     "corn_munch":               (anim_corn_munch, MUNCH),
+    "dough_idle":               (anim_dough_idle, None),
+    "dough_fold":               (anim_dough_fold, None),
+    "dough_dust":               (anim_dough_dust, None),
+    "dough_ball":               (anim_dough_ball, None),
+    "dough_pick":               (anim_dough_pick, None),
+    "roll_eat":                 (anim_roll_eat, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1127,6 +1226,12 @@ SETTINGS = {
     "corn_rub":                 (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "corn_pick":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "corn_munch":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "dough_idle":               (4, True,  0.0,  0.6, 0.5, HAND_RELAXED),
+    "dough_fold":               (5, False, 0.0,  0.2, 0.3, HAND_RELAXED),
+    "dough_dust":               (5, False, 0.0,  0.3, 0.4, HAND_RELAXED),
+    "dough_ball":               (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "dough_pick":               (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "roll_eat":                 (5, False, 0.0,  0.3, 0.4, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

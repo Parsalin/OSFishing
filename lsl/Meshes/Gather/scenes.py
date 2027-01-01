@@ -405,11 +405,52 @@ def bread_picnic():
     for v in sack.data.vertices: a = math.atan2(v.co.y, v.co.x); k = 1+.05*math.sin(a*5+1)*(.4+v.co.z*6)+.05*noise.noise(v.co*14); v.co.x *= k; v.co.y *= k*.88
     T = .034; base = [cloth, put(sack, .3, .22, .024, (0, -4, 0)), put(tube([(.034*math.cos(q), .031*math.sin(q), 0) for q in [6.283*i/16 for i in range(17)]], .0045, 5, mat_noise((.35, .25, .14), (.5, .38, .22), 60), cap=False), .288, .22, .23), put(asset('wooden_cutting_board', tris=300), .14, -.2, T-.008, (0, 0, 30), .9), put(asset('wooden_bowl_01', tris=900), .05, .2, T-.01, (0, 0, 0), .78)]
     base += [put(asset('hamburger_buns', 'hamburger_buns_01', 500, (.92, .74, .5), 1.05), .17, -.17, T+.028, (0, 0, 40), (2, 1.7, 1.5)), put(asset('hamburger_buns', 'hamburger_buns_03', 400, (.95, .78, .55)), .05, -.28, T+.026, (0, 0, 100), 1.1)]
-    base += [put(lump((.05, .035, .004), .5, 3, flour), -.1, .02, T-.004)]
+    board = put(asset('wooden_cutting_board', tris=300, gain=1.1), -.15, -.02, T-.008, (0, 0, 84), (1.0, 1.15, .9)); B = max(v.co.z for v in board.data.vertices)       # the board they knead on
+    base += [board, put(lump((.085, .07, .003), .5, 3, flour), -.16, -.02, B-.001), put(lump((.058, .056, .022), .3, 3, flour), .05, .2, T+.032)]
+    clay = mat_noise((.42, .20, .11), (.56, .29, .17), 26); base += [put(lathe([(.001, 0), (.026, .002), (.034, .02), (.038, .050), (.040, .054), (.037, .055), (.034, .048), (.030, .018), (.001, .012)], 18, clay), -.02, .31, T-.004)]
     def ball(x, y, r, z=T): return put(lump((r*1.12, r*R(.95, 1.1), r*.58), .26, 3, dough, 2.0), x, y, z+r*.44, (0, 0, R(0, 360)))
-    item = [ball(.05, .2, .072, T-.005), ball(-.1, .0, .03), ball(-.16, .06, .027), ball(-.05, .055, .025), ball(-.17, -.03, .029), ball(-.1, -.075, .026), ball(-.23, .02, .025)]
+    item = [put(lump((.070, .064, .044), .16, 4, dough, 1.6), -.17, -.02, B+.030), ball(-.03, .05, .028, B-.004), ball(-.02, -.02, .026, B-.004), ball(-.035, -.09, .027, B-.004)]
     bz = .036; plants = [grass(ring(10, .56, .68), 'abc')]
-    return gr, {'Base': base, 'Item': item, 'Find_Berries': berries(-.24, .2, 14, z=bz), 'Find_Beeswax': honeycomb(-.2, -.22, rot=(0, 0, 40), z=bz)}, {'Plants': plants}, {'sizes': {'Base': 1024}, 'soft': {'Item': .55, 'Base': .7}}
+    return gr, {'Base': base, 'Item': item, 'Find_Berries': berries(-.24, .25, 14, z=bz), 'Find_Beeswax': honeycomb(-.10, -.31, rot=(0, 0, 40), z=bz)}, {'Plants': plants}, {'sizes': {'Base': 1024}, 'soft': {'Item': .55, 'Base': .7}}
+
+def roll_skin():
+    """One picture for all of the bread roll: crust on the left half (round it, along it), crumb on the right."""
+    n = 512; rng = np.random.default_rng(4); im = np.ones((n, n, 4), np.float32)
+    def cloud(c, seed):
+        r = np.random.default_rng(seed); o = np.zeros((n, n)); k = c; a = 1.0
+        while k <= 128: g = r.random((k, k)); g = np.pad(g, ((0, 1), (0, 1)), 'wrap'); y = np.linspace(0, k, n, endpoint=False); i = y.astype(int); f = y-i; f = f*f*(3-2*f); q = g[i]*(1-f)[:, None]+g[i+1]*f[:, None]; o += a*((q[:, i])*(1-f)+(q[:, i+1])*f); k *= 2; a *= .55
+        return (o-o.min())/(o.max()-o.min())
+    v, u = np.mgrid[0:n, 0:n]/n; c1, c2 = cloud(4, 1), cloud(24, 2); top = .5+.5*np.cos((u*2-.25)*2*np.pi)        # darkest along its top
+    t = np.clip(.10+.95*top**.7*(.60+.6*c1)+.35*(c2-.5), 0, 1)[..., None]; crust = np.array([.86, .62, .30])*(1-t)+np.array([.50, .23, .07])*t
+    cut_ = np.exp(-(((v*3.3+(u*2-.25)*1.9) % 1-.5)/.17)**4)*np.clip(top*2.6-1.25, 0, 1)*(.6+.6*c2); crust = crust*(1-.9*cut_[..., None])+np.array([.95, .79, .50])*.9*cut_[..., None]; flour_ = (c2 > .72)*top*.25; crust = crust*(1-flour_[..., None])+.95*flour_[..., None]
+    x, y = (u-.75)*4, (v-.5)*2; d = np.hypot(x, y); crumb = np.array([.96, .89, .73])*(.93+.10*c2[..., None]); pores = np.zeros((n, n))
+    for _ in range(420): a, r = rng.random()*6.3, rng.random()**.6*.93; s = .012+.045*rng.random()**3; pores = np.maximum(pores, np.exp(-(((x-r*np.cos(a))/s)**2+((y-r*np.sin(a))/(s*rng.uniform(.6, 1.2)))**2)*1.2)*rng.uniform(.35, .9))
+    crumb = crumb*(1-.34*pores[..., None]); e = np.clip((d-.90)/.10, 0, 1)[..., None]; crumb = crumb*(1-e)+np.array([.70, .44, .18])*e
+    im[:, :, :3] = np.where((u < .5)[..., None], crust, crumb); return im.astype(np.float32)
+
+def hand_roll():
+    """A bread roll to hold and eat: standing on its end, three bites (a face each, from the top down) over what stays in the hand."""
+    random.seed(6); L = .112; im = roll_skin(); cuts = [0, .046, .068, .090, L]; d = .011
+    def rad(z): t = 2*z/L-1; return max(.0002, .0335*max(0, 1-abs(t)**2.5)**.55)
+    def p(a, z, f=1.0): r = rad(z)*(1+.05*noise.noise(Vector((math.cos(a)*1.3, math.sin(a)*1.3, z*26)))-.045*math.exp(-((((z/L*3.3+(a/6.2832-.25)*1.9) % 1)-.5)/.17)**4)*max(0, math.sin(a))**1.5)*f; return (r*math.cos(a)*.86, r*math.sin(a)*1.06, z)
+    def piece(z0, z1, mat):
+        """Crust between two bites, and the crumb in the bite above it: hollow, with the marks of teeth round its edge."""
+        V, F, U = [], [], []; n, m = 36, 10
+        lip = lambda a, z: 0 if z in (0, L) else .0022*abs(math.sin(a*4+z*90))-.0015
+        for i in range(m+1):
+            for k in range(n+1): a = 2*math.pi*k/n; z = (z0+lip(a, z0))*(1-i/m)+(z1+lip(a, z1))*i/m; V.append(p(a, z)); U.append((.006+.488*k/n, z/L))
+        for i in range(m):
+            for k in range(n): q = i*(n+1)+k; F.append((q, q+1, q+n+2, q+n+1))
+        if z1 < L:
+            b = len(V); R_ = 5
+            for i in range(R_+1):
+                f = 1-i/R_
+                for k in range(n): a = 2*math.pi*k/n; x, y, _ = p(a, z1, f); V.append((x, y, z1+lip(a, z1)*f*f-d*(1-f*f)+.0012*noise.noise(Vector((x*260, y*260, z1*70)))*(0 < i))); U.append((.75+.243*f*math.cos(a), .5+.486*f*math.sin(a)))
+            for i in range(R_):
+                for k in range(n): F.append((b+i*n+k, b+i*n+(k+1) % n, b+(i+1)*n+(k+1) % n, b+(i+1)*n+k))
+        return new_obj('roll', V, F, U, mat)
+    cut('bite_c', im); cut('bite_b', im); cut('bite_a', im); i_ = bpy.data.images.new('rollskin', 512, 512); i_.pixels.foreach_set(im.ravel())
+    return None, {'Tool': [piece(cuts[0], cuts[1], mat_uv_img(i_))]}, {'Tool': [('bite_'+c, [piece(cuts[k], cuts[k+1], None)]) for c, k in (('a', 3), ('b', 2), ('c', 1))]}, {'sizes': {'Tool': 512}, 'ao': .5, 'soft': {'Tool': .35}}
 
 def cricket_log():
     gr = ground('mud_forest', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.015*fbm(x, y, 5, 2), .85, tint=(1.15, 1.1, 1), tex2='forest_leaves_03', mask=lambda x, y: .55+.9*fbm(x, y, 2, 6), gain2=.95, size2=.7)

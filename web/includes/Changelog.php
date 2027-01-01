@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-bread-picnic', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Bread Dough has a picnic blanket of its own. Every batch is different: fold it, feel whether it wants flour or water, and roll it into balls when it is just right. You can keep a bread roll to eat.'],
         ['id' => '2027-01-01-corn-basket', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Corn has a basket of its own. Pick an ear, peel it strip by strip, and decide whether it is worth finishing. You can keep an ear of corn to munch on.'],
         ['id' => '2027-01-01-glow-grub-den', 'date' => '2027-01-01', 'type' => 'new',

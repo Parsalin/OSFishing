@@ -1712,6 +1712,16 @@ try {
             if ($sh['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_dough':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::dough($player, (int)require_param('round_id'), (string)require_param('do'));
+            $dg = $res['dough'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $dg['find'] !== null ? 'find' : ($dg['n'] ? 'bait' : 'none'), 'part' => $dg['part'] ?: ($dg['do'] === 'fold' || $dg['do'] === 'find' ? '' : $dg['do'])]);
+            if ($dg['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
         case 'web_gather_lamp':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

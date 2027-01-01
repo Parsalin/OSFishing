@@ -93,6 +93,12 @@ animation that's missing.
 | `corn_rub` | GatherSpot (corn) | 5 | no | Ear tipped to the bucket, kernels rubbed loose, a nod (over `corn_idle`) |
 | `corn_pick` | GatherSpot (corn) | 5 | no | Right hand picks something up and lifts it to look (over `corn_idle`) |
 | `corn_munch` | GatherTool (a kept ear) | 5 | no | Right arm and head only: three bites at 0.8, 1.26 and 1.7 s |
+| `dough_idle` | GatherSpot (bread) | 4 | yes | Kneeling over a board, both hands on the dough, pressing slowly |
+| `dough_fold` | GatherSpot (bread) | 5 | no | Far edge up and over, and both palms lean in at 1.0 s (over `dough_idle`) |
+| `dough_dust` | GatherSpot (bread) | 5 | no | Left hand to the bowl, and a shake over the dough from 1.25 s (over `dough_idle`) |
+| `dough_ball` | GatherSpot (bread) | 5 | no | Sits up, rolls a ball between the palms, a nod (over `dough_idle`) |
+| `dough_pick` | GatherSpot (bread) | 5 | no | Right hand picks something up and lifts it to look (over `dough_idle`) |
+| `roll_eat` | GatherTool (a kept bread roll) | 5 | no | Right arm and head only: one bite at 0.75 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

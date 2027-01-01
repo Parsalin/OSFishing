@@ -222,6 +222,30 @@ count on the HUD, standing up puts the tool away.
   takes a bite; the kernels are three faces (`kern_a` to `kern_c`), hidden from the tip
   down; the fourth touch is a fresh ear. The arm only moves in the right hand.
 
+## Bread, "Just Right" (built 2027-01-01)
+
+- One lump of dough, eight moves, no clock. A fold (drag down, or a click) works it
+  and shows how wet and how smooth it seems; flour or water changes it, which only
+  shows at the next fold. "Roll it into balls" is free and ends the round, also with
+  no moves left. Every batch differs: how wet, how thirsty its flour, how much folding.
+- The further from right (wetness steps plus folds too few or too many), the fewer
+  balls. A sign is one step off 12% of the time. Afterwards the page says what it was.
+- Berries or beeswax lie beside the board in 44% of rounds, seen from the start; two moves.
+- Measured over 30,000 rounds each: with care 1.7 balls, only folding 0.6, at random 0.2.
+  3 at most.
+- Rules: `web/includes/Dough.php`; page `web/public/hud/dough.js`; pictures
+  `dough_film.py`: 25 doughs in one sheet (5 wetnesses by 5 smoothnesses), then
+  `python dough_film.py sheet`. The fold is that picture turned over itself on a canvas.
+- **One press, one move:** a press is spent when its fold starts. Corn first missed
+  that: holding on after a strip was off tore it again and again, each time refused.
+- No tool, but something to keep (`KEEP` in `setKind()`): a bread roll, eaten like the
+  corn, three bites (faces 0 to 2) and then a fresh one. `roll_eat` and `roll_bite` go
+  inside the roll.
+- New for the scripts: `part` = `flour`, `water` (`ANIM_ADD`) and `roll` (goes straight
+  to `ANIM_BAIT`).
+- The scene got a kneading board, a cup and flour in the bowl. The hands were worked
+  out from the dough's height in the `.dae`: 5.4 inches above the scene's floor.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like
