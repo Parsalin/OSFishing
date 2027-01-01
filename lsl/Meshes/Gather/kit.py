@@ -356,7 +356,7 @@ def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
         b.name = 'Base'; objs['Base'] = b
     for p, o in green.items(): o.hide_render = False; o.data.uv_layers[0].name = 'UVMap'; o = join([objs[p], o]) if p in objs else o; o.name = p; objs[p] = o
     for n, o in objs.items(): o.data.name = n
-    order = ['Base', 'Plants', 'Item', 'Tool', 'Trowel', 'Trap', 'Line'] + [k for k in objs if k.startswith('Find')]
+    order = ['Base', 'Plants', 'Item', 'Tool', 'Trowel', 'Trap', 'Line', 'Jar'] + [k for k in objs if k.startswith('Find')]
     print('SCENE', scene, {k: sum(len(p.vertices)-2 for p in objs[k].data.polygons) for k in order if k in objs},
           'size', [round(v, 3) for v in objs[[k for k in order if k in objs][0]].dimensions])
     export(scene, [objs[k] for k in order if k in objs]); return objs

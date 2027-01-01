@@ -1658,6 +1658,7 @@ try {
                 $res = Gathering::start($player);
                 // The trap leaves the scene: it is down in the water now
                 if (($res['game'] ?? '') === 'rope') PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act', 'result' => 'none', 'part' => 'out']);
+                if (($res['game'] ?? '') === 'still') PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act', 'result' => 'none', 'part' => 'dip']);
                 json_success($res);
             }
             $res = Gathering::dig($player, (int)require_param('round_id'), (int)require_param('place'));
@@ -1735,6 +1736,17 @@ try {
             PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
                 'result' => $rp['find'] !== null ? 'find' : ($rp['n'] ? 'bait' : 'none'), 'part' => $rp['haul'] ? ($rp['part'] ?: 'haul') : 'rope']);
             if ($rp['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
+        case 'web_gather_foot':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::foot($player, (int)require_param('round_id'), require_param('do') === 'lift', optional_param('stirred', '0') === '1');
+            $ft = $res['foot'];
+            if ($ft['lift'] || $ft['news']['settled'])
+                PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                    'result' => $ft['find'] !== null ? 'find' : ($ft['n'] ? 'bait' : 'none'), 'part' => $ft['lift'] ? ($ft['part'] ?: 'lift') : 'tickle']);
+            if ($ft['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
         case 'web_gather_lamp':

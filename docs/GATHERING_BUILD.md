@@ -278,6 +278,26 @@ count on the HUD, standing up puts the tool away.
 - Trap: `llGetTime()` starts again when something is worn, but its script variables are saved with it.
   A "busy until" time must be cleared in `attach` and `on_rez`, or the thing ignores touches for hours.
 
+## Leeches, "Hold Still" (built 2027-01-01)
+
+- A bare foot in the bog. A moment (2.1 s) only goes by while the pointer rests still on it
+  (or the space bar is held). Shadows come a step nearer each moment, 14% turn away, one that
+  arrives settles and swells, and lets go after 3 to 6 moments. Lifting out is free and ends it.
+- Moving the foot uses up a moment and frightens the shadows off. Going off the foot only
+  pauses: a hand on its way to the button must not be punished.
+- Unlike the shrimp, it is all seen: how near they are, how fat the settled ones are. Hidden:
+  when one lets go, which shadow turns away, and what is under the mud.
+- Measured: reading it 1.7, always two 1.5, to the end 1.25, at random 0.8, fidgeting 0.8. Most 3.
+- Rules `web/includes/HoldStill.php`; page `web/public/hud/bog.js`; pictures `bog_film.py` (the
+  foot is cut from the same body model as the cricket hand). Water and leeches are drawn.
+- Scene: a flat stone to sit on (`Base`) and the jar (`Jar`, never hidden; glass is its second
+  face, blend). The stone reaches 5 cm below the ground: the seat is measured from there.
+- `part` = `dip`, `tickle` (`bog_shiver`), `lift`. `perch()` in `make_animations.py` sits on
+  anything low and puts each foot where it should be.
+- To keep: a leech jar (`hand_jar`) to hold up to the light: `jar_look` and `jar_clink` inside.
+- A preview script that stops in its own cleanup leaves the avatar posed and the viewer held for
+  up to a minute: test the cleanup line first.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

@@ -608,6 +608,53 @@ def shell_sea(rng):
     return out
 
 
+# ── Leech bog ───────────────────────────────────────────────
+def bog_dip(rng):
+    """A foot goes slowly into thick, dark water."""
+    out = silence(1.8)
+    mix(out, shape(bandpass(noise(1.1, rng), lambda t: 480 + 260 * math.exp(-t * 3), .8), hump(.28, .15, .25)), 0, 1.0)
+    for _ in range(16): mix(out, bubble(rng.uniform(190, 520), rng.uniform(.015, .04), rng.uniform(.2, .7)), .2 + 1.3 * rng.random(), rng.uniform(.10, .32))
+    return out
+
+def bog_squelch(rng):
+    """The mud lets go of it: a suck, a pop, and drips."""
+    out = silence(1.7)
+    mix(out, shape(bandpass(noise(.55, rng), lambda t: 260 + 1500 * t * t, 2.6), hump(.30, .16, .06)), 0, 1.9)
+    mix(out, bubble(170, .05, 1.0), .40, 1.1); mix(out, shape(bandpass(noise(.12, rng), 700, 1.2), decay(.02, .001)), .41, .9)
+    for _ in range(18): mix(out, bubble(rng.uniform(600, 1500), rng.uniform(.006, .016), rng.uniform(.1, .5)), .55 + 1.0 * rng.random() ** 1.3, rng.uniform(.05, .18))
+    return out
+
+def leech_tickle(rng):
+    """Small quick flutters on the skin, and a low wobble: eep."""
+    out = silence(.9)
+    for i in range(11): mix(out, shape(bandpass(noise(.04, rng), 1500 + 90 * i, 5), hump(.012, .006, .009)), .03 + i * .034, .9 * math.sin(math.pi * (i + 1) / 12))
+    mix(out, ring([(220.0, .5, .16), (233.1, .4, .14)], .5), .36, .5)
+    return out
+
+def leech_pluck(rng):
+    """A rubbery little pop as it comes off, a plop in the jar, and two warm notes."""
+    out = silence(1.9)
+    mix(out, shape(bandpass(noise(.16, rng), lambda t: 500 + 5200 * t, 4), hump(.10, .05, .012)), 0, 1.3); mix(out, bubble(330, .03, 1.0), .12, 1.2)
+    mix(out, bubble(520, .035, .8), .52, .7); mix(out, ring([(2140, .2, .05), (3390, .1, .03)], .2), .53, .35)
+    for k, f in enumerate((392.0, 493.9)): mix(out, ring([(f, .6, .30), (f * 2, .15, .15), (f * 3.01, .04, .07)], 1.0), .80 + .15 * k, .5)
+    return out
+
+def bog_find(rng):
+    """Something smooth and heavy comes up out of the mud, and three notes."""
+    out = silence(1.7)
+    mix(out, shape(bandpass(noise(.3, rng), 420, 1.5), hump(.10, .06, .08)), 0, 1.2); mix(out, shape(bandpass(noise(.1, rng), 160, 1.4), decay(.035, .002)), .22, 1.8)
+    for k, f in enumerate((440.0, 554.4, 659.3)): mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .42 + .12 * k, .55)
+    return out
+
+def jar_clink(rng):
+    """Glass turned in the hand, and a slosh."""
+    out = silence(1.5)
+    for at, g in ((.02, 1.0), (.55, .5)): mix(out, ring([(1870, .5, .20), (2960, .3, .12), (4730, .12, .06)], .8), at, .6 * g)
+    mix(out, shape(bandpass(noise(.8, rng), lambda t: 520 + 240 * math.sin(t * 9), 1.4), hump(.3, .15, .2)), .25, .6)
+    for _ in range(6): mix(out, bubble(rng.uniform(420, 900), rng.uniform(.01, .02), .5), .4 + .6 * rng.random(), .2)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -663,6 +710,12 @@ SOUNDS = {
     "shrimp_flick":     (shrimp_flick,     .55, False),
     "shell_find":       (shell_find,       .55, False),
     "shell_sea":        (shell_sea,        .45, False),
+    "bog_dip":         (bog_dip,          .50, False),
+    "bog_squelch":     (bog_squelch,      .55, False),
+    "leech_tickle":    (leech_tickle,     .45, False),
+    "leech_pluck":     (leech_pluck,      .55, False),
+    "bog_find":        (bog_find,         .55, False),
+    "jar_clink":       (jar_clink,        .45, False),
 }
 
 

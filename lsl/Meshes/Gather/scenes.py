@@ -471,20 +471,42 @@ def cricket_log():
     plants = [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.5, .3, 0), (.45, -.1, 0), (.1, .62, 0), (.15, -.6, 0)], (.6, .85))), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(7, .35, .68, 90, 270), (1.2, 1.9), tris=340)), grass(ring(5, .6, .75), 'ab')]
     return gr, {'Base': base, 'Find_Beeswax': honeycomb(-.06, -.07, rot=(0, 0, 70))}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.1, .28, 80)}, {}
 
+def leech_jar():
+    """An old glass leech jar, 15 cm: a cork, twine round its neck, and two that are not for sale. Returns (solid parts, glass)."""
+    m = mat_noise((.022, .025, .009), (.075, .070, .024), 35, 70, (.10, .055, .018)); cork = mat_noise((.30, .19, .10), (.50, .35, .20), 90, 160, (.16, .09, .045)); tw = mat_noise((.34, .27, .16), (.54, .45, .30), 200); moss = mat_noise((.05, .07, .018), (.14, .18, .045), 80)
+    o = [lathe([(0, .126), (.0255, .126), (.0275, .133), (.0290, .149), (.0280, .152), (0, .153)], 28, cork), put(lump((.028, .028, .010), .4, 3, moss), 0, 0, .008)]
+    for z in (.1135, .1160, .1185): o.append(tube([(.0315*math.cos(q), .0315*math.sin(q), z+.0006*math.sin(q*3)) for q in [2*math.pi*i/28 for i in range(29)]], .0016, 6, tw, cap=False))
+    o.append(tube(spline([(.031, 0, .116), (.039, .005, .111), (.043, .010, .098), (.0435, .013, .086)], 12), .0014, 6, tw)); o.append(tube(spline([(.031, -.002, .116), (.038, -.007, .110), (.043, -.010, .100), (.0435, -.012, .092)], 12), .0014, 6, tw))
+    for a0, a1, z0, z1, k in ((20, 78, .030, .074, 1), (200, 250, .066, .050, .8)):                                  # on the inside of the glass
+        pts = [Vector((.0345*math.cos(math.radians(a0+(a1-a0)*t)), .0345*math.sin(math.radians(a0+(a1-a0)*t)), z0+(z1-z0)*t+.005*math.sin(t*6))) for t in [i/13 for i in range(14)]]
+        o.append(tube(pts, [w*k for w in (.0016, .003, .0042, .0052, .0060, .0066, .0069, .0070, .0067, .0060, .0050, .0038, .0034, .0026)], 9, m, squash=.8))
+    n = 64; v, u = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n*2-1, indexing='ij'); a = .07+.26*np.exp(-((u+.45)/.06)**2)+.10*np.exp(-((u-.3)/.10)**2)+.14*(v < .08)+.16*(v > .92)
+    cut('glass', np.dstack([np.full((n, n), .74), np.full((n, n), .88), np.full((n, n), .80), np.clip(a, 0, .7)]).astype(np.float32))
+    return join(o), lathe([(.001, .001), (.034, .001), (.0395, .006), (.0410, .016), (.0410, .088), (.0385, .100), (.0305, .109), (.0300, .122), (.0330, .126), (.0330, .131), (.0300, .1325)], 32)
+
+def hand_jar():
+    """The leech jar on its own, to hold up to the light."""
+    o, g = leech_jar(); return None, {'Tool': [o]}, {'Tool': [('glass', [g])]}, {'sizes': {'Tool': 1024}, 'soft': {'Tool': .6}}
+
 def leech_bog():
     gr = ground('brown_mud_03', lambda x, y: .04*bump(x, y, .1, 0, .8, 1)+.025*fbm(x, y, 5, 1), .88, tint=(.66, .6, .49), size=.9, tex2='forest_leaves_03', mask=lambda x, y: .25+.9*fbm(x, y, 2.5, 2), gain2=.6)
     reed = mat_noise((.16, .2, .06), (.33, .35, .13), 12); head = mat_noise((.14, .06, .03), (.24, .12, .06), 60); base = []
     for x, y, n, h in [(.36, .3, 9, .8), (.5, .05, 8, .95), (.3, -.38, 8, .7), (-.05, .5, 6, .55)]: base += blades(x, y, n, h, reed, .009, .28, .06)
     for x, y, h in [(.42, .26, .85), (.5, .12, 1.0), (.36, -.33, .75), (.46, .0, .8)]:
         z = kit.ground_z(x, y)-.02; lx = R(-.05, .05); base += [tube([(x+lx*t*t, y, z+h*t) for t in (0, .35, .7, 1)], [.005, .0045, .004, .002], 5, reed), tube([(x+lx*t*t, y, z+h*t) for t in (.76, .775, .83, .9, .915)], [.005, .012, .013, .012, .004], 8, head)]
-    branch = put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 2400, (.62, .55, .46)), -.02, -.06, rot=(8, 0, 118), scale=(.72, .72, .6), sink=.03); base += [branch]
-    base += stones(5, .5, .7)+rocks([(-.38, .2, 0), (-.3, .36, 0), (.1, .48, 0), (-.46, -.06, 0), (.05, -.46, 0)], (.1, .15), (.8, .8, .68), sink=.03)
+    branch = put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 2400, (.62, .55, .46)), .22, .06, rot=(8, 0, 118), scale=(.72, .72, .6), sink=.03); base += [branch]
+    base += stones(5, .5, .7)+rocks([(-.34, .26, 0), (-.24, .42, 0), (.1, .48, 0), (.3, .2, 0), (.05, -.46, 0)], (.1, .15), (.8, .8, .68), sink=.03)
+    seat = put(asset('rock_moss_set_02', 'rock_moss_set_02_rock10', 700, (.8, .82, .66), .9), rot=(0, 0, 25)); bpy.context.view_layer.update(); P = [v.co.copy() for v in seat.data.vertices]      # a flat mossy stone to sit on: 24 cm up
+    lo, hi = [Vector([f(p[i] for p in P) for i in range(3)]) for f in (min, max)]
+    for v, p in zip(seat.data.vertices, P): q = [(p[i]-lo[i])/(hi[i]-lo[i]) for i in range(3)]; z = -.05+.29*q[2]; v.co = (-.66+.46*(q[0]-.5), .02+.52*(q[1]-.5), z if z < .15 else .15+.55*(z-.15)+.02*noise.noise(Vector((p.x*9, p.y*9, 1))))
+    base.insert(0, seat); jar, glass = leech_jar(); J = Matrix.Translation((-.46, -.40, kit.ground_z(-.46, -.40)-.006)) @ Matrix.Rotation(math.radians(40), 4, 'Z')
+    for o in [jar, glass]: o.data.transform(J)
     m = mat_noise((.010, .012, .004), (.040, .040, .012), 35, 70, (.022, .016, .005)); item = []; bpy.context.view_layer.update(); big = base[-5:]
-    for x, y, a, l in [(-.1, .17, 10, .12), (-.2, -.05, 60, .1), (-.36, .2, 120, .1), (-.14, -.2, 30, .11), (-.28, .06, 85, .1), (.06, -.3, 150, .1), (-.4, .17, 40, .08), (-.44, -.05, 95, .08)]:
+    for x, y, a, l in [(-.1, .17, 10, .12), (-.2, -.05, 60, .1), (-.33, .25, 120, .1), (.12, -.2, 30, .11), (-.2, .28, 85, .1), (.06, -.3, 150, .1), (-.37, .22, 40, .08)]:
         d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
         for i in range(5): q = Vector((x, y, 0))+d*l*(i/4-.5)+s*R(-.016, .016); q.z = surf(q.x, q.y, big)+.008; pts.append(q)
         item.append(tube(spline(pts, 14), [.0025, .005, .007, .0085, .0098, .0112, .0122, .0125, .012, .0105, .0088, .0066, .006, .0045], 8, m, squash=.62))
-    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.5, .12)}, {'Plants': [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.62, -.25, 0), (-.25, .6, 0)], (.55, .75))), grass(ring(7, .6, .78), 'abc')]}, {}
+    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.24, -.34), 'Jar': [jar]}, {'Jar': [('glass', [glass])], 'Plants': [('fern_02', scatter('fern_02', ['fern_02_a', 'fern_02_d'], [(.62, -.25, 0), (-.25, .6, 0)], (.55, .75))), grass([p for p in ring(7, .6, .78) if p[0] > -.4], 'abc')]}, {'soft': {'Jar': .6}}
 
 def glow_grubs():
     dk = (.42, .44, .5)

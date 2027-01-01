@@ -103,6 +103,10 @@ animation that's missing.
 | `rope_haul` | GatherSpot (shrimp) | 5 | no | Hand over hand, three pulls; the trap is up at 1.7 s and in at 2.5 s (over `rope_idle`) |
 | `rope_take` | GatherSpot (shrimp) | 5 | no | Right hand down into the trap at 0.8 s, and up to the light (over `rope_idle`) |
 | `shell_listen` | GatherTool (a kept seashell) | 5 | no | Right arm and head only: up to the ear at 0.9 s, listening until 4.8 s |
+| `bog_idle` | GatherSpot (leeches) | 4 | yes | Sitting on a low stone, right foot out in the bog, quite still |
+| `bog_shiver` | GatherSpot (leeches) | 5 | no | One has settled: shoulders up, a shudder, the foot stays put (over `bog_idle`) |
+| `bog_lift` | GatherSpot (leeches) | 5 | no | The foot out at 0.55 s, the right hand pulls one off at 1.9 s (over `bog_idle`) |
+| `jar_look` | GatherTool (a kept leech jar) | 5 | no | Right arm and head only: up against the light at 0.9 s, until 3.9 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

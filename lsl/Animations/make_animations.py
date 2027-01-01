@@ -1186,6 +1186,77 @@ def anim_shell_listen():
             (3.6, at(ear[0], ear[1], ear[2] + 0.2, (-10, 2, -6))), (4.8, at(*ear, (-11, 4, -3))), (5.8, down)]
 
 
+# ── Leeches: sitting on a low stone, the right foot out in the bog ───────────
+STONE = 12.4         # hip height, inches: the stone is 8 in
+DIPPED, TUCKED = (25.5, 2.2), (13.0, 2.46)      # right and left ankle: ahead, up
+
+
+def perch(rfoot=DIPPED, left=None, right=None, toes=None, **kw):
+    """Sitting, each foot put where it should be. Hands None: resting above the knee."""
+    kw = {**dict(hip=(0, 14, 0), abdomen=(0, 11, 0), chest=(0, 9, 0), neck=(0, 2, 0), head=(0, 12, 0)), **kw}
+    p = pose(ground=False, hip_pos=(0, STONE - HIP_Y, 0), **kw)
+    w = world_pos(pose_quats(p), ground_hip(None, p))
+    T, S = (math.sqrt(_dot(OFFSET[j], OFFSET[j])) for j in ("lShin", "lFoot"))
+    for s, (z, y), out in (("l", TUCKED, 9), ("r", rfoot, -4)):
+        dz, dy = z - w[s + "Thigh"][2], y - w[s + "Thigh"][1]
+        n = min(math.hypot(dz, dy), (T + S) * 0.995)
+        thigh = math.degrees(math.atan2(dz, -dy) + math.acos((T * T + n * n - S * S) / (2 * T * n)))
+        bend = 180 - math.degrees(math.acos((T * T + S * S - n * n) / (2 * T * S)))
+        leg = ((out, -thigh - kw["hip"][1], 0), bend)
+        p = pose(p, **{s + "Leg": leg if s == "l" or toes is None else leg + (toes,)})
+    w = world_pos(pose_quats(p), ground_hip(None, p))
+    for s, hand, side in (("l", left, 1), ("r", right, -1)):
+        at = hand or tuple(a + 0.72 * (b - a) + c for a, b, c in zip(w[s + "Thigh"], w[s + "Shin"], (0.5 * side, 3.4, 0.8)))
+        p = reach(p, s, at, (0.6 * side, -0.6, -0.6))
+    return p
+
+
+def anim_bog_idle():
+    # Sitting quite still, watching the foot. Only breath, and a glance at the water now and then. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c, breath = math.sin(a), math.cos(a), math.sin(2 * a)
+        return perch(hip=(0, 14 + 0.5 * s, 0), chest=(0, 9 + 0.8 * breath, 0), head=(2 * s, 12 + 2 * c, -4 + 6 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_bog_shiver():
+    # It tickles: shoulders up, a shudder through the back, the face turned away. The foot stays where it is.
+    start = anim_bog_idle()[0][1]
+    def sh(k, d):
+        return perch(hip=(0, 14 - 7 * k, 1.6 * d), abdomen=(0, 11 - 4 * k, -1.5 * d), chest=(2.2 * d, 9 - 3 * k, 2.0 * d),
+                     lCollar=(3, 13 * k), rCollar=(3, 13 * k), neck=(0, 4 * k, 0), head=(5 * k + 2.5 * d, 12 - 8 * k, 16 * k + 2 * d))
+    return [(0.0, start), (0.35, sh(1, 1)), (0.50, sh(1, -1)), (0.65, sh(1, 1)), (0.80, sh(1, -0.8)), (0.95, sh(0.9, 0.6)),
+            (1.15, sh(0.8, -0.3)), (1.60, sh(0.6, 0)), (2.30, start)]
+
+
+def anim_bog_lift():
+    # The foot comes out at 0.55 s. The right hand finds what is on it at 1.3 s, and has it off at 1.9 s.
+    start = anim_bog_idle()[0][1]
+    lean = dict(hip=(0, 17, 0), abdomen=(0, 25, 0), chest=(0, 21, 0), head=(0, 14, -3))
+    back = dict(hip=(0, 10, 0), abdomen=(0, 9, 0), chest=(0, 7, 0))
+    high = (28.0, 9.5)
+    at = (-5.2, 14.5, 28.0)
+    return [(0.0, start),
+            (0.55, perch((26.0, 6.0), hip=(0, 15, 0))),
+            (1.00, perch(high, right=(-7.5, 18.5, 23.5), **lean)),
+            (1.35, perch(high, right=at, **lean)),
+            (1.75, perch(high, right=(at[0], at[1] + 0.4, at[2] - 0.5), **lean)),
+            (2.05, perch((27.6, 9.0), right=(-8.0, 27.0, 15.5), head=(-4, 6, -9), **back)),
+            (2.80, perch((27.2, 8.2), right=(-7.6, 28.0, 15.5), head=(-6, 6, -11), **back)),
+            (3.60, perch((25.6, 3.2), hip=(0, 15, 0))),
+            (4.20, start)]
+
+
+def anim_jar_look():
+    # Right arm and head only: the jar goes up against the light at 0.9 s, turned a little each way, and down.
+    def at(x, y, z, head, lean=0.0):
+        return points(reach(pose(STAND, head=head, neck=(0, -3, 0)), "r", (x, y, z), (-0.8, -0.9, 0.0), 0), "r", (lean, 1.0, 0.0))
+    down = at(-9.5, 45.5, 10.0, (0, 4, 0))
+    return [(0.0, down), (0.9, at(-4.5, 65.5, 16.5, (-2, -6, -5))), (1.9, at(-4.3, 66.3, 16.0, (-6, -8, -6), 0.22)),
+            (3.0, at(-4.6, 66.0, 15.6, (3, -7, -4), -0.16)), (3.9, at(-4.5, 65.6, 16.4, (-2, -6, -5))), (4.8, down)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1235,6 +1306,10 @@ ANIMS = {
     "rope_haul":                (anim_rope_haul, None),
     "rope_take":                (anim_rope_take, None),
     "shell_listen":             (anim_shell_listen, MUNCH),
+    "bog_idle":                 (anim_bog_idle, None),
+    "bog_shiver":               (anim_bog_shiver, None),
+    "bog_lift":                 (anim_bog_lift, None),
+    "jar_look":                 (anim_jar_look, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1302,6 +1377,10 @@ SETTINGS = {
     "rope_haul":                (5, False, 0.0,  0.3, 0.4, HAND_FIST),
     "rope_take":                (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
     "shell_listen":             (5, False, 0.0,  0.4, 0.6, HAND_FIST),
+    "bog_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_RELAXED),
+    "bog_shiver":               (5, False, 0.0,  0.2, 0.5, HAND_RELAXED),
+    "bog_lift":                 (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "jar_look":                 (5, False, 0.0,  0.4, 0.6, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

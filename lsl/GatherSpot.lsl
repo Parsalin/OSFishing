@@ -42,6 +42,10 @@
 //   animations: rope_idle, rope_haul, rope_take
 //   sounds:     rope_creak, trap_splash, shrimp_flick, shell_find
 //   object:     OSFishing Seashell (with shell_listen and shell_sea inside it): only to keep
+//               leeches (a bare foot, no tool)
+//   animations: bog_idle, bog_shiver, bog_lift
+//   sounds:     bog_dip, leech_tickle, bog_squelch, leech_pluck, bog_find
+//   object:     OSFishing Leech Jar (with jar_look and jar_clink inside it): only to keep
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -59,7 +63,9 @@
 //                                         flour / water: that went on the dough;
 //                                         roll: the dough is rolled into balls;
 //                                         out: the trap goes into the water, rope: it stays there
-//                                         a while longer, haul (or what was found): it comes in
+//                                         a while longer, haul (or what was found): it comes in;
+//                                         dip: the foot goes in the bog, tickle: one settled on it,
+//                                         lift (or what was found): out with it
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -87,6 +93,9 @@ string  SND_FLOUR = "";
 string  SND_WATER = "";
 string  KEEP     = "";       // what they may keep, when it isn't the tool
 string  SND_ROPE = "";       // a trap on a rope belongs here: the rope, felt
+string  ANIM_SHIVER = "";    // a bare foot in the bog belongs here: one has settled on it
+string  SND_DIP = "";
+string  SND_TICKLE = "";
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -170,6 +179,20 @@ setKind() {
         WATER = TRUE;
         DIP_SEC = 1.7;
         DIG_SEC = 2.6;
+        return;
+    }
+    if (llGetInventoryType("bog_idle") == INVENTORY_ANIMATION) {
+        KIND = "leech_bog";
+        STAND = <-0.63, 0.0, 0.09>;      // on the stone; its foot reaches below the ground
+        TOOL = "";
+        KEEP = "OSFishing Leech Jar";
+        ANIM_IDLE = "bog_idle";   ANIM_ACT = "bog_lift"; ANIM_FIND = "";
+        ANIM_SHIVER = "bog_shiver";
+        SND_ACT = "bog_squelch";  SND_BAIT = "leech_pluck"; SND_FIND = "bog_find";
+        SND_DIP = "bog_dip";      SND_TICKLE = "leech_tickle";
+        WATER = TRUE;
+        DIP_SEC = 0.5;
+        DIG_SEC = 1.85;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -450,6 +473,7 @@ checkSeat() {
         anim(ANIM_ADD, FALSE);
         anim(ANIM_IDLE, FALSE);
         anim(ANIM_DARK, FALSE);
+        anim(ANIM_SHIVER, FALSE);
         takeTool();
         gResult = "";
         gAckBy = 0;
@@ -496,6 +520,19 @@ act(string result, string part) {
         else playSound(SND_ROPE, 0.35);
         return;
     }
+    if (ANIM_SHIVER != "" && (part == "dip" || part == "tickle")) {
+        anim(ANIM_SHIVER, FALSE);
+        if (part == "dip") {
+            hideFinds();
+            ripple();
+            playSound(SND_DIP, 0.45);
+        }
+        else {
+            anim(ANIM_SHIVER, TRUE);
+            playSound(SND_TICKLE, 0.45);
+        }
+        return;
+    }
     if (gResult == "") {
         integer pick = ANIM_PICK != "" && result == "find";
         string go = ANIM_ACT;
@@ -506,6 +543,7 @@ act(string result, string part) {
         anim(ANIM_BAIT, FALSE);
         anim(ANIM_PICK, FALSE);
         anim(ANIM_ADD, FALSE);
+        anim(ANIM_SHIVER, FALSE);
         anim(ANIM_ACT, FALSE);
         anim(go, TRUE);
         if (part == "swap") playSound(SND_SWAP, 0.5);
