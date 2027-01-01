@@ -245,7 +245,7 @@ tr:hover td{background:var(--bg-card-hover)}
    ═══════════════════════════════════════ */
 html.embed{--f0:16px;--f1:19px;--f2:21px;--f3:23px;--f4:26px;--f5:30px;--f6:36px}
 html.embed{background:#082a66}
-html.square{overflow:hidden}
+html.square{overflow:hidden}html.square body{scrollbar-width:none}
 html.square body{position:absolute;left:0;top:0;margin:0;overflow-y:auto;transform-origin:0 0}
 html.square #app{min-height:0}
 html.embed body{font-size:24px;line-height:1.4}
@@ -2278,7 +2278,7 @@ function gatherLine(g, round) {
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
     const got = Object.entries(state.gatherGot).map(([n,q]) => `${q} ${q === 1 ? n.replace(/([^s])s$/, '$1') : n}`).join(', ');
-    return [got ? `You found ${got}.` : 'Nothing this time.', more || h('small',null,'The rings are where you dug. The rest shows what you missed.')];
+    return [got ? `You found ${got}.` : 'Nothing this time.', more || h('small',null,'The rings are where you dug.')];
   }
   if (!d) return ['Look closely, then pick a place to dig.', h('small',null,'You have five digs. Take your time.')];
   if (d.full) return [`You can't carry any more of that, so you put it back.`, more];
