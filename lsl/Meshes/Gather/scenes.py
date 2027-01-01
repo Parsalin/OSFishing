@@ -557,6 +557,70 @@ def glow_grubs():
     return gr, {'Base': base, 'Item': item, 'Tool': brass_, 'Find_Clay': clay_lump(-.2, -.02)}, {'Tool': lampglass}, {'glow': {'Item': 1.0}, 'sizes': {'Tool': 1024}, 'soft': {'Tool': .6}, 'dark': True, 'shots': [dark, PLAYER, CLOSE, EMPTY]}
 
 # ---------------------------------------------------------------- part spots
+def clay_wire():
+    """A clay cutter for one hand: a turned handle along -X, a bow of steel rod, and a wire strung across its open end."""
+    wood = mat_noise((.20, .105, .045), (.40, .24, .12), 26, grain=(5, 60)); steel = mat_noise((.16, .16, .155), (.34, .33, .31), 70, c3=(.24, .13, .07)); wire = mat_noise((.42, .41, .38), (.66, .65, .60), 120); brass = mat_noise((.34, .22, .07), (.58, .42, .16), 60)
+    h = lathe([(.001, -.128), (.008, -.1275), (.0125, -.122), (.0138, -.110), (.0125, -.086), (.0118, -.060), (.0132, -.034), (.0126, -.018), (.0102, -.008), (.0095, .002)], 18, wood); c = lathe([(.0100, -.010), (.0104, -.009), (.0104, .004), (.0060, .006), (.001, .0062)], 18, brass)
+    for o in (h, c): o.data.transform(Matrix.Rotation(math.radians(90), 4, 'Y'))
+    bow = [(.004, 0), (.020, 0), (.034, .010), (.044, .034), (.056, .060), (.078, .070), (.110, .072), (.142, .072)]
+    parts = [h, c]+[tube(spline([(x, s*y, 0) for x, y in bow], 18), .0026, 8, steel) for s in (1, -1)]
+    parts.append(tube([(.137, -.0745, 0), (.137, 0, .0004), (.137, .0745, 0)], .0009, 5, wire))
+    for s in (1, -1): parts.append(tube([(.1335+.0012*i, s*(.072+.0034*math.cos(i*1.9)), .0034*math.sin(i*1.9)) for i in range(9)], .0009, 4, wire))      # wound round the ends
+    return parts
+
+def fish_skin():
+    """What was pressed into the clay fish, seen from the side: nail marks for scales, lines in tail and fins, eyes, thumbprints."""
+    w, h = 1024, 640; X, Z = np.meshgrid((np.arange(w)+.5)/w*.16-.08, (np.arange(h)+.5)/h*.10-.05); rng = np.random.default_rng(3); k = np.ones((h, w)); lit = np.zeros((h, w))
+    def groove(d, wide, deep):                                          # a pressed line: dark inside, a soft light rim
+        nonlocal k, lit; k *= 1-.72*deep*np.exp(-(d/wide)**2); lit += deep*.28*np.exp(-((np.abs(d)-wide*1.9)/(wide*.8))**2)
+    for c in range(9):
+        for r_ in range(-4, 5):
+            x, z = .034-c*.0092+rng.normal(0, .0005), (r_+.5*(c % 2))*.0098+.001+rng.normal(0, .0005); H = .027*(1-((x-.008)/.052)**2)
+            if abs(z) > H-.002 or math.hypot(x-.006, z+.004) < .010: continue
+            a = np.arctan2(Z-z, -(X-x)); d = np.hypot(X-x, (Z-z)*.92)-.0050; groove(np.where(np.abs(a) < 1.25, d, 1), .00042, .62)
+    for i in range(-4, 5): groove(np.where((X < -.051) & (X > -.069), (Z-.002)-i*.0052*(-X-.036)/.026, 1), .00045, .55)
+    for i in range(5): groove(np.where((Z > .030) & (Z < .043), X-(-.008+i*.0072)+(Z-.03)*.35, 1), .00042, .5)
+    for x, z in ((.0445, .0075),): q = np.hypot(X-x, Z-z); k *= 1-.80*np.exp(-(q/.0026)**4); groove(q-.0058, .0005, .5)
+    groove(np.where(X > .051, (Z+.0045)-.16*(X-.064)-.0012*np.sin(X*900), 1), .00055, .75); groove(np.where(np.abs(Z) < .017, X-.0335+.9*Z**2/.03, 1), .0006, .6)
+    for x, z, r_ in ((.006, -.004, .0085), (.060, .018, .005)): q = np.hypot((X-x)/1.25, Z-z-.002*np.sin((X-x)*300)); k *= 1-.16*(.5+.5*np.sin(q*9200))*(q < r_)*np.clip((r_-q)/.002, 0, 1)
+    f = np.array([[noise.fractal(Vector((x*60, z*60, 2)), 1, 2, 4) for x in np.linspace(-.08, .08, 128)] for z in np.linspace(-.05, .05, 80)]).repeat(8, 0).repeat(8, 1)
+    col = np.array([.60, .475, .375])*(1+.13*f[..., None]+rng.normal(0, .012, (h, w, 1))); return draw('clayfish', np.dstack([np.clip(col*(k+lit)[..., None], 0, 1), np.ones((h, w))]).astype(np.float32))
+
+def clay_fish():
+    """Pressed together by hand, 13 cm: lopsided, poked eyes, scales from a fingernail, thumbprints left in. Nose along +X, standing on its belly."""
+    m = mat_uv(fish_skin().filepath_raw); n, k = 60, 32; V, F = [], []; L = .134
+    def lerp(t, pts): i = max(j for j in range(len(pts)) if pts[j][0] <= t); a = pts[i]; b = pts[min(i+1, len(pts)-1)]; q = (t-a[0])/(b[0]-a[0]) if b[0] > a[0] else 0; q = q*q*(3-2*q); return a[1]+(b[1]-a[1])*q
+    HT = [(0, .004), (.05, .0135), (.16, .0235), (.36, .0300), (.56, .0240), (.74, .0115), (.82, .0125), (.92, .0270), (1, .0300)]; BT = [(0, .0035), (.05, .0095), (.18, .0165), (.38, .0185), (.58, .0135), (.74, .0078), (.84, .0060), (1, .0042)]
+    for i in range(n+1):
+        t = i/n; H, B = lerp(t, HT), lerp(t, BT); cy = .004*math.sin(t*3.4+.4); cz = .002*math.sin(t*5)
+        for j in range(k):
+            a = 2*math.pi*j/k; c, s = math.cos(a), math.sin(a); y = B*math.copysign(abs(c)**.9, c); z = H*math.copysign(abs(s)**.95, s); x = L*(.5-t)
+            if t > .84: x += .020*(t-.84)/.16*(1-abs(z)/H)**1.4*1.1                                   # the tail's notch
+            p = Vector((x, y+cy, z+cz)); w = p+Vector((0, 0, 0)); nrm = Vector((0, c/B, s/H)).normalized(); d = .0011*noise.fractal(p*70, 1, 2, 3)+.0016*noise.noise(p*28)
+            side = 1 if c > 0 else -1
+            for ex, ez, r_, dep in ((.0445, .0075, .0036, .0048), ):                                 # eyes poked with a stick
+                q = math.hypot(x-ex, z-ez); d -= dep*math.exp(-(q/r_)**4)*(abs(c) > .2); d += .0013*math.exp(-((q-.0062)/.0017)**2)*(abs(c) > .2)
+            for ex, ez, r_, dep, sd in ((.006, -.004, .0125, .0052, 1), (-.016, .004, .0115, .0042, -1), (.060, .018, .006, .001, 1)):   # thumbs
+                if sd == side: q = math.hypot((x-ex)/1.25, z-ez)/r_; d -= dep*math.exp(-q**2*1.3)-.0009*math.exp(-((q-1.25)/.3)**2); d -= .00035*math.sin(q*26)*math.exp(-q**2)     # and the print
+            if x > .052: d -= .0022*math.exp(-((z+.0035-.10*(x-.064))/.0013)**2)                      # a mouth
+            V.append(w+nrm*d)
+    for i in range(n):
+        for j in range(k): a, b = i*k+j, i*k+(j+1) % k; F.append((a, b, b+k, a+k))
+    F.append(tuple(range(k))[::-1]); F.append(tuple(n*k+j for j in range(k))); body = new_obj('fish', [tuple(v) for v in V], F, mat=m); o = [body]
+    for x, y, z, sx, sy, sz, rx, ry in ((.006, .001, .0325, .024, .0042, .0125, 0, 8), (.020, .0165, -.011, .0125, .0036, .0085, 42, 20), (.018, -.0165, -.012, .0135, .0038, .0080, -38, 26), (-.012, 0, -.0265, .011, .0040, .0075, 0, 30)):      # fins pinched on
+        f = lump((sx, sy, sz), .16, 2, m, 2.0); f.data.transform(Matrix.Translation((x, y+.002, z)) @ Matrix.Rotation(math.radians(ry), 4, 'Y') @ Matrix.Rotation(math.radians(rx), 4, 'X')); o.append(f)
+    o = join(o); uv = o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')
+    for l in o.data.loops: c = o.data.vertices[l.vertex_index].co; uv.data[l.index].uv = (c.x/.16+.5, c.z/.10+.5)
+    return [o]
+
+def hand_wire():
+    """The clay cutter on its own, to hold: handle along -X, bow along +X."""
+    return None, {'Tool': clay_wire()}, {}, {'sizes': {'Tool': 512}}
+
+def hand_fish():
+    """The clay fish on its own, to keep."""
+    return None, {'Tool': clay_fish()}, {}, {'sizes': {'Tool': 1024}, 'ao': .8, 'soft': {'Tool': .75}}
+
 def clay_bank():
     def h(x, y):
         z = .34*min(1, max(0, (x+.02)/.42))**1.3*max(0, 1-(y/.78)**2)*(1 if x < .42 else max(0, 1-(x-.42)/.42)) + .03*bump(x, y, -.1, 0, .5, 1)
@@ -574,7 +638,10 @@ def clay_bank():
         for i in range(6): q = Vector((x, y, 0))+d*.12*(i/5-.5)+s*R(-.022, .022); q.z = kit.ground_z(q.x, q.y)+.009; pts.append(q)
         ws.append(tube(spline(pts, 20), [.005*(1-.55*abs(2*i/19-1)**4) for i in range(20)], 7, worm))
     plants = [grass([(.5, .1, 0), (.46, -.2, 0), (.55, .3, 0), (.6, -.05, 0), (.4, .42, 0), (.1, .62, 0), (-.5, -.35, 0)], 'bcd', (.8, 1.1), 380), ('dandelion_01', scatter('dandelion_01', ['dandelion_01_e_LOD0'], [(-.45, .4, 0), (.3, -.55, 0)], (1, 1.2), tris=700))]
-    return gr, {'Base': base, 'Item': item, 'Find_Worms': ws}, {'Plants': plants}, {}
+    tool = clay_wire(); fish = clay_fish(); bpy.context.view_layer.update()
+    for o, x, y, a, up in [(o, -.27, -.33, 52, .012) for o in tool]+[(o, -.42, .17, 290, .029) for o in fish]:      # laid down by the right hand; drying beside the bucket
+        o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)+up)) @ Matrix.Rotation(math.radians(a), 4, 'Z'))
+    return gr, {'Base': base, 'Item': item, 'Tool': tool, 'Fish': fish, 'Find_Worms': ws}, {'Plants': plants}, {'soft': {'Fish': .75, 'Tool': .6}}
 
 def beehive():
     gr = ground('leafy_grass', lambda x, y: .03*bump(x, y, .1, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.1, y)/.3, size=.9)

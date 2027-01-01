@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-clay-bank', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Clay for the prep table has a gathering spot of its own. Work out where the clay runs through the bank, and draw a wire along it for a clean slab. You can keep a clay fish you made yourself.'],
         ['id' => '2027-01-01-leech-bog', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Leeches have a gathering spot of their own, and the bait is your bare foot. Keep it still, and lift it out before the first one has had enough. You can keep an old leech jar.'],
         ['id' => '2027-01-01-shrimp-trap', 'date' => '2027-01-01', 'type' => 'new',

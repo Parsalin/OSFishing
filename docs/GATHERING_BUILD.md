@@ -303,6 +303,26 @@ count on the HUD, standing up puts the tool away.
 - A preview script that stops in its own cleanup leaves the avatar posed and the viewer held for
   up to a minute: test the cleanup line first.
 
+## Clay, "A Clean Cut" (built 2027-01-01)
+
+- The first spot for a **crafting part**. Its kind has `part` => `clay` in `Gathering::KINDS`: what
+  is gathered goes to `player_parts`, not the fridge. The worms it may turn up are ordinary bait.
+- A cut bank seen from the front. The clay shows only where earth has fallen away; a dark layer
+  runs above it and a pale one below, and both wander. Draw one line across. Three cuts, no clock,
+  and each cut uncovers more.
+- A cut needs clay along 460 of 700, in runs of 150 or more, for a lump. Earth crumbles; a stone
+  stops the wire there, costs the cut and is then gone. One lump a cut, so **3 is the most**.
+- Measured: reading it well 1.95, layers only 1.36, joining up what shows 1.21, blind 0. First it
+  gave 4.6: with several lumps a cut, one good line emptied the bank.
+- Hidden until uncovered: the course of the clay (`band` in the layout) and the worm.
+- Rules `web/includes/CleanCut.php` (`web_gather_cut`: the drawn path, checked before it costs
+  anything); page `web/public/hud/clay.js`; pictures `clay_film.py` (`cut_*`).
+- `part` = `cut`, `snag` (scrape and no slab), `worms`. Moves `wire_idle`, `wire_cut`, `wire_press`.
+- Scene: pieces `Tool` (the wire, hidden while someone holds it) and `Fish` (never hidden).
+- To keep: a clay fish (`hand_fish`): `fish_show` and `fish_pat` inside. Its scales, eyes and
+  thumbprints are drawn on (`fish_skin()`): pressed into the mesh, they could not be seen.
+- Not in-world yet: the seat and both grips are guesses.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

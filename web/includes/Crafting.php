@@ -424,6 +424,13 @@ class Crafting
         return self::givePart($pdo, $pid, $key, 0, 1);
     }
 
+    /** How many of a found part this player has. */
+    public static function partHave(int $pid, string $key): int {
+        $s = db()->prepare('SELECT COALESCE(SUM(pp.quantity), 0) FROM player_parts pp JOIN craft_parts p ON p.id = pp.part_id WHERE pp.player_id = :p AND p.pkey = :k AND pp.grade = 0');
+        $s->execute([':p' => $pid, ':k' => $key]);
+        return (int)$s->fetchColumn();
+    }
+
     private static function rollFind(array $player, array $options): ?string {
         if (!$options || !self::availableTo($player) || random_int(1, 100) > self::FIND_PCT) return null;
         return self::givePart(db(), (int)$player['id'], $options[array_rand($options)], 0, 1);

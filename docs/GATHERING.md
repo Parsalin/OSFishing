@@ -1,7 +1,8 @@
 # Gathering spots
 
-**Status: built with nine kinds (Worm Patch, Minnow Shallows, Cricket Log, Grasshopper
-Meadow, Glow Grub Den, Corn Basket, Bread Picnic, Shrimp Trap, Leech Bog), switched off.** While
+**Status: built with ten kinds, switched off.** All nine for bait (Worm Patch, Minnow Shallows,
+Cricket Log, Grasshopper Meadow, Glow Grub Den, Corn Basket, Bread Picnic, Shrimp Trap, Leech Bog)
+and the first of five for crafting parts (Clay Bank; beehive, herbs, berries, beach to come). While
 `Gathering::LIVE` is false only admins can put one out or use one, and the old
 sit-and-wait points (`GatherPoint`, `BaitGatherPoint.lsl`) still work. When it
 goes on, those are refused. On that day also set `Fridge::SPOILS_FROM` to two

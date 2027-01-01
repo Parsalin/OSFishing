@@ -107,6 +107,10 @@ animation that's missing.
 | `bog_shiver` | GatherSpot (leeches) | 5 | no | One has settled: shoulders up, a shudder, the foot stays put (over `bog_idle`) |
 | `bog_lift` | GatherSpot (leeches) | 5 | no | The foot out at 0.55 s, the right hand pulls one off at 1.9 s (over `bog_idle`) |
 | `jar_look` | GatherTool (a kept leech jar) | 5 | no | Right arm and head only: up against the light at 0.9 s, until 3.9 s |
+| `wire_idle` | GatherSpot (clay) | 4 | yes | Kneeling at the bank, a clay wire ready in the right hand |
+| `wire_cut` | GatherSpot (clay) | 5 | no | The wire goes in at 0.5 s and is drawn through, the slab comes off at 1.9 s (over `wire_idle`) |
+| `wire_press` | GatherSpot (clay) | 5 | no | Lifts what came off in the left hand and presses it with the thumb (over `wire_idle`) |
+| `fish_show` | GatherTool (a kept clay fish) | 5 | no | Right arm and head only: held out at arm's length, proud |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

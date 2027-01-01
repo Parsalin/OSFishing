@@ -1258,6 +1258,53 @@ def anim_jar_look():
             (3.0, at(-4.6, 66.0, 15.6, (3, -7, -4), -0.16)), (3.9, at(-4.5, 65.6, 16.4, (-2, -6, -5))), (4.8, down)]
 
 
+# ── Clay: on the knees before the bank, the cutter in the right hand ─────────
+def wire(right, left=(6.2, 12.6, 11.5), lean=(0.05, 0.1, 1.0), **kw):
+    """lean: where the cutter's bow points."""
+    return points(rope(left, right, **{**dict(hip=(0, 15, 0), head=(0, 8, 0)), **kw}), "r", lean)
+
+
+def anim_wire_idle():
+    # The cutter held ready, the eyes going along the bank to see where the clay runs. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c, b = math.sin(a), math.cos(a), math.sin(2 * a)
+        return wire((-5.6 + 0.4 * s, 14.6 + 0.3 * b, 18.6 + 0.3 * c), hip=(0, 15 + 0.6 * b, 0), head=(-1 + 2 * b, 8 + 1.5 * c, 11 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_wire_cut():
+    # In on the right at 0.5 s, drawn slowly through to the left until 1.7 s; the left hand is there when the slab drops at 1.9 s.
+    start = anim_wire_idle()[0][1]
+    low = dict(abdomen=(0, 14, 0), chest=(0, 9, 0))
+    under = (4.9, 10.0, 17.2)
+    return [(0.0, start),
+            (0.50, wire((-9.6, 13.4, 22.6), hip=(0, 24, -7), head=(0, 8, -7), **low)),
+            (0.90, wire((-5.6, 14.2, 23.8), (6.2, 11.0, 15.5), hip=(0, 25, -3), head=(0, 8, -3), **low)),
+            (1.30, wire((-1.4, 13.4, 23.4), under, hip=(0, 25, 2), head=(0, 9, 2), **low)),
+            (1.70, wire((0.6, 13.8, 20.4), (4.8, 9.6, 17.2), (0.15, 0.1, 1.0), hip=(0, 24, 7), head=(0, 10, 6), **low)),
+            (2.10, wire((-1.6, 14.0, 20.6), (4.8, 10.2, 16.8), hip=(0, 20, 4), head=(0, 14, 7), **low)),
+            (2.90, start)]
+
+
+def anim_wire_press():
+    # What came off, in the left hand: up to the light, a squeeze or two to feel how smooth it is, and down.
+    start = anim_wire_idle()[0][1]
+    up = dict(hip=(0, 10, 0), abdomen=(0, 7, 0), chest=(0, 5, 0))
+    def at(y, z, tilt):
+        return wire((-6.4, 12.8, 15.0), (3.4, y, z), hip=up["hip"], abdomen=up["abdomen"], chest=up["chest"], head=(3 + tilt, 14, 9))
+    return [(0.0, start), (0.8, at(22.5, 15.2, 0)), (1.15, at(22.0, 14.8, 2)), (1.5, at(22.7, 15.2, 0)), (1.85, at(22.1, 14.8, -2)), (2.3, at(22.8, 15.3, 1)), (3.1, start)]
+
+
+def anim_fish_show():
+    # Right arm and head only: the little fish held out for all to see at 0.9 s, turned a bit, then admired from close by.
+    def at(x, y, z, head, lean=0.0):
+        return points(reach(pose(STAND, head=head, neck=(0, -2, 0)), "r", (x, y, z), (-0.9, -0.8, 0.0), 0), "r", (1.0, 0.25 + lean, 0.15))
+    down = at(-9.5, 45.5, 10.0, (0, 3, 0))
+    return [(0.0, down), (0.9, at(-5.2, 55.3, 17.6, (0, -5, 3))), (1.7, at(-5.0, 56.0, 17.6, (3, -6, 9), 0.22)), (2.5, at(-5.2, 55.4, 17.6, (-3, -5, -7), -0.12)),
+            (3.4, at(-4.6, 57.2, 14.5, (-4, 8, -3), 0.1)), (4.1, at(-4.6, 57.4, 14.4, (-4, 4, -3), 0.05)), (5.0, down)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1311,6 +1358,10 @@ ANIMS = {
     "bog_shiver":               (anim_bog_shiver, None),
     "bog_lift":                 (anim_bog_lift, None),
     "jar_look":                 (anim_jar_look, MUNCH),
+    "wire_idle":                (anim_wire_idle, None),
+    "wire_cut":                 (anim_wire_cut, None),
+    "wire_press":               (anim_wire_press, None),
+    "fish_show":                (anim_fish_show, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1382,6 +1433,10 @@ SETTINGS = {
     "bog_shiver":               (5, False, 0.0,  0.2, 0.5, HAND_RELAXED),
     "bog_lift":                 (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
     "jar_look":                 (5, False, 0.0,  0.4, 0.6, HAND_FIST),
+    "wire_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "wire_cut":                 (5, False, 0.0,  0.3, 0.4, HAND_FIST),
+    "wire_press":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "fish_show":                (5, False, 0.0,  0.4, 0.6, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

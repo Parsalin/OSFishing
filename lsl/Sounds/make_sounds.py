@@ -655,6 +655,47 @@ def jar_clink(rng):
     return out
 
 
+def wire_slide(rng):
+    """A wire drawn slowly through wet clay: a tight, damp hiss that swells and lets go."""
+    out = silence(1.7)
+    mix(out, shape(bandpass(noise(1.5, rng), lambda t: 560 + 260 * t + 50 * math.sin(t * 23), 1.6), hump(.75, .42, .28)), 0, 1.5)
+    mix(out, shape(bandpass(noise(1.5, rng), lambda t: 2300 + 500 * math.sin(t * 5), 5), hump(.7, .4, .25)), 0, .22)
+    for _ in range(22): mix(out, shape(bandpass(noise(.03, rng), rng.uniform(500, 1300), 3), decay(.008, .001)), .15 + 1.2 * rng.random(), rng.uniform(.15, .5))
+    mix(out, ring([(236.0, .4, .12), (471.0, .2, .08)], .4), 1.28, .28)
+    return out
+
+def clay_slap(rng):
+    """A wet slab lands in the palm, a squeeze, and two warm notes."""
+    out = silence(1.9)
+    mix(out, shape(bandpass(noise(.2, rng), 190, .9), decay(.05, .003)), 0, 3.0); mix(out, shape(bandpass(noise(.1, rng), 950, .8), decay(.018, .001)), .004, 1.2); mix(out, ring([(88.0, .8, .06)], .3), 0, 1.0)
+    mix(out, shape(bandpass(noise(.4, rng), lambda t: 420 + 500 * t, 2.4), hump(.18, .09, .1)), .36, .7)
+    for k, f in enumerate((329.6, 440.0)): mix(out, ring([(f, .6, .30), (f * 2, .15, .15), (f * 3.01, .04, .07)], 1.0), .80 + .15 * k, .5)
+    return out
+
+def wire_snag(rng):
+    """The wire catches on a stone: a scrape, a twang, crumbs falling."""
+    out = silence(1.3)
+    for i in range(7): mix(out, shape(bandpass(noise(.05, rng), 2400 + 300 * i, 7), hump(.012, .008, .012)), .02 * i, .9)
+    mix(out, ring([(418.0, .5, .10), (842.0, .35, .07), (1290.0, .2, .04)], .5), .14, .7)
+    for _ in range(20): mix(out, shape(bandpass(noise(.03, rng), rng.uniform(500, 1500), 2), decay(.007, .001)), .25 + .8 * rng.random() ** 1.5, rng.uniform(.15, .6))
+    return out
+
+def clay_find(rng):
+    """Earth crumbles, something wriggles out, and three notes."""
+    out = silence(1.7)
+    for _ in range(24): mix(out, shape(bandpass(noise(.04, rng), rng.uniform(350, 1100), 1.8), decay(.011, .001)), .34 * rng.random(), rng.uniform(.3, .9))
+    for i in range(5): mix(out, shape(bandpass(noise(.05, rng), 700 + 130 * (i % 2), 4), hump(.02, .01, .012)), .26 + .045 * i, .6)
+    for k, f in enumerate((392.0, 523.3, 659.3)): mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .44 + .12 * k, .55)
+    return out
+
+def fish_pat(rng):
+    """Two soft pats on dry clay, and a proud little tune."""
+    out = silence(2.0)
+    for at, g in ((.02, 1.0), (.24, .75)): mix(out, shape(bandpass(noise(.09, rng), 480, 1.6), decay(.02, .001)), at, 1.5 * g); mix(out, ring([(1180, .3, .03), (1910, .15, .02)], .15), at, .5 * g)
+    for at, f in ((.55, 392.0), (.71, 493.9), (.87, 587.3), (1.07, 784.0)): mix(out, ring([(f, .55, .20), (f * 2, .14, .10), (f * 3.01, .04, .05)], .8), at, .5)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -716,6 +757,11 @@ SOUNDS = {
     "leech_pluck":     (leech_pluck,      .55, False),
     "bog_find":        (bog_find,         .55, False),
     "jar_clink":       (jar_clink,        .45, False),
+    "wire_slide":      (wire_slide,       .50, False),
+    "clay_slap":       (clay_slap,        .55, False),
+    "wire_snag":       (wire_snag,        .50, False),
+    "clay_find":       (clay_find,        .55, False),
+    "fish_pat":        (fish_pat,         .45, False),
 }
 
 

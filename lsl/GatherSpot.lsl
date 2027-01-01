@@ -46,6 +46,10 @@
 //   animations: bog_idle, bog_shiver, bog_lift
 //   sounds:     bog_dip, leech_tickle, bog_squelch, leech_pluck, bog_find
 //   object:     OSFishing Leech Jar (with jar_look and jar_clink inside it): only to keep
+//               clay (a crafting part, not bait)
+//   animations: wire_idle, wire_cut, wire_press
+//   sounds:     wire_slide, wire_snag, clay_slap, clay_find
+//   object:     OSFishing Clay Wire (held), OSFishing Clay Fish (to keep, with fish_show and fish_pat inside it)
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -65,7 +69,8 @@
 //                                         out: the trap goes into the water, rope: it stays there
 //                                         a while longer, haul (or what was found): it comes in;
 //                                         dip: the foot goes in the bog, tickle: one settled on it,
-//                                         lift (or what was found): out with it
+//                                         lift (or what was found): out with it;
+//                                         cut: the wire goes through, snag: a stone stopped it
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -96,6 +101,7 @@ string  SND_ROPE = "";       // a trap on a rope belongs here: the rope, felt
 string  ANIM_SHIVER = "";    // a bare foot in the bog belongs here: one has settled on it
 string  SND_DIP = "";
 string  SND_TICKLE = "";
+string  SND_SNAG = "";       // a wire belongs here: it caught on a stone
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -193,6 +199,20 @@ setKind() {
         WATER = TRUE;
         DIP_SEC = 0.5;
         DIG_SEC = 1.85;
+        return;
+    }
+    if (llGetInventoryType("wire_idle") == INVENTORY_ANIMATION) {
+        KIND = "clay_bank";
+        STAND = <-0.66, 0.0, 0.09>;
+        TOOL = "OSFishing Clay Wire";
+        KEEP = "OSFishing Clay Fish";
+        ANIM_IDLE = "wire_idle";  ANIM_ACT = "wire_cut"; ANIM_FIND = "wire_press";
+        ANIM_BAIT = "wire_press";
+        SND_ACT = "wire_slide";   SND_BAIT = "clay_slap"; SND_FIND = "clay_find";
+        SND_SNAG = "wire_snag";
+        DUST = <0.45, 0.31, 0.21>;
+        DIP_SEC = 0.5;
+        DIG_SEC = 1.9;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -567,6 +587,7 @@ dip() {
     }
     if (gPart == "flour" && SND_FLOUR != "") playSound(SND_FLOUR, 0.5);
     else playSound(SND_ACT, 0.6);
+    if (gPart == "snag" && SND_SNAG != "") playSound(SND_SNAG, 0.5);
     if (WATER) ripple();
     else puff();
 }

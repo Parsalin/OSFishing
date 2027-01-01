@@ -11,7 +11,8 @@
 // A kept lantern goes on and off when its owner touches it. A kept ear of corn (corn_munch and
 // corn_crunch inside) is munched: three times, and the next touch is a fresh one. So is a
 // bread roll (roll_eat and roll_bite inside). A kept seashell (shell_listen and shell_sea inside)
-// goes up to the ear, a leech jar (jar_look and jar_clink inside) against the light.
+// goes up to the ear, a leech jar (jar_look and jar_clink inside) against the light,
+// and a clay fish (fish_show and fish_pat inside) out for everyone to see.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -48,12 +49,15 @@ integer isShell() { return llSubStringIndex(llGetObjectName(), "Seashell") != -1
 
 integer isJar() { return llSubStringIndex(llGetObjectName(), "Leech Jar") != -1; }
 
+integer isFish() { return llSubStringIndex(llGetObjectName(), "Clay Fish") != -1; }
+
 // Up to the ear, and the sea; or up against the light. Lying somewhere, it can still be heard.
 liftIt() {
     if (llGetTime() < gChewed) return;
     string move = "shell_listen";
     string sound = "shell_sea";
     if (isJar()) { move = "jar_look"; sound = "jar_clink"; }
+    else if (isFish()) { move = "fish_show"; sound = "fish_pat"; }
     gChewed = llGetTime() + 6.0;
     if (llGetAttached() == ATTACH_RHAND && (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION)
         && llGetPermissionsKey() == llGetOwner() && llGetInventoryType(move) == INVENTORY_ANIMATION)
@@ -114,6 +118,16 @@ useGrip() {
     if (isJar()) {                                            // round its belly, upright when the thumb is up
         HOLD_POS = <0.066, -0.005, -0.050>;
         HOLD_ROT = <0.0, 90.0, 0.0>;
+        return;
+    }
+    if (isFish()) {                                           // round its belly, its nose out by the thumb
+        HOLD_POS = <0.045, -0.010, -0.035>;
+        HOLD_ROT = <0.0, 0.0, 0.0>;
+        return;
+    }
+    if (llSubStringIndex(llGetObjectName(), "Clay Wire") != -1) {    // handle across the palm, the bow out by the thumb
+        HOLD_POS = <0.095, -0.010, -0.030>;
+        HOLD_ROT = <0.0, 0.0, 0.0>;
         return;
     }
     if (isShell()) {                                          // lying in the palm
@@ -216,7 +230,7 @@ default {
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
             }
-            if (isCorn() || isBread() || isShell() || isJar()) {
+            if (isCorn() || isBread() || isShell() || isJar() || isFish()) {
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);
                 integer at = llGetAttached();
                 if (!gWorn && (at == ATTACH_RHAND || at == ATTACH_LHAND)) {
@@ -239,7 +253,7 @@ default {
         if (gCh || llDetectedKey(0) != llGetOwner()) return;
         if (isLantern()) light(!gLit);
         else if (isCorn() || isBread()) munch();
-        else if (isShell() || isJar()) liftIt();
+        else if (isShell() || isJar() || isFish()) liftIt();
     }
 
     timer() {
