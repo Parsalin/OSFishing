@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-cricket-log', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Crickets have a gathering spot of their own, with its own game. Kneel by an old log at dusk and creep closer while the cricket sings. When it goes quiet, keep still. There is no hurry, and it plays just as well without sound.'],
         ['id' => '2027-01-01-minnow-shallows', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Minnows have a gathering spot of their own, with its own game. Stand in the shallows and draw a net slowly through the fish shadows. Too fast and they scatter, too slow and they drift aside. Watch for something shining on the bottom.'],
         ['id' => '2027-01-01-gathering-spots', 'date' => '2027-01-01', 'type' => 'new',

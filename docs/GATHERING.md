@@ -1,6 +1,6 @@
 # Gathering spots
 
-**Status: built with two kinds (Worm Patch, Minnow Shallows), switched off.** While
+**Status: built with three kinds (Worm Patch, Minnow Shallows, Cricket Log), switched off.** While
 `Gathering::LIVE` is false only admins can put one out or use one, and the old
 sit-and-wait points (`GatherPoint`, `BaitGatherPoint.lsl`) still work. When it
 goes on, those are refused. On that day also set `Fridge::SPOILS_FROM` to two

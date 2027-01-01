@@ -86,6 +86,9 @@ animation that's missing.
 | `net_idle` | GatherSpot (minnows) | 4 | yes | Standing bent over the water, short net in the right hand, left hand on the knee |
 | `net_sweep` | GatherSpot (minnows) | 5 | no | Dips the net (0.95 s), draws it slowly across to 2.15 s, lifts it and looks in (over `net_idle`) |
 | `net_find` | GatherSpot (minnows) | 5 | no | Takes something from the net with the left hand, straightens up and holds it to the light (over `net_idle`) |
+| `cricket_idle` | GatherSpot (crickets) | 4 | yes | Kneeling low, both bare hands over the leaves, listening to one side and the other |
+| `cricket_cup` | GatherSpot (crickets) | 5 | no | Creeps in, waits, closes both hands together at 1.75 s (over `cricket_idle`) |
+| `cricket_peek` | GatherSpot (crickets) | 5 | no | Starts where the cup closes: sits back and peeks in between the thumbs (over `cricket_idle`) |
 
 `fishing_wait` and the fight poses share priority 4, so the HUD stops
 `fishing_wait` at hook set and the fight poses take over cleanly.

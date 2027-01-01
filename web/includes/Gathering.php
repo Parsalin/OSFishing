@@ -9,6 +9,7 @@
  *   tiles  the server hides things in PLACES places and sends only the hints.
  *          What is where leaves the server when it is dug up, or at the end.
  *   sweep  a net drawn through fish shadows (NetSweep.php).
+ *   hush   creeping up on a cricket while it sings (Hush.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -22,6 +23,7 @@ require_once __DIR__ . '/Lore.php';
 require_once __DIR__ . '/Fridge.php';
 require_once __DIR__ . '/PushQueue.php';
 require_once __DIR__ . '/NetSweep.php';
+require_once __DIR__ . '/Hush.php';
 
 class Gathering
 {
@@ -43,7 +45,7 @@ class Gathering
     const SHARES = [[0.6, 40], [0.3, 20], [0.1, 10], [0.0, 5]];
 
     /**
-     * game: tiles (default) or sweep. digs: goes in a round (default DIGS).
+     * game: tiles (default), sweep or hush. digs: goes in a round (default DIGS).
      * bait/main: how many of it are hidden. finds: part => % chance that one is hidden.
      * cost: energy per round. hints: what a place looks like, by what is in it
      * ('' = nothing), as weights. Never certain, but worth reading.
@@ -61,6 +63,10 @@ class Gathering
         'minnow_shallows' => [
             'name' => 'Minnow Shallows', 'game' => 'sweep', 'digs' => 3, 'bait' => 'Minnows', 'cost' => 1, 'tool' => 'Net',
             'finds' => ['glass' => 60],   // % chance that the glint on the bottom is the real thing
+        ],
+        'cricket_log' => [
+            'name' => 'Cricket Log', 'game' => 'hush', 'digs' => 3, 'bait' => 'Crickets', 'cost' => 1,
+            'finds' => ['herbs' => 22, 'wax' => 22],   // % chance that one lies beside the way, once a round
         ],
     ];
 
@@ -230,7 +236,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(($kind['game'] ?? '') === 'sweep' ? NetSweep::start($kind) : self::hide($kind)), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -292,9 +298,8 @@ class Gathering
         $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $from, $points, $spot, $kind) {
             $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
             $layout = json_decode($round['layout'], true);
-            // Real time only: after the last sweep, and never ahead of the server's clock (4 s of leeway)
             $until = $from + count($points) * NetSweep::TICK;
-            if ($from < $layout['end'] - 0.1 || $until > (int)$round['age'] + 4) self::fail($pdo, 'The net slipped. Try that again.', 409);
+            self::requireRealTime($pdo, $round, $layout, $from, $until);
 
             $run = NetSweep::run($layout, $from, $points);
             $n = 0; $full = false;
@@ -326,6 +331,55 @@ class Gathering
         $round = $res['round'];
         unset($res['round']);
         return ['swept' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
+    /**
+     * One cricket, from first listening to the end of it. $from: seconds since the
+     * round began. $moves: when the hands moved (Hush::readMoves). $pick: the tick
+     * they picked up the find, -1 for never.
+     */
+    public static function creep(array $player, int $roundId, float $from, string $moves, int $pick): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'hush') json_error('There is nothing singing here.');
+        $runs = Hush::readMoves($moves);
+        if (!$runs || !is_finite($from)) json_error('It went quiet for good. Try again.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $from, $runs, $pick, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            $c = $layout['crickets'][3 - (int)$round['digs_left']];
+            $run = Hush::run($c, $runs, $pick);
+            if ($run['end'] === '') self::fail($pdo, 'You are not there yet.', 409);
+            $until = $from + $run['ticks'] * Hush::TICK;
+            self::requireRealTime($pdo, $round, $layout, $from, $until);
+
+            $caught = Hush::caught($run); $full = false; $n = 0;
+            if ($caught) { if (self::giveBait($pdo, $pid, $kind['bait']) === null) $full = true; else $n = 1; }
+            $find = null; $part = '';
+            if ($run['picked']) {
+                $find = Crafting::giveFoundPart($pdo, $pid, $c['find']);
+                if ($find === null) $full = true; else $part = $c['find'];
+            }
+            $layout['got'] += $n;
+            $layout['end'] = round($until, 2);
+            $left = (int)$round['digs_left'] - 1;
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => json_encode($layout), ':d' => $left, ':o' => $left > 0 ? 1 : 0, ':i' => $roundId]);
+            $round = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0] + $round;
+            return ['round' => $round, 'n' => $n, 'end' => $run['end'], 'caught' => $caught, 'find' => $find, 'part' => $part, 'full' => $full, 'total' => $layout['got']];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['crept' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
+    /** What the page says happened took real time: after the last go, never ahead of the server's clock (4 s of leeway). */
+    private static function requireRealTime(\PDO $pdo, array $round, array $layout, float $from, float $until): void {
+        if ($from < $layout['end'] - 0.1 || $until > (int)$round['age'] + 4) self::fail($pdo, 'That went wrong. Try it again.', 409);
     }
 
     private static function lockRound(\PDO $pdo, int $roundId, int $pid, int $spotId): array {
@@ -371,6 +425,7 @@ class Gathering
         $base = ['id' => (int)$round['id'], 'digs_left' => (int)$round['digs_left'], 'open' => $open];
         $layout = json_decode($round['layout'], true);
         if (isset($layout['fish'])) return $base + NetSweep::shown($layout) + ['age' => (int)$round['age']];
+        if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {
             $dug = !empty($p['dug']);

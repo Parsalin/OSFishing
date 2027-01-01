@@ -347,6 +347,48 @@ def water_glass(rng):
     return out
 
 
+def chirps(dst, at, f, gain, count=4):
+    """One cricket chirp: a few quick pulses of one high, clear note."""
+    for k in range(count):
+        n = ring([(f, .6, 1), (f * 2.01, .05, 1)], .03)
+        mix(dst, shape(n, lambda t: math.sin(math.pi * min(1, t / .028)) ** 2), at + .036 * k, gain * (.55 + .45 * (k + 1) / count))
+
+def cricket_song(rng):
+    """A cricket by itself under a log: calm chirps, the last ones softer."""
+    out = silence(4.6)
+    for k, g in enumerate((.5, .8, 1, 1, .95, 1, .6, .35)):
+        chirps(out, .05 + .53 * k + rng.uniform(-.012, .012), 4350 + rng.uniform(-25, 25), g)
+    return out
+
+def leaf_rustle(rng):
+    """Two hands creep through dry leaves, stop, then close with a soft pat."""
+    out = silence(2.2)
+    for c, w, n in ((.3, .16, 26), (.85, .15, 24), (1.66, .07, 22)):
+        mix(out, shape(bandpass(noise(.9, rng), lambda t: 1700 + 500 * math.sin(9 * t), .7), hump(.4, w, w)), c - .4, .16)
+        for _ in range(n):                                # leaves: tiny dry crackles
+            mix(out, shape(bandpass(noise(.03, rng), rng.uniform(1500, 5200), 1.6), decay(rng.uniform(.002, .008), .0005)), max(0, rng.gauss(c, w)), rng.uniform(.1, .6))
+    mix(out, shape(bandpass(noise(.2, rng), 260, 1.0), hump(.05, .015, .05)), 1.67, .9)
+    return out
+
+def cricket_caught(rng):
+    """Something light flutters inside closed hands, and one soft note."""
+    out = silence(1.1)
+    for a, n in ((.03, 7), (.36, 5)):
+        for k in range(n):
+            mix(out, shape(bandpass(noise(.03, rng), rng.uniform(600, 1300), 1.4), decay(.006, .001)), a + k * .026, rng.uniform(.4, .8))
+    mix(out, ring([(554.4, .5, .15), (1108.7, .13, .07)], .6), .13, .55)
+    return out
+
+def leaf_find(rng):
+    """Something good between the leaves: a crackle, then soft notes going up."""
+    out = silence(1.6)
+    for _ in range(14):
+        mix(out, shape(bandpass(noise(.03, rng), rng.uniform(1500, 4800), 1.6), decay(rng.uniform(.002, .007), .0005)), rng.uniform(0, .22), rng.uniform(.1, .35))
+    for k, f in enumerate((493.9, 659.3, 740.0)):
+        mix(out, ring([(f, .6, .34), (f * 2, .16, .18), (f * 3.01, .05, .08)], 1.1), .2 + .13 * k, .8)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -372,6 +414,11 @@ SOUNDS = {
     "water_dip":        (water_dip,        0.45, False),
     "water_fish":       (water_fish,       0.45, False),
     "water_glass":      (water_glass,      0.5, False),
+    # GatherSpot, crickets
+    "cricket_song":     (cricket_song,     0.4, False),
+    "leaf_rustle":      (leaf_rustle,      0.45, False),
+    "cricket_caught":   (cricket_caught,   0.45, False),
+    "leaf_find":        (leaf_find,        0.5, False),
 }
 
 

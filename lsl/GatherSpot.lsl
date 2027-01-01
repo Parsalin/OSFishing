@@ -13,7 +13,7 @@
 //   Item     what the spot gives. Hidden while there's nothing left.
 //   Base     the ground: the root. Plants: always there.
 //   Tool     the tool lying in the scene. Hidden while the sitter holds one.
-//   Find_<x> an extra find. Hidden, and shown for a moment when it is dug up.
+//   Find_<x> an extra find. Hidden, and shown for a moment when it turns up.
 //
 // CONTENTS (a missing one is skipped):
 //               worms                              minnows
@@ -21,6 +21,10 @@
 //   sounds:     soil_scoop, soil_worm, soil_find   water_dip, water_fish, water_glass
 //   object:     OSFishing Trowel                   OSFishing Minnow Net
 //               (each with GatherTool.lsl in it)
+//               crickets (bare hands, no tool)
+//   animations: cricket_idle, cricket_cup, cricket_peek
+//   sounds:     leaf_rustle, cricket_caught, leaf_find, and cricket_song: the log
+//               sings by itself now and then, until someone sits down
 //
 // CHANNEL -7710005 (shared with fishing spots, markets and prep tables):
 //   out: GATHER_OPEN|<spot id>|<sitter>   region-wide, for the sitter's HUD
@@ -44,6 +48,9 @@ string  SND_BAIT;
 string  SND_FIND;
 float   DIG_SEC;             // into ANIM_ACT, it comes up
 float   DIP_SEC  = 0.0;      // water only: into ANIM_ACT, the net goes in
+string  SND_ALONE = "";      // heard now and then while nobody sits here
+integer PEEK     = FALSE;    // ANIM_FIND also follows a catch, not just an extra find
+vector  DUST     = <0.30, 0.21, 0.14>;   // colour of what gets stirred up
 
 setKind() {
     if (llGetInventoryType("net_idle") == INVENTORY_ANIMATION) {
@@ -54,6 +61,19 @@ setKind() {
         SND_ACT = "water_dip";    SND_BAIT = "water_fish"; SND_FIND = "water_glass";
         DIP_SEC = 0.9;
         DIG_SEC = 2.65;
+        return;
+    }
+    if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
+        KIND = "cricket_log";
+        STAND = <-0.70, 0.0, 0.05>;
+        TOOL = "";
+        ANIM_IDLE = "cricket_idle"; ANIM_ACT = "cricket_cup"; ANIM_FIND = "cricket_peek";
+        SND_ACT = "leaf_rustle";  SND_BAIT = "cricket_caught"; SND_FIND = "leaf_find";
+        SND_ALONE = "cricket_song";
+        PEEK = TRUE;
+        DUST = <0.55, 0.33, 0.13>;
+        DIP_SEC = 0.0;
+        DIG_SEC = 1.75;
         return;
     }
     KIND = "worm_patch";
@@ -89,6 +109,7 @@ float   gDigAt   = 0.0;
 float   gDipAt   = 0.0;      // the net goes in then. 0 = it has
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
+float   gSingAt  = 0.0;      // when SND_ALONE is next
 vector  gFace    = ZERO_VECTOR;   // and which way they face, in degrees
 vector  gFit     = ZERO_VECTOR;   // the sitter's own place, from STAND
 string  gToolFit = "";       // and how they hold the tool: FIT|<move>|<turn>
@@ -127,13 +148,13 @@ hideFinds() {
     gShown = "";
 }
 
-// A puff of soil: short, low and the colour of the ground.
+// A puff of soil or bits of leaf: short, low and the colour of the ground.
 puff() {
     llLinkParticleSystem(digLink(), [
         PSYS_PART_FLAGS, PSYS_PART_INTERP_COLOR_MASK | PSYS_PART_INTERP_SCALE_MASK,
         PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE,
         PSYS_SRC_ANGLE_BEGIN, 0.0, PSYS_SRC_ANGLE_END, 0.9,
-        PSYS_PART_START_COLOR, <0.30, 0.21, 0.14>, PSYS_PART_END_COLOR, <0.38, 0.28, 0.20>,
+        PSYS_PART_START_COLOR, DUST, PSYS_PART_END_COLOR, DUST + <0.08, 0.07, 0.06>,
         PSYS_PART_START_ALPHA, 0.75, PSYS_PART_END_ALPHA, 0.0,
         PSYS_PART_START_SCALE, <0.04, 0.04, 0.0>, PSYS_PART_END_SCALE, <0.07, 0.07, 0.0>,
         PSYS_PART_MAX_AGE, 0.6, PSYS_SRC_ACCEL, <0.0, 0.0, -1.8>,
@@ -168,9 +189,10 @@ glint(integer link) {
         PSYS_SRC_BURST_RATE, 0.25, PSYS_SRC_BURST_PART_COUNT, 2, PSYS_SRC_MAX_AGE, 2.0]);
 }
 
-// Where the digging happens: at the Item, or the root without one.
+// Where the digging happens: at the Item, or a find near the middle, or the root.
 integer digLink() {
     integer i = linkNamed("Item");
+    if (!i) i = linkNamed("Find_Beeswax");
     if (i) return i;
     return LINK_THIS;
 }
@@ -305,12 +327,16 @@ turnUp() {
     gResult = "";
     if (DIP_SEC == 0.0) puff();
     else if (gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
-    if (r == "bait") playSound(SND_BAIT, 0.6);
+    if (r == "bait") {
+        if (PEEK) anim(ANIM_FIND, TRUE);
+        playSound(SND_BAIT, 0.6);
+    }
     else if (r == "find") {
         anim(ANIM_FIND, TRUE);
         playSound(SND_FIND, 0.55);
         hideFinds();
         string name = "Find_" + llToUpper(llGetSubString(gPart, 0, 0)) + llGetSubString(gPart, 1, -1);
+        if (gPart == "wax") name = "Find_Beeswax";
         if (linkNamed(name)) {
             gShown = name;
             gHideAt = llGetTime() + FIND_SEC;
@@ -320,8 +346,12 @@ turnUp() {
     }
 }
 
+// Only while there's something here and nobody listens for it: the page sings then.
+integer sings() { return SND_ALONE != "" && gReady && gSitter == NULL_KEY; }
+
 setTimer() {
     float t = (float)(gCheckAt - llGetUnixTime());
+    if (sings() && gSingAt - llGetTime() < t) t = gSingAt - llGetTime();
     if (gSitter != NULL_KEY || gShown != "") t = 1.0;
     if (gResult != "") t = gDigAt - llGetTime();
     if (gResult != "" && gDipAt > 0.0) t = gDipAt - llGetTime();
@@ -454,6 +484,10 @@ default {
         if (gResult != "" && gDipAt > 0.0 && llGetTime() >= gDipAt - 0.05) dip();
         if (gResult != "" && llGetTime() >= gDigAt - 0.05) turnUp();
         if (gShown != "" && llGetTime() >= gHideAt) hideFinds();
+        if (sings() && llGetTime() >= gSingAt - 0.05) {
+            gSingAt = llGetTime() + 20.0 + llFrand(25.0);
+            playSound(SND_ALONE, 0.3);
+        }
         if (gAckBy && llGetUnixTime() > gAckBy) {
             gAckBy = 0;
             llLoadURL(gSitter, "To gather here, wear your OSFishing HUD (the newest one), then touch the spot. This link opens the OSFishing website.", SITE_URL);

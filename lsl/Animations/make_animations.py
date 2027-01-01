@@ -714,6 +714,59 @@ def anim_net_find():
             (5.3, start)]
 
 
+# ── Crickets: low on the knees by a log, two bare hands ────────────────────
+CUPPED = -55         # degrees each arm rolls, so the palms turn to each other
+
+
+def hands(apart, y, z, roll=CUPPED, **kw):
+    """Both hands in front, `apart` inches from the middle, elbows out. The thighs
+    follow the lean, so the shins stay on the ground."""
+    thigh = -61 - kw["hip"][1]
+    p = pose(KNEEL, lLeg=((10, thigh, 0), 150, 62), rLeg=((-10, thigh, 0), 150, 62), **kw)
+    p = reach(p, "l", (apart, y, z), (0.9, 0.5, -0.5), roll)
+    return reach(p, "r", (-apart, y, z), (-0.9, 0.5, -0.5), -roll)
+
+
+LISTEN = dict(hip=(0, 32, 0), abdomen=(0, 16, 0), chest=(0, 10, 0), neck=(0, -8, 0))
+CUP = dict(hip=(0, 43, 0), abdomen=(0, 24, 0), chest=(0, 17, 0), neck=(0, -18, 0))
+
+
+def anim_cricket_idle():
+    # Listening: hardly moving, hands ready over the leaves, an ear turned to one side and the other. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, breath = math.sin(a), math.cos(a), math.sin(2 * a)
+        return hands(6.5 + 0.3 * breath, 9.5 + 0.3 * breath, 20.5 + 0.5 * c,
+                     **{**LISTEN, "chest": (1.5 * s, 10 + 0.7 * breath, 0), "head": (10 * s, -4 + 1.5 * c, 7 * s)})
+    return wobble(KNEEL, 0, 8.0, 1.0, f)
+
+
+def anim_cricket_cup():
+    # Creep in, wait a breath, then the hands close together over it.
+    start = anim_cricket_idle()[0][1]
+    return [(0.0, start),
+            (0.6, hands(6.8, 8.8, 21.2, **{**LISTEN, "hip": (0, 35, 0), "head": (0, -6, 0)})),
+            (1.15, hands(6.2, 7.5, 22.8, **{**CUP, "head": (0, -7, 0)})),
+            (1.45, hands(5.8, 7.5, 23.0, **{**CUP, "head": (0, -7, 0)})),
+            (1.75, hands(2.2, 6.0, 22.6, **{**CUP, "head": (0, -5, 0)})),
+            (2.2, hands(2.0, 6.0, 22.6, **{**CUP, "head": (0, -4, 0)})),
+            (2.6, hands(3.2, 9.0, 20.5, **{**LISTEN, "hip": (0, 37, 0), "head": (0, -3, 0)})),
+            (3.3, start)]
+
+
+def anim_cricket_peek():
+    # Starts where the cup closes: sit back with both hands closed, peek in between the thumbs, smile, put it away.
+    up = dict(hip=(0, 8, 0), abdomen=(0, 4, 0), chest=(0, 3, 0), neck=(0, 8, 0))
+    return [(0.0, anim_cricket_cup()[4][1]),
+            (0.25, hands(2.0, 6.3, 22.4, **{**CUP, "head": (0, -4, 0)})),
+            (1.1, hands(1.9, 23.0, 14.5, **{**up, "head": (0, 14, 0)})),
+            (1.6, hands(1.9, 25.0, 13.0, **{**up, "head": (0, 20, 0)})),
+            (2.1, hands(2.6, 25.3, 13.0, -40, **{**up, "head": (5, 22, 7)})),
+            (2.8, hands(2.6, 25.0, 13.0, -40, **{**up, "head": (-4, 21, -6)})),
+            (3.3, hands(1.9, 24.5, 13.2, **{**up, "head": (0, 10, 0)})),
+            (4.5, anim_cricket_idle()[0][1])]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 
 ANIMS = {
@@ -739,6 +792,9 @@ ANIMS = {
     "net_idle":                 (anim_net_idle, None),
     "net_sweep":                (anim_net_sweep, None),
     "net_find":                 (anim_net_find, None),
+    "cricket_idle":             (anim_cricket_idle, None),
+    "cricket_cup":              (anim_cricket_cup, None),
+    "cricket_peek":             (anim_cricket_peek, None),
 }
 
 # ── SL binary .anim (KeyframeMotion v1.0) ──────────────────────────────────
@@ -782,6 +838,9 @@ SETTINGS = {
     "net_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
     "net_sweep":                (5, False, 0.0,  0.2, 0.4, HAND_FIST),
     "net_find":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
+    "cricket_idle":             (4, True,  0.0,  0.6, 0.5, HAND_RELAXED),
+    "cricket_cup":              (5, False, 0.0,  0.2, 0.3, HAND_RELAXED),
+    "cricket_peek":             (5, False, 0.0,  0.2, 0.5, HAND_RELAXED),
 }
 
 

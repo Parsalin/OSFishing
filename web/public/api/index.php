@@ -1672,6 +1672,16 @@ try {
             if ($sw['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_creep':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::creep($player, (int)require_param('round_id'), (float)require_param('from'), (string)require_param('moves'), (int)optional_param('pick', -1));
+            $cr = $res['crept'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $cr['find'] !== null ? 'find' : ($cr['n'] ? 'bait' : 'none'), 'part' => $cr['part']]);
+            if ($cr['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
         case 'web_gather_fit':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

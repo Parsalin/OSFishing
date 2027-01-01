@@ -121,6 +121,26 @@ count on the HUD, standing up puts the tool away.
 - Time is real: a sweep can't start before the last one ended or run ahead of
   the server's clock.
 
+## Crickets, "Hush" (built 2027-01-01)
+
+- Three crickets, one after the other, kneeling with bare hands (no tool). The
+  log seen from the ground at dusk: hold to creep closer while it sings, let go
+  when it stops. Its last two chirps are softer. Waiting is always safe. Rings
+  show the singing, so it works without sound; the page's own song can be
+  switched off (remembered in the browser).
+- Rules: `web/includes/Hush.php`. Picture and hands: `web/public/hud/hush.js`.
+  The page sends when the hands moved (run lengths of 0.05 s ticks); the server
+  plays it again. Only the cricket they are on is sent.
+- The picture is a film of the real scene (`lsl/Meshes/Gather/hush_film.py`):
+  three walks of 16 pictures, each step growing the same amount, so the page
+  zooms from one into the next. About 1 MB in all, loaded a walk at a time.
+- Measured over 63,000 crickets, page against server, 0 disagree: calm 2.2 a
+  round in about 25 s, slow to react 1.7, never letting go 0.5. A find lies in
+  44% of rounds; picking it up makes the cricket nervous.
+- The log sings by itself now and then while nobody sits there, never while
+  someone plays (it would mislead them).
+- Find pieces: `Find_Beeswax` (the part is `wax`, the script maps it), `Find_Herbs`.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like
