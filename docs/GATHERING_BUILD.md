@@ -103,7 +103,7 @@ count on the HUD, standing up puts the tool away.
 - [ ] Links, alpha, contents, scripts
 - [ ] Fit, Matthew plays a round and a find
 - [ ] Notes
-- [ ] Put a `-` in front of its folder in `lsl/Meshes/Gather/` (Matthew's mark for finished)
+- [ ] Put a `-` in front of its folder in `lsl/Meshes/Gather/` (and its `hand_*` folder) as soon as it is uploaded (Matthew's mark)
 
 ## Minnows, "the slow sweep" (built 2027-01-01)
 
