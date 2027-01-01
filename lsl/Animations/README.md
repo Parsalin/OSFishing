@@ -88,6 +88,9 @@ animation that's missing.
 | `net_find` | GatherSpot (minnows) | 5 | no | Takes something from the net with the left hand, straightens up and holds it to the light (over `net_idle`) |
 | `cricket_idle` | GatherSpot (crickets) | 4 | yes | Kneeling low, both bare hands over the leaves, listening to one side and the other |
 | `cricket_cup` | GatherSpot (crickets) | 5 | no | Creeps in, waits, closes both hands together at 1.75 s (over `cricket_idle`) |
+| `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
+| `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
+| `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |
 | `hat_idle` | GatherSpot (grasshoppers) | 4 | yes | Springy half crouch, left foot ahead, a straw hat level in the right hand, looking from one to the next |
 | `hat_drop` | GatherSpot (grasshoppers) | 5 | no | Winds up and pounces: the hat is flat on the grass at 0.72 s, held with both hands to 1.95 s (over `hat_idle`) |
 | `hat_peek` | GatherSpot (grasshoppers) | 5 | no | Starts where the hat is held: lifts the brim, looks under, takes something out and looks at it (over `hat_idle`) |

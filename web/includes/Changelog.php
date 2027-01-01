@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-glow-grub-den', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Glow Grubs have a den of their own. Cover your lantern, see what glows in the dark, and remember where it was before you reach. They are rare, and they only come out when it is night in that region. You can keep the lantern.'],
         ['id' => '2027-01-01-grasshopper-meadow', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Grasshoppers have a gathering spot of their own, with its own game. Take the straw hat and drop it where one is about to land. Each grasshopper has its own way of jumping, so watch for a moment first. If you like the hat, you can keep it.'],
         ['id' => '2027-01-01-cricket-log', 'date' => '2027-01-01', 'type' => 'new',

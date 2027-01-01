@@ -175,6 +175,28 @@ count on the HUD, standing up puts the tool away.
 - The hat is `hand_hat`; its grip was worked out so it lies flat at 0.72 s of
   `hat_drop`. A held thing turns around its box's middle, so add that to the sum.
 
+## Glow grubs, "Lights Out" (built 2027-01-01)
+
+- Cover the lantern and grubs start to glow, creep and go out again. Uncover it:
+  those glowing at that moment stay put for three reaches from memory. Moss glows
+  too but doesn't breathe; clay only shows in the light. No clock.
+- Rare on purpose: 2 in a round at most (the others then hide), 2 energy a round.
+  Careful play about 1.1 a round, any glow 0.5, blind 0.06.
+- A round is told by the length of each darkness, nothing else (`LightsOut.php`,
+  page `web/public/hud/grub.js`, 48,000 places compared, 0 disagree).
+- **Only at night** (`'night'` in `KINDS`, any kind can use it): the spot looks at
+  `llGetSunDirection()` once a minute and checks in with `night=0/1` when it
+  changes (`gather_spots.is_night`). That is the region's own sun, so an owner who
+  likes permanent night has grubs all day. Fine with Matthew. A round that has
+  begun goes on when day breaks.
+- Each click on the lantern goes to the spot too (`web_gather_lamp`,
+  `GATHER_ACT|dark|`): the real light goes out and the grubs in the scene glow.
+- The lantern (`hand_lamp`) has three faces: brass, flame, glass. A kept one goes
+  on and off at its owner's touch (`GatherTool.lsl`, no channel = kept).
+- Pictures: `grub_film.py`. `hangs()` in `make_animations.py` turns the wrist so a
+  thing on a ring hangs straight in every pose.
+- Glass is the first see-through face that isn't a cut-out: blend, not mask.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

@@ -1692,6 +1692,23 @@ try {
             if ($ht['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_lights':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::lights($player, (int)require_param('round_id'), (string)optional_param('darks', ''), (int)require_param('x'), (int)require_param('y'));
+            $li = $res['lights'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $li['find'] !== null ? 'find' : ($li['n'] ? 'bait' : 'none'), 'part' => $li['part']]);
+            if ($li['n']) PairingAuth::pushEquipUpdate((int)$player['id']);
+            json_success($res);
+
+        case 'web_gather_lamp':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            Gathering::lamp($player);
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act', 'result' => (int)optional_param('dark', 0) ? 'dark' : 'light', 'part' => '']);
+            json_success();
+
         case 'web_gather_keep':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

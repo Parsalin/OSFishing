@@ -8,12 +8,14 @@
 // The object must be copy and transfer, or it can't be handed over.
 // A copy someone keeps (the spot's "keep") never gets a channel, so there this
 // script does nothing: it is simply a hat. Give it modify too, so it can be fitted.
+// A kept lantern goes on and off when its owner touches it.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
 //        ON    held                       OFF   put it away
 //        NO    they'd rather not          FIT|<move>|<turn>   their own way of holding it
 //                                         DRIP  it comes out of the water
+//                                         DARK, LIGHT   the lantern is covered, or not
 // ============================================================
 
 // How it sits in the right hand. The trowel's; useGrip() has the others, by the object's name.
@@ -28,10 +30,28 @@ integer  gEnd  = 0;
 vector   gMove = ZERO_VECTOR;
 vector   gTurn = ZERO_VECTOR;   // degrees
 
+integer gLit   = TRUE;
+integer gWorn  = FALSE;        // a kept lantern was put in the hand before
+
+integer isLantern() { return llSubStringIndex(llGetObjectName(), "Lantern") != -1; }
+
+// Its faces: 0 brass, 1 flame, 2 glass.
+light(integer on) {
+    if (!isLantern()) return;
+    gLit = on;
+    llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_POINT_LIGHT, on, <1.0, 0.72, 0.40>, 1.0, 7.0, 0.8,
+        PRIM_FULLBRIGHT, 1, on, PRIM_GLOW, 1, 0.30 * on, PRIM_COLOR, 1, <1.0, 1.0, 1.0>, (float)on]);
+}
+
 useGrip() {
     if (llSubStringIndex(llGetObjectName(), "Hat") != -1) {   // by the brim, level, the crown up
         HOLD_POS = <0.055, -0.067, 0.149>;
         HOLD_ROT = <-63.7, 6.1, -80.9>;
+        return;
+    }
+    if (isLantern()) {                                        // by its ring, hanging straight down
+        HOLD_POS = <-0.041, -0.016, -0.110>;
+        HOLD_ROT = <-9.3, 23.4, -97.1>;
         return;
     }
     if (llSubStringIndex(llGetObjectName(), "Net") == -1) return;
@@ -62,6 +82,8 @@ grip() {
 }
 
 default {
+    state_entry() { light(TRUE); }
+
     // A new copy starts here; rezzed by a spot it gets its channel as the parameter.
     on_rez(integer p) {
         if (llGetAttached()) return;
@@ -71,6 +93,7 @@ default {
         gFor = NULL_KEY;
         gEnd = llGetUnixTime() + WAIT_SEC;
         llSetStatus(STATUS_PHANTOM, TRUE);
+        light(FALSE);
         llSetLinkAlpha(LINK_SET, 0.0, ALL_SIDES);   // not seen floating while they decide
         llListen(gCh, "", NULL_KEY, "");
         llRegionSay(gCh, "WHO");
@@ -83,6 +106,8 @@ default {
             else llDie();
         }
         else if (msg == "DRIP") drip();
+        else if (msg == "DARK") light(FALSE);
+        else if (msg == "LIGHT") light(TRUE);
         else if (llSubStringIndex(msg, "FIT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);
             gMove = (vector)llList2String(p, 1);
@@ -105,11 +130,26 @@ default {
     }
 
     attach(key id) {
-        if (id == NULL_KEY || !gCh) return;
+        if (id == NULL_KEY) return;
+        if (!gCh) {
+            // A kept lantern, the first time in the hand: hanging from the fingers of an arm at rest
+            if (isLantern() && !gWorn && llGetAttached() == ATTACH_RHAND) {
+                gWorn = TRUE;
+                llSetPos(<0.0, -0.16, -0.015>);
+                llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
+            }
+            return;
+        }
         grip();
         llSetLinkAlpha(LINK_SET, 1.0, ALL_SIDES);
+        light(TRUE);
         llRegionSay(gCh, "ON");
         llSetTimerEvent(1.0);
+    }
+
+    // Only a kept one: the spot runs the one it lends
+    touch_start(integer n) {
+        if (isLantern() && !gCh && llDetectedKey(0) == llGetOwner()) light(!gLit);
     }
 
     timer() {

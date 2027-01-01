@@ -61,6 +61,9 @@ MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` (CC0) in `_as
 
 `meadow_film.py` makes the grasshopper game's pictures (`hat_*`). `hand_hat` is the straw hat alone, to hold.
 
+`grub_film.py` makes the glow grub game's pictures (`grub_*`). `hand_lamp` is the brass lantern alone, to hold:
+face 0 brass (give it some shine), 1 flame (full bright), 2 glass (alpha blending).
+
 `hand_trowel` is the trowel alone, to hold (`GatherTool.lsl`). `hand_net` is the minnow net,
 one piece with two faces (wood and hoop; mesh, alpha mode masked), hoop along -Y, handle along +Y.
 `page_art.py` draws the game page's pictures into `web/public/img/gather/`.

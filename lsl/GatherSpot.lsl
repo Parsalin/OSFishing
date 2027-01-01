@@ -29,6 +29,10 @@
 //   animations: hat_idle, hat_drop, hat_peek
 //   sounds:     hat_flop, hopper_caught, meadow_find, and hopper_leap while nobody is there
 //   object:     OSFishing Straw Hat
+//               glow grubs (only at night, by this region's own sun)
+//   animations: grub_idle, grub_dark, grub_reach
+//   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
+//   object:     OSFishing Lantern
 //
 // CHANNEL -7710005 (shared with fishing spots, markets and prep tables):
 //   out: GATHER_OPEN|<spot id>|<sitter>   region-wide, for the sitter's HUD
@@ -36,7 +40,8 @@
 //   in:  GATHER_ACK                       from that HUD: "I've got it"
 //        GATHER_ACT|<result>|<part>       from that HUD: act it out.
 //                                         result: none, bait or find; or keep: give
-//                                         them a copy of the tool (a button on the page)
+//                                         them a copy of the tool (a button on the page);
+//                                         or dark / light: the lantern was covered, uncovered
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -56,6 +61,9 @@ float   DIP_SEC  = 0.0;      // into ANIM_ACT, the net goes in or the hat comes 
 integer WATER    = FALSE;    // a splash then, not a puff
 string  SND_ALONE = "";      // heard now and then while nobody sits here
 integer PEEK     = FALSE;    // ANIM_FIND also follows a catch, not just an extra find
+string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
+string  SND_LAMP = "";
+integer NIGHT    = FALSE;    // only at night: tell the server when that changes
 vector  DUST     = <0.30, 0.21, 0.14>;   // colour of what gets stirred up
 
 setKind() {
@@ -81,6 +89,20 @@ setKind() {
         DUST = <0.62, 0.64, 0.28>;
         DIP_SEC = 0.6;
         DIG_SEC = 1.9;
+        return;
+    }
+    if (llGetInventoryType("grub_idle") == INVENTORY_ANIMATION) {
+        KIND = "glow_grubs";
+        STAND = <-0.66, 0.0, 0.27>;
+        TOOL = "OSFishing Lantern";
+        ANIM_IDLE = "grub_idle";  ANIM_ACT = "grub_reach"; ANIM_FIND = "";
+        SND_ACT = "pebble_shift"; SND_BAIT = "grub_glow"; SND_FIND = "grub_find";
+        SND_ALONE = "grub_glow";
+        ANIM_DARK = "grub_dark";  SND_LAMP = "lamp_click";
+        NIGHT = TRUE;
+        DUST = <0.34, 0.33, 0.34>;
+        DIP_SEC = 0.9;
+        DIG_SEC = 2.5;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -130,6 +152,9 @@ float   gDipAt   = 0.0;      // the net goes in then. 0 = it has
 string  gShown   = "";       // the find lying in the scene now
 float   gHideAt  = 0.0;
 float   gGiveAt  = 0.0;      // no other copy of the tool before then
+integer gDark    = FALSE;    // the sitter has covered the lantern
+integer gHeld    = FALSE;    // they hold the tool
+integer gNight   = -1;       // what we last told the server
 float   gSingAt  = 0.0;      // when SND_ALONE is next
 vector  gFace    = ZERO_VECTOR;   // and which way they face, in degrees
 vector  gFit     = ZERO_VECTOR;   // the sitter's own place, from STAND
@@ -167,6 +192,37 @@ hideFinds() {
     integer i = llGetNumberOfPrims();
     for (; i > 1; --i) if (llSubStringIndex(llGetLinkName(i), "Find_") == 0) llSetLinkAlpha(i, 0.0, ALL_SIDES);
     gShown = "";
+}
+
+// The region's own sun, whatever the clock says elsewhere.
+integer isNight() {
+    vector sun = llGetSunDirection();
+    return sun.z < 0.0;
+}
+
+// Grubs glow for an empty place and in the dark; by lantern light there is nothing to
+// see. The lantern in the scene burns while someone sits here and doesn't hold theirs.
+// Its faces: 0 brass, 1 flame, 2 glass.
+lights() {
+    if (ANIM_DARK == "") return;
+    integer on = gReady && (gSitter == NULL_KEY || gDark);
+    integer i = linkNamed("Item");
+    if (i) llSetLinkPrimitiveParamsFast(i, [PRIM_FULLBRIGHT, ALL_SIDES, on, PRIM_GLOW, ALL_SIDES, 0.22 * on]);
+    showPiece("Item", on);
+    i = linkNamed("Tool");
+    on = gSitter != NULL_KEY && !gDark && !gHeld;
+    if (i) llSetLinkPrimitiveParamsFast(i, [PRIM_POINT_LIGHT, on, <1.0, 0.72, 0.40>, 1.0, 6.0, 0.9,
+        PRIM_FULLBRIGHT, 1, on, PRIM_GLOW, 1, 0.30 * on, PRIM_COLOR, 1, <1.0, 1.0, 1.0>, (float)on]);
+}
+
+// Covered or uncovered on the page.
+cover(integer dark) {
+    if (ANIM_DARK == "" || dark == gDark) return;
+    gDark = dark;
+    playSound(SND_LAMP, 0.5);
+    anim(ANIM_DARK, dark);
+    if (gHoldCh) llRegionSay(gHoldCh, llList2String(["LIGHT", "DARK"], dark));
+    lights();
 }
 
 // A puff of soil or bits of leaf: short, low and the colour of the ground.
@@ -235,11 +291,16 @@ anim(string a, integer on) {
 checkIn() {
     vector p = llGetPos();
     gCheckAt = llGetUnixTime() + (integer)RETRY;   // the answer sets the real time
+    string night = "";
+    if (NIGHT) {
+        gNight = isNight();
+        night = "&night=" + (string)gNight;
+    }
     gReq = llHTTPRequest(API_URL, [
         HTTP_METHOD, "POST",
         HTTP_MIMETYPE, "application/x-www-form-urlencoded",
         HTTP_BODY_MAXLENGTH, 2048
-    ], "action=gather_spot_register&kind=" + KIND + "&grid_name=" + llEscapeURL(detectGrid())
+    ], "action=gather_spot_register&kind=" + KIND + "&grid_name=" + llEscapeURL(detectGrid()) + night
         + "&callback_url=" + llEscapeURL(gUrl)
         + "&pos_x=" + (string)p.x + "&pos_y=" + (string)p.y + "&pos_z=" + (string)p.z);
 }
@@ -290,7 +351,9 @@ takeTool() {
     if (gHold) llListenRemove(gHold);
     gHoldCh = 0;
     gHold = 0;
+    gHeld = FALSE;
     showPiece("Tool", TRUE);
+    lights();
 }
 
 checkSeat() {
@@ -301,6 +364,7 @@ checkSeat() {
         anim(ANIM_FIND, FALSE);
         anim(ANIM_ACT, FALSE);
         anim(ANIM_IDLE, FALSE);
+        anim(ANIM_DARK, FALSE);
         takeTool();
         gResult = "";
         gAckBy = 0;
@@ -310,6 +374,8 @@ checkSeat() {
     gFit = ZERO_VECTOR;
     gFace = ZERO_VECTOR;
     gToolFit = "";
+    gDark = FALSE;
+    lights();
     if (gSitter == NULL_KEY) {
         setTimer();
         return;
@@ -381,6 +447,7 @@ integer sings() { return SND_ALONE != "" && gReady && gSitter == NULL_KEY; }
 setTimer() {
     float t = (float)(gCheckAt - llGetUnixTime());
     if (sings() && gSingAt - llGetTime() < t) t = gSingAt - llGetTime();
+    if (NIGHT && t > 60.0) t = 60.0;     // has the sun gone down?
     if (gSitter != NULL_KEY || gShown != "") t = 1.0;
     if (gResult != "") t = gDigAt - llGetTime();
     if (gResult != "" && gDipAt > 0.0) t = gDipAt - llGetTime();
@@ -397,6 +464,7 @@ default {
         llLinkParticleSystem(LINK_SET, []);
         hideFinds();
         showPiece("Tool", TRUE);
+        lights();
         if (llAvatarOnSitTarget() == NULL_KEY) measure();
         gCheckAt = llGetUnixTime() + 20;   // the URL usually comes first and checks in
         setTimer();
@@ -446,6 +514,7 @@ default {
             gReady = (jget(body, "state") == "ready");
             gCheckAt = llGetUnixTime() + (integer)jget(body, "next");
             showPiece("Item", gReady);
+            lights();
             if (first && (integer)jget(body, "placed") == 0)
                 llOwnerSay("All your gathering places are in use, so this one stays empty. Choose which ones work on the OSFishing website, under My spots.");
             if (first && gSitter != NULL_KEY) openPage();
@@ -481,7 +550,10 @@ default {
         if (ch == gHoldCh) {
             if (msg == "WHO") llRegionSayTo(id, gHoldCh, "FOR|" + (string)gSitter);
             else if (msg == "ON" && llGetOwnerKey(id) == gSitter) {
+                gHeld = TRUE;
+                lights();
                 showPiece("Tool", FALSE);
+                if (gDark) llRegionSayTo(id, gHoldCh, "DARK");
                 if (gToolFit != "") llRegionSayTo(id, gHoldCh, gToolFit);
             }
             else if (msg == "NO") {
@@ -497,7 +569,9 @@ default {
         }
         else if (llSubStringIndex(msg, "GATHER_ACT|") == 0) {
             list p = llParseStringKeepNulls(msg, ["|"], []);
-            if (llList2String(p, 1) == "keep") giveTool();
+            string what = llList2String(p, 1);
+            if (what == "keep") giveTool();
+            else if (what == "dark" || what == "light") cover(what == "dark");
             else act(llList2String(p, 1), llList2String(p, 2));
         }
         else if (llSubStringIndex(msg, "GATHER_FIT|") == 0) {
@@ -522,7 +596,7 @@ default {
             gAckBy = 0;
             llLoadURL(gSitter, "To gather here, wear your OSFishing HUD (the newest one), then touch the spot. This link opens the OSFishing website.", SITE_URL);
         }
-        if (llGetUnixTime() >= gCheckAt) checkIn();
+        if (llGetUnixTime() >= gCheckAt || (NIGHT && gNight != -1 && gReq == NULL_KEY && isNight() != gNight)) checkIn();
         setTimer();
     }
 }

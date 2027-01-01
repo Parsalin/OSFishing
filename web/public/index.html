@@ -2279,7 +2279,7 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
@@ -2299,7 +2299,8 @@ async function gatherHat(t, x, y) {
 async function gatherKeep(b) {
   b.disabled = true; setTimeout(() => { b.disabled = false; }, 6000);
   const r = await api('web_gather_keep');
-  showToast(r.success ? 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.' : r.error || 'That did not work', !r.success);
+  const what = state.gather && state.gather.keep;
+  showToast(r.success ? (what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
 }
 function hatLine(round) {
   const d = state.gatherDug, got = gatherGotLine();
@@ -2314,6 +2315,38 @@ function hatBed(round) {
   if (!window.HatMeadow) return craftNote('The meadow did not load. Close this and open it again.');
   HatMeadow.show(round, gatherHat, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
   return h('div',{class:'ga-bed sw'}, HatMeadow.el);
+}
+// Glow grubs
+async function gatherLights(darks, x, y) {
+  const r = await api('web_gather_lights', { round_id: state.gatherRound.id, darks, x, y });
+  if (!r.success) { showToast(r.error || 'That did not work', true); loadGather(); return null; }
+  const c = r.lights, bait = r.view.bait;
+  return { n: c.n, find: c.find, tell() {
+    state.gather = r.view; state.gatherRound = r.view.round; state.gatherDug = c;
+    if (c.n) state.gatherGot[bait] = (state.gatherGot[bait] || 0) + c.n;
+    if (c.find) state.gatherGot[c.find] = (state.gatherGot[c.find] || 0) + 1;
+    render();
+  } };
+}
+let lampSent = null, lampWant = null;      // the spot hears about the lamp; only the last click matters
+async function gatherLamp(dark) {
+  lampWant = dark; if (lampSent !== null) return;
+  while (lampWant !== null) { lampSent = lampWant; lampWant = null; await api('web_gather_lamp', { dark: lampSent ? 1 : 0 }); }
+  lampSent = null;
+}
+function lightsLine(round) {
+  const d = state.gatherDug, got = gatherGotLine();
+  if (!d) return ['Click the lantern to cover it.', h('small',null,'Grubs only glow in the dark. Remember where, then uncover it and reach.')];
+  const what = d.n ? 'Got one!' : d.find ? `You found ${d.find}!` : d.full ? 'You found something, but you can\'t carry any more of it.' : d.slipped ? 'You touched it, but it curled up and rolled away.' : d.moss ? 'Only moss. That glows too, but it never blinks.' : 'Just cold stone.';
+  const tip = !d.n && !d.find && !d.slipped && !d.full ? (d.near ? 'One was very close by.' : d.moss ? '' : 'Cover the lantern again and look.') : '';
+  const extra = d.extra.join(' ');
+  if (!round.open) return [got ? `You came home with ${got}.` : 'They kept to the dark this time.', h('small',null, [what, d.shy ? 'The others have hidden.' : '', extra].filter(Boolean).join(' '))];
+  return [what, h('small',null, [tip, extra].filter(Boolean).join(' ') || 'Reach again, or cover the lantern for another look.')];
+}
+function lightsBed(round) {
+  if (!window.GrubDen) return craftNote('The den did not load. Close this and open it again.');
+  GrubDen.show(round, gatherLights, gatherLamp, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
+  return h('div',{class:'ga-bed sw'}, GrubDen.el);
 }
 // Crickets
 async function gatherCreep(from, moves, pick) {
@@ -2373,6 +2406,7 @@ function gatherLine(g, round) {
   if (g.game === 'sweep') return sweepLine(round);
   if (g.game === 'hush') return hushLine(round);
   if (g.game === 'hat') return hatLine(round);
+  if (g.game === 'lights') return lightsLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
@@ -2419,6 +2453,7 @@ const GAME_WORDS = {
   sweep: { how:'Draw the net through the shadows, not too fast.', where:'in the shallows', start:'Take the net', again:'Again', go:'sweeps' },
   hush:  { how:'Follow the singing. When it stops, keep still.', where:'singing', start:'Start listening', again:'Again', go:'crickets' },
   hat:   { how:'Drop your hat where one is about to land.', where:'jumping', start:'Take the hat', again:'Again', go:'drops of the hat' },
+  lights:{ how:'Cover the lantern, see what glows, and remember where.', where:'glowing', start:'Take the lantern', again:'Again', go:'reaches' },
 };
 function renderGather() {
   const g = state.gather;
@@ -2432,12 +2467,13 @@ function renderGather() {
   const fit = h('button',{class:'link',onClick:()=>fitOpen(true)},'Adjust');
   const keep = g.keep ? h('button',{class:'link',onClick:e=>gatherKeep(e.currentTarget)},`Keep the ${g.keep}`) : null;
   const round = state.gatherRound, open = round && round.open, words = GAME_WORDS[g.game], view = GAME_JS[g.game] && window[GAME_JS[g.game][0]];
-  const more = g.ready && g.rounds_left > 0;
+  const more = g.ready && !g.asleep && g.rounds_left > 0;
   const left = h('div',{class:'cr-note'}, g.ready ? (g.rounds_left === 1 ? '1 round left today' : `${g.rounds_left} rounds left today`) : '');
   if (!round) return h('div',{class:'fade-in'}, head, h('div',{class:'ga'},
     h('div',{class:'ga-rest'},
-      h('div',{style:{fontWeight:700,fontSize:'var(--f4)'}}, more ? g.name : g.ready ? 'That\'s all for you today' : 'Picked clean'),
+      h('div',{style:{fontWeight:700,fontSize:'var(--f4)'}}, more ? g.name : g.asleep ? 'Fast asleep' : g.ready ? 'That\'s all for you today' : 'Picked clean'),
       h('div',null, more ? `${words.how} You have ${g.have} ${g.bait}.`
+        : g.asleep ? `${g.bait} only come out at night. Come back when it is dark here.`
         : g.ready ? 'You have gathered all you can here. It is ready for you again tomorrow.'
         : `There is nothing ${words.where} right now. Fishing nearby gives the gathering spots time to recover.`),
       more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, words.start) : null,
@@ -2448,7 +2484,7 @@ function renderGather() {
     h('div',{class:'ga-top'},
       h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
       fit, open && view && view.sound ? h('button',{class:'link',onClick:()=>{ view.sound(!view.sound()); render(); }}, view.sound() ? 'Sound on' : 'Sound off') : null, open ? null : keep, left),
-    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),
@@ -2457,7 +2493,7 @@ function renderGather() {
     h('div',{class:'ga-foot'},
       h('div',{class:'ga-line',role:'status'}, ...gatherLine(g, round)),
       open ? null : more ? h('button',{class:'btn btn-primary',onClick:gatherStart}, words.again) : null),
-    !open && !more ? craftNote(g.ready ? 'That was your last round here today.' : 'It is picked clean. Fishing nearby gives it time to recover.') : null,
+    !open && !more ? craftNote(g.asleep ? 'It is getting light, and they are going to sleep.' : g.ready ? 'That was your last round here today.' : 'It is picked clean. Fishing nearby gives it time to recover.') : null,
     !open && g.low ? craftNote('This spot is getting thin. If you fish here, it recovers faster.') : null,
     !open && f && f.extra ? craftNote(`${f.safe} ${g.bait} keep fresh. Your ${f.extra} extra will slowly spoil, so use those first.`) : null));
 }

@@ -325,7 +325,7 @@ def finish(scene, gr, solids, greens={}, sizes={}, glow={}, ao=.85, soft={}):
                     m = f'{ASSETS}/{aid}/alpha.png'
                     if os.path.exists(m): d[:, :, 3] = pixels(img(m))[:, :, 0]
                     d[:, :, :3] = np.clip(d[:, :, :3]*np.array(TINT.get(aid, (1, 1, 1))), 0, 1)
-                gmat[aid] = final_mat(f'{scene}_{aid}', save(f'{scene}_{aid}', d), 'mask')
+                gmat[aid] = final_mat(f'{scene}_{aid}', save(f'{scene}_{aid}', d), 'blend' if aid == 'glass' else 'mask')
             o.data.materials.append(gmat[aid]); green.setdefault(part, []).append(o)
     green = {p: join(v) for p, v in green.items()}
     for p, o in green.items(): o.hide_render = (p != 'Plants')

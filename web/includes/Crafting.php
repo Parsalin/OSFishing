@@ -88,6 +88,7 @@ class Crafting
     const GATHER_FINDS = [
         'Earthworms' => ['clay'], 'Leeches' => ['clay'], 'Minnows' => ['glass'], 'Shrimp' => ['clay'],
         'Grasshoppers' => ['herbs', 'wax'], 'Crickets' => ['herbs', 'wax'],
+        'Glow Grubs' => ['clay'],
         'Corn Kernels' => ['berries', 'wax'], 'Bread Dough' => ['berries', 'wax'],
     ];
 

@@ -430,6 +430,40 @@ def meadow_find(rng):
         mix(out, ring([(f, .6, .34), (f * 2, .16, .18), (f * 3.01, .05, .08)], 1.1), .18 + .13 * k, .8)
     return out
 
+def lamp_click(rng):
+    """A brass sleeve slides over a lamp's glass and catches."""
+    out = silence(.55)
+    mix(out, shape(bandpass(noise(.12, rng), lambda t: 2400 + 9000 * t, 3), hump(.07, .04, .02)), 0, .30)
+    mix(out, ring([(2830, .5, .030), (4410, .35, .055), (6270, .2, .040), (1190, .4, .018)], .4), .095, .9)
+    mix(out, ring([(3120, .3, .020), (5030, .2, .030)], .2), .135, .5)
+    return out
+
+def grub_glow(rng):
+    """A soft shimmer: three high notes that swell one after another."""
+    out = silence(2.0)
+    for at, f, g in ((0, 784.0, .7), (.14, 1046.5, .6), (.30, 1396.9, .45)):
+        n = int(1.5 * SR); v = rng.uniform(4.5, 5.5)
+        mix(out, [(math.sin(TAU * f * i / SR + .25 * math.sin(TAU * v * i / SR)) + .22 * math.sin(TAU * f * 2.01 * i / SR)) * min(1, (i / SR / .13)) ** 1.5 * math.exp(-i / SR / .38) for i in range(n)], at, g)
+    return out
+
+def pebble_shift(rng):
+    """A hand among small stones: a few dull knocks and a trickle of grit."""
+    out = silence(1.0)
+    for at, f, g in ((.03, 820, 1), (.16, 1240, .7), (.24, 690, .8), (.42, 1010, .45)):
+        mix(out, ring([(f, .5, .012), (f * 2.3, .3, .008), (f * 3.7, .15, .005)], .1), at, g)
+        mix(out, shape(bandpass(noise(.05, rng), f * 1.6, 1.5), decay(.010, .0006)), at, g * .7)
+    for _ in range(45):
+        mix(out, shape(bandpass(noise(.015, rng), rng.uniform(2200, 6000), 2.5), decay(rng.uniform(.001, .003), .0003)), .05 + rng.expovariate(4.5), rng.uniform(.05, .22))
+    return out
+
+def grub_find(rng):
+    """A lump of clay comes loose: a soft thud, then two low warm notes."""
+    out = silence(1.3)
+    mix(out, shape(bandpass(noise(.2, rng), 170, 1.1), hump(.015, .008, .05)), 0, 1.3)
+    for k, f in enumerate((392.0, 523.3)):
+        mix(out, ring([(f, .6, .30), (f * 2, .18, .16), (f * 3.01, .05, .07)], 1.0), .16 + .15 * k, .7)
+    return out
+
 
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
@@ -466,6 +500,10 @@ SOUNDS = {
     "hat_flop":         (hat_flop,         0.5, False),
     "hopper_caught":    (hopper_caught,    0.45, False),
     "meadow_find":      (meadow_find,      0.5, False),
+    "lamp_click":       (lamp_click,       0.45, False),
+    "grub_glow":        (grub_glow,        0.35, False),
+    "pebble_shift":     (pebble_shift,     0.5, False),
+    "grub_find":        (grub_find,        0.5, False),
 }
 
 

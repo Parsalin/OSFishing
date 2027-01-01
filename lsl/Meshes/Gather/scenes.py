@@ -193,6 +193,40 @@ def hand_hat():
     """The straw hat on its own, to hold: crown up, front along +X."""
     return None, {'Tool': [join(straw_hat())]}, {}, {'sizes': {'Tool': 1024}}
 
+def brass(dark=.0):
+    """Old brass: warm where hands rub it, brown in the corners, streaks running down."""
+    k = 1-dark; m = mat_noise((.40*k, .225*k, .055*k), (.66*k, .42*k, .125*k), 24, 0, None, 1, None); m['rough'] = .3; m['metal'] = 1; return m
+
+def miner_lamp(shut=False):
+    """An old brass miner's lamp standing on the ground, 23 cm, with a ring to hold it by.
+    Returns its brass, its flame and its glass. shut: the sleeve is down over the glass."""
+    b, d = brass(), brass(.42); o = []
+    o.append(lathe([(0, 0), (.040, 0), (.043, .003), (.043, .010), (.0405, .012), (.0405, .040), (.043, .042), (.0445, .046), (.043, .050), (.036, .054), (.030, .060), (.0, .060)], 40, b))      # the oil pot
+    for z in (.018, .024, .030): o.append(lathe([(.0405, z-.0015), (.0417, z), (.0405, z+.0015)], 40, b))
+    o.append(lathe([(.0, .058), (.046, .058), (.0475, .061), (.046, .066), (.034, .068), (.0, .068)], 40, b))                                                                                     # the plate the glass stands on
+    o.append(lathe([(.0, .129), (.033, .129), (.046, .131), (.0475, .135), (.046, .139), (.036, .142), (.0, .142)], 40, b))
+    for k in range(5): a = 2*math.pi*(k+.5)/5; x, y = .0425*math.cos(a), .0425*math.sin(a); o.append(tube([(x, y, .062), (x, y, .136)], .0026, 8, b)); o.append(put(lump((.0042,)*3, 0, 2, d), x, y, .1415))
+    o.append(lathe([(.0335, .140), (.0335, .184), (.0365, .187), (.0375, .190), (.0365, .193), (.029, .200), (.016, .2065), (.006, .209), (.006, .214), (.0, .215)], 40, b))                        # the bonnet
+    for k in range(10):                                                                                                                                                                          # its air slots
+        a = 2*math.pi*k/10; n = Vector((math.cos(a), math.sin(a), 0)); s = Vector((-n.y, n.x, 0)); V = [n*.0338+s*w+Vector((0, 0, z)) for z in (.160, .178) for w in (-.0032, .0032)]; o.append(new_obj('slot', V, [(0, 1, 3, 2)], None, mat_noise((.02, .012, .005), (.03, .018, .008)), solid=False))
+    z0, z1 = (.069, .128) if shut else (.1405, .157); o.append(lathe([(.0372, z0), (.0388, z0+.001), (.0388, z1), (.0372, z1)], 40, b)); o.append(lathe([(.0388, z1-.004), (.0398, z1-.002), (.0388, z1)], 40, d))
+    knob = .5*(z0+z1); o.append(put(lump((.004, .004, .004), 0, 2, d), .0425, 0, knob))
+    pts = [(0, .0215*math.sin(q), .2325-.0215*math.cos(q)) for q in [2*math.pi*i/28 for i in range(29)]]; o.append(tube(pts, .0023, 8, d, cap=False))                                             # the ring
+    o.append(tube([(0, -.006, .2105), (0, 0, .2145), (0, .006, .2105)], .003, 6, d)); o.append(tube([(0, 0, .066), (0, 0, .080)], .0035, 8, d))
+    fl = lathe([(.0, .078), (.0045, .082), (.0068, .089), (.0058, .098), (.0028, .109), (.0, .118)], 12); gl = lathe([(.0315, .068), (.0325, .080), (.0325, .118), (.0315, .129)], 28)
+    return o, fl, gl
+
+def lamp_piece():
+    """The lamp ready to go out: brass is one face, the flame another, the glass a third."""
+    o, fl, gl = miner_lamp(); n = 64; v, u = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n*2-1, indexing='ij')
+    cut('flame', np.dstack([np.full((n, n), 1.0), .62+.33*np.clip(1.2-v, 0, 1), .16+.62*np.clip(.75-v, 0, 1), np.ones((n, n))]).astype(np.float32))
+    a = .10+.28*np.exp(-((u+.45)/.07)**2)+.14*np.exp(-((u-.3)/.13)**2); cut('glass', np.dstack([np.full((n, n), 1.0), np.full((n, n), .95), np.full((n, n), .84), a]).astype(np.float32))
+    return [join(o)], [('flame', [fl]), ('glass', [gl])]
+
+def hand_lamp():
+    """The miner's lamp on its own, to hold by its ring."""
+    o, g = lamp_piece(); return None, {'Tool': o}, {'Tool': g}, {'sizes': {'Tool': 1024}, 'ao': .85, 'soft': {'Tool': .6}}
+
 # ---------------------------------------------------------------- bait spots
 def grasshopper_meadow():
     kit.TINT['grass_medium_02'] = (.82, .95, .62)
@@ -379,7 +413,9 @@ def glow_grubs():
         for p in pts: p.z = min(max(p.z, z-.012), z+.012)
         item.append(tube(pts, [.004, .0075, .0092, .01, .0102, .0098, .009, .0075, .004], 9, g))
     dark = ((1.0, -1.15, .8), (.12, 0, .1), 42, ())
-    return gr, {'Base': base, 'Item': item, 'Find_Clay': clay_lump(-.2, -.02)}, {}, {'glow': {'Item': 1.0}, 'dark': True, 'shots': [dark, PLAYER, CLOSE, EMPTY]}
+    brass_, lampglass = lamp_piece(); k = kit.ground_z(-.12, -.42)-.004
+    for o in brass_+[x for _, v in lampglass for x in v]: o.data.transform(Matrix.Translation((-.12, -.42, k)) @ Matrix.Rotation(math.radians(35), 4, 'Z'))
+    return gr, {'Base': base, 'Item': item, 'Tool': brass_, 'Find_Clay': clay_lump(-.2, -.02)}, {'Tool': lampglass}, {'glow': {'Item': 1.0}, 'sizes': {'Tool': 1024}, 'soft': {'Tool': .6}, 'dark': True, 'shots': [dark, PLAYER, CLOSE, EMPTY]}
 
 # ---------------------------------------------------------------- part spots
 def clay_bank():

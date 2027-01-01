@@ -11,6 +11,7 @@
  *   sweep  a net drawn through fish shadows (NetSweep.php).
  *   hush   creeping up on a cricket while it sings (Hush.php).
  *   hat    a hat dropped where a grasshopper will land (HatTrick.php).
+ *   hat    a hat dropped where a grasshopper will land (LightsOut.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -26,6 +27,7 @@ require_once __DIR__ . '/PushQueue.php';
 require_once __DIR__ . '/NetSweep.php';
 require_once __DIR__ . '/Hush.php';
 require_once __DIR__ . '/HatTrick.php';
+require_once __DIR__ . '/LightsOut.php';
 
 class Gathering
 {
@@ -47,7 +49,7 @@ class Gathering
     const SHARES = [[0.6, 40], [0.3, 20], [0.1, 10], [0.0, 5]];
 
     /**
-     * game: tiles (default), sweep, hush or hat. digs: goes in a round (default DIGS).
+     * game: tiles (default), sweep, hush, hat or lights. digs: goes in a round (default DIGS).
      * bait/main: how many of it are hidden. finds: part => % chance that one is hidden.
      * cost: energy per round. hints: what a place looks like, by what is in it
      * ('' = nothing), as weights. Never certain, but worth reading.
@@ -74,6 +76,12 @@ class Gathering
             'name' => 'Grasshopper Meadow', 'game' => 'hat', 'digs' => 3, 'bait' => 'Grasshoppers', 'cost' => 1, 'tool' => 'Hat',
             'keep' => 'hat',              // they can ask for a copy of the tool to keep (the spot gives it)
             'finds' => ['herbs' => 22, 'wax' => 22],   // % chance that one shows in the grass, once a round
+        ],
+        'glow_grubs' => [
+            'name' => 'Glow Grub Den', 'game' => 'lights', 'digs' => 3, 'bait' => 'Glow Grubs', 'cost' => 2, 'tool' => 'Lantern',
+            'keep' => 'lantern',
+            'night' => true,              // only when it is night where the spot stands (the spot tells us)
+            'finds' => ['clay' => 40],    // % chance that a lump lies between the stones
         ],
     ];
 
@@ -215,7 +223,7 @@ class Gathering
         return [
             'here' => true, 'kind' => $spot['kind'], 'game' => $kind['game'] ?? 'tiles', 'digs' => $kind['digs'] ?? self::DIGS, 'name' => $kind['name'], 'tool' => $kind['tool'] ?? null, 'keep' => $kind['keep'] ?? null, 'owner' => $spot['owner_name'],
             'bait' => $bait['name'], 'have' => (int)$bait['have'], 'fridge' => Fridge::note($bait['name'], (int)$bait['have']),
-            'ready' => $ready, 'rounds_left' => $left,
+            'ready' => $ready, 'rounds_left' => $left, 'asleep' => self::asleep($spot),
             'low' => $ready && $b['energy'] < $b['max'] * self::SHARES[1][0],
             'round' => $round ? self::shown($round) : null,
         ];
@@ -238,12 +246,13 @@ class Gathering
             if (!self::isActive($spot) || $b['energy'] < $kind['cost']) {
                 self::fail($pdo, 'There is nothing left here right now.', 409);
             }
+            if (self::asleep($spot)) self::fail($pdo, 'They only come out at night. Come back when it is dark here.', 409);
             if (self::roundsLeft($pid, $b) < 1) self::fail($pdo, 'You have gathered all you can here today.', 409);
             self::setEnergy($bid, $b['energy'] - $kind['cost']);
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -425,6 +434,61 @@ class Gathering
         return ['hat' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /** A hand between the stones by lamplight. $darks: how long the lamp was covered each time since the last one (LightsOut::readDarks). */
+    public static function lights(array $player, int $roundId, string $darks, int $x, int $y): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'lights') json_error('There is nothing glowing here.');
+        $new = LightsOut::readDarks($darks);
+        if ($new === null || $x < 0 || $x > 700 || $y < 0 || $y > 500) json_error('That went wrong. Try it again.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $new, $x, $y, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            $layout['darks'] = array_merge($layout['darks'], $new);
+            $until = array_sum($layout['darks']) * LightsOut::TICK;
+            if (count($layout['darks']) > 400) self::fail($pdo, 'That round is over.', 409);
+            self::requireRealTime($pdo, $round, $layout, $layout['end'], $until);
+
+            $r = LightsOut::reach($layout, $x, $y); $n = 0; $full = false;
+            if ($r['grub'] >= 0) {
+                $layout['gone'][] = $r['grub'];
+                if (LightsOut::holds($r['off'])) { if (self::giveBait($pdo, $pid, $kind['bait']) === null) $full = true; else $n = 1; }
+            }
+            $find = null; $part = '';
+            if ($r['clay']) {
+                $find = Crafting::giveFoundPart($pdo, $pid, $layout['clay']['part']);
+                if ($find === null) $full = true; else { $part = $layout['clay']['part']; $layout['took'] = 1; }
+            }
+            $layout['got'] += $n;
+            $layout['end'] = round($until, 2);
+            $left = (int)$round['digs_left'] - 1;
+            $shy = $layout['got'] >= LightsOut::MOST && $left > 0;
+            if ($shy) $left = 0;
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => json_encode($layout), ':d' => $left, ':o' => $left > 0 ? 1 : 0, ':i' => $roundId]);
+            $round = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0] + $round;
+            return ['round' => $round, 'n' => $n, 'slipped' => $r['grub'] >= 0 && !$n && !$full, 'near' => $r['near'], 'moss' => $r['moss'],
+                    'find' => $find, 'part' => $part, 'full' => $full, 'shy' => $shy, 'total' => $layout['got']];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], $res['n']);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['lights' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
+    /** They covered or uncovered the lamp on the page: only for the spot to act out. */
+    public static function lamp(array $player): void {
+        if ((self::KINDS[self::requireHere((int)$player['id'])['kind']]['game'] ?? '') !== 'lights') json_error('There is no lamp here.');
+    }
+
+    /** A kind that only comes out at night, and it isn't night there. */
+    private static function asleep(array $spot): bool {
+        return !empty(self::KINDS[$spot['kind']]['night']) && (int)($spot['is_night'] ?? 0) !== 1;
+    }
+
     /** They'd like a copy of the tool to keep. The spot hands it over; this only says they may. */
     public static function keep(array $player): void {
         $spot = self::requireHere((int)$player['id']);
@@ -480,6 +544,7 @@ class Gathering
         $layout = json_decode($round['layout'], true);
         if (isset($layout['fish'])) return $base + NetSweep::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['hoppers'])) return $base + HatTrick::shown($layout) + ['age' => (int)$round['age']];
+        if (isset($layout['grubs'])) return $base + LightsOut::shown($layout) + ['age' => (int)$round['age']];
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {
@@ -742,11 +807,11 @@ class Gathering
         $s->execute([':u' => $prim]);
         if ($s->fetchColumn() === false) self::freeGoneSpots($pid);
         db()->prepare('
-            INSERT INTO gather_spots (player_id, kind, prim_uuid, region_name, grid_name, pos_x, pos_y, pos_z, callback_url)
-            VALUES (:p, :k, :u, :r, :g, :x, :y, :z, :c)
+            INSERT INTO gather_spots (player_id, kind, prim_uuid, region_name, grid_name, pos_x, pos_y, pos_z, callback_url, is_night)
+            VALUES (:p, :k, :u, :r, :g, :x, :y, :z, :c, :n)
             ON DUPLICATE KEY UPDATE player_id = VALUES(player_id), kind = VALUES(kind), region_name = VALUES(region_name), grid_name = VALUES(grid_name),
-                pos_x = VALUES(pos_x), pos_y = VALUES(pos_y), pos_z = VALUES(pos_z), callback_url = VALUES(callback_url), last_seen = UTC_TIMESTAMP()
-        ')->execute([':p' => $pid, ':k' => $kind, ':u' => $prim, ':r' => $region, ':g' => $gridName, ':c' => $url,
+                pos_x = VALUES(pos_x), pos_y = VALUES(pos_y), pos_z = VALUES(pos_z), callback_url = VALUES(callback_url), is_night = VALUES(is_night), last_seen = UTC_TIMESTAMP()
+        ')->execute([':n' => isset($in['night']) ? (int)((int)$in['night'] === 1) : null, ':p' => $pid, ':k' => $kind, ':u' => $prim, ':r' => $region, ':g' => $gridName, ':c' => $url,
                      ':x' => (float)($in['pos_x'] ?? 0), ':y' => (float)($in['pos_y'] ?? 0), ':z' => (float)($in['pos_z'] ?? 0)]);
         if ($url) Grid::checkPushLater($gridName, $url);
         $s = db()->prepare('SELECT * FROM gather_spots WHERE prim_uuid = :u');
@@ -778,7 +843,7 @@ class Gathering
         $cost = self::KINDS[$spot['kind']]['cost'];
         $ready = $active && $b['energy'] >= $cost;
         $wait = $active && !$ready ? (int)ceil(($cost - $b['energy']) / $b['per_hour'] * 3600) + 5 : 1800;
-        return ['spot_id' => (int)$spot['id'], 'state' => $ready ? 'ready' : 'empty', 'placed' => $active ? 1 : 0, 'next' => max(60, min(1800, $wait))];
+        return ['spot_id' => (int)$spot['id'], 'state' => $ready && !self::asleep($spot) ? 'ready' : 'empty', 'placed' => $active ? 1 : 0, 'next' => max(60, min(1800, $wait))];
     }
 
     /** Tell the builder's spots to ask how they stand (they run dry and come back together). */

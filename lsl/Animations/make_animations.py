@@ -832,6 +832,96 @@ def anim_hat_peek():
             (4.1, anim_hat_idle()[0][1])]
 
 
+# ── Glow grubs: crouched at the stones, a lantern by its ring in the right hand ──
+LOOKS = dict(hip=(0, 36, 0), abdomen=(0, 14, 0), chest=(0, 10, 0), neck=(0, -9, 0))
+LAMP_AT = (-9.5, 31.0, 19.0)
+LAMP_LOW = (-7.0, 27.5, 18.5)          # drawn in, where the other hand can cover it
+LAMP_POLE = (-0.5, -0.8, -0.4)         # elbow down: an arm that carries something
+
+
+def _hand_turn(p):
+    q = pose_quats(p)
+    w = qmul(qmul(q["hip"], q["abdomen"]), q["chest"])
+    for j in ("rCollar", "rShldr", "rForeArm", "rHand"):
+        w = qmul(w, q[j])
+    return w
+
+
+def hangs(p):
+    """Turn the right wrist (and the arm a little) so the lantern hangs straight down, as it does in the idle."""
+    down = qrot(qinv(_hand_turn(_lamp_ref())), (0, 1, 0))
+
+    def put(v):
+        up, fore = p["rArm"][:2]
+        return pose(p, rArm=(up, fore, v[3]), rHand=(v[0], v[1], v[2]))
+
+    def cost(v):
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, qrot(_hand_turn(put(v)), down)[1]))))
+        return tilt * tilt + sum((a / b) ** 2 for a, b in zip(v, (1.6, 2.0, 2.6, 2.6)))
+
+    lim, v, step = (28, 32, 42, 38), [0.0] * 4, 16.0
+    while step > 0.05:
+        best = cost(v)
+        for k in range(4):
+            for s in (step, -step):
+                w = list(v)
+                w[k] = max(-lim[k], min(lim[k], w[k] + s))
+                if cost(w) < best - 1e-9:
+                    v, best = w, cost(w)
+                    break
+            else:
+                continue
+            break
+        else:
+            step /= 2
+    return put(v)
+
+
+def _lamp_ref():
+    return crouch(LAMP_AT, low=0.34, rpole=LAMP_POLE, **LOOKS)
+
+
+def lamp(right, left=None, **kw):
+    return hangs(crouch(right, left, rpole=LAMP_POLE, **kw))
+
+
+def anim_grub_idle():
+    # The lantern held out over the stones, moved slowly along them, the eyes following the light. 8 s loop.
+    def f(i, b):
+        a = i * math.pi / 4
+        s, c, d = math.sin(a), math.cos(a), math.sin(2 * a)
+        return lamp((LAMP_AT[0] + 1.5 * s, LAMP_AT[1] + 0.5 * d, LAMP_AT[2] + 0.7 * c), low=0.34 + 0.02 * d, sway=0.3 * s,
+                    **{**LOOKS, "chest": (4 * s, 10 + 0.6 * d, 0), "head": (-3 + 11 * s, -2 + 3 * c, 2 * s)})
+    return wobble(BENT, 0, 8.0, 1.0, f)
+
+
+def anim_grub_dark():
+    # The light covered with the free hand: leaning in and keeping still, only the head looks about. 6 s loop.
+    def f(i, b):
+        a = i * math.pi / 3
+        s, d = math.sin(a), math.sin(2 * a)
+        return lamp((LAMP_LOW[0], LAMP_LOW[1] + 0.15 * s, LAMP_LOW[2]), (-4.0, 22.8 + 0.15 * s, 20.0), low=0.46, lpole=(0.9, -0.3, -0.3),
+                    **{**LOOKS, "hip": (0, 40, 0), "chest": (-3, 12 + 0.5 * s, 0), "head": (12 * s, -4 + 3 * d, 3 * s)})
+    return wobble(BENT, 0, 6.0, 1.0, f)
+
+
+def anim_grub_reach():
+    # Down between the stones with the left hand at 0.9 s, feel about, and bring it up to the light to look.
+    start = anim_grub_idle()[0][1]
+    over = dict(hip=(0, 50, 0), abdomen=(0, 20, 0), chest=(-4, 14, 0), neck=(0, -14, 0))
+    at, lp = (-11.0, 17.0, 19.0), (0.9, 0.4, -0.4)
+    look = dict(hip=(0, 31, 0), abdomen=(0, 11, 0), chest=(0, 8, 0), neck=(0, -2, 0))
+    return [(0.0, start),
+            (0.45, lamp((-10.5, 25.5, 19.0), (6.5, 20.0, 19.5), low=0.6, lpole=lp, **{**LOOKS, "hip": (0, 42, 0), "head": (4, 0, 0)})),
+            (0.9, lamp(at, (3.5, 6.3, 21.4), low=0.95, lpole=lp, **{**over, "head": (5, 0, 0)})),
+            (1.2, lamp(at, (1.9, 6.4, 21.5), low=0.95, lpole=lp, **{**over, "head": (2, 2, 3)})),
+            (1.5, lamp(at, (4.2, 6.2, 21.2), low=0.95, lpole=lp, **{**over, "head": (6, 1, -3)})),
+            (1.8, lamp(at, (2.8, 6.4, 21.5), low=0.95, lpole=lp, **{**over, "head": (3, 1, 0)})),
+            (2.6, lamp((-9.5, 32.0, 18.0), (-2.5, 29.5, 18.5), low=0.36, lpole=(0.7, -0.9, 0.0), **{**look, "head": (-5, 9, 0)})),
+            (3.2, lamp((-9.5, 32.0, 18.0), (-2.8, 30.1, 18.2), low=0.35, lpole=(0.7, -0.9, 0.0), **{**look, "head": (-7, 12, -5)})),
+            (4.2, start)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 
 ANIMS = {
@@ -862,6 +952,9 @@ ANIMS = {
     "cricket_peek":             (anim_cricket_peek, None),
     "hat_idle":                 (anim_hat_idle, None),
     "hat_drop":                 (anim_hat_drop, None),
+    "grub_idle":                (anim_grub_idle, None),
+    "grub_dark":                (anim_grub_dark, None),
+    "grub_reach":               (anim_grub_reach, None),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -911,6 +1004,9 @@ SETTINGS = {
     "cricket_peek":             (5, False, 0.0,  0.2, 0.5, HAND_RELAXED),
     "hat_idle":                 (4, True,  0.0,  0.6, 0.5, HAND_FIST),
     "hat_drop":                 (5, False, 0.0,  0.2, 0.3, HAND_FIST),
+    "grub_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "grub_dark":                (5, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "grub_reach":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 
