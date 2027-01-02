@@ -57,16 +57,26 @@ integer gRenderFace   = 0;
 
 list    gEntries = [];  // Each: "name|value|detail"
 
-// Colors matching web portal
-string COL_BG       = "ff1a1e1a";
-string COL_BG2      = "ff222822";
-string COL_ACCENT   = "ffd4884e";
-string COL_GOLD     = "ffffcc00";
-string COL_SILVER   = "ffcccccc";
-string COL_BRONZE   = "ffcd7f32";
-string COL_TEXT     = "ffe0ddd5";
-string COL_MUTED    = "ff908880";
-string COL_BORDER   = "ff3a423a";
+string  gNote       = "Loading...";   // shown while there are no rows
+
+// The site's water blue, same as the market screen (web/public/market.html)
+string COL_BG       = "ff082a66";   // deep water
+string COL_FOOT     = "ff061f4d";
+string COL_PALE     = "ffcfe6ff";   // small text on blue
+string COL_CARD     = "ffffffff";
+string COL_TEXT     = "ff082a66";   // on a card
+string COL_MUTED    = "ff3f5f92";
+string COL_VALUE    = "ff1452b8";
+string COL_EMPTY    = "ff103a80";   // a place nobody has taken
+string COL_BADGE    = "ffdcebfa";
+list   MEDALS       = ["ffffc83d", "ffc3d0de", "ffe0a06c"];
+list   RARITY       = ["common", "ff9db0c8", "uncommon", "ff2fae5e", "rare", "ff1f6fe0", "epic", "ff9a45e0", "legendary", "fff08a1c"];
+
+// The picture is a 1024 square (textures must be), but only its top VIEW_H
+// lines are used and shown, so the text isn't stretched on a wide board.
+// Made for about 4.2 by 2.9; other shapes work, stretched a little.
+integer TEX    = 1024;
+integer VIEW_H = 714;
 
 fetchLeaderboard() {
     string body = "action=leaderboard&metric=" + gMetric + "&scope=" + gScope + "&limit=10";
@@ -77,111 +87,91 @@ fetchLeaderboard() {
     gHttpReq = llHTTPRequest(gApiUrl, [HTTP_METHOD, "POST", HTTP_MIMETYPE, "application/x-www-form-urlencoded", HTTP_BODY_MAXLENGTH, 8192], body);
 }
 
+string at(integer x, integer y) { return "MoveTo " + (string)x + "," + (string)y + ";"; }
+
+string rect(string col, integer x, integer y, integer w, integer h) {
+    return "PenColour " + col + ";" + at(x, y) + "FillRectangle " + (string)w + "," + (string)h + ";";
+}
+
+string oval(integer x, integer y, integer w, integer h) {
+    return at(x, y) + "FillEllipse " + (string)w + "," + (string)h + ";";
+}
+
+// A box with round corners (c = twice the corner's radius).
+string box(string col, integer x, integer y, integer w, integer h) {
+    integer c = 24;
+    return rect(col, x + c / 2, y, w - c, h) + rect(col, x, y + c / 2, w, h - c)
+        + oval(x, y, c, c) + oval(x + w - c, y, c, c)
+        + oval(x, y + h - c, c, c) + oval(x + w - c, y + h - c, c, c);
+}
+
+// Names come from players: a ; would end the drawing command early.
+string clean(string s, integer max) {
+    s = llDumpList2String(llParseStringKeepNulls(s, [";", "|", "\n"], []), " ");
+    if (llStringLength(s) > max) s = llGetSubString(s, 0, max - 3) + "..";
+    return s;
+}
+
+string words(string col, integer size, integer x, integer y, string s) {
+    return "PenColour " + col + ";FontSize " + (string)size + ";" + at(x, y) + "Text " + s + ";";
+}
+
 drawLeaderboard() {
-    integer W = 512;
-    integer H = 512;
-    string d = "";
-
-    // Background
-    d += "PenColour " + COL_BG + ";MoveTo 0,0;FillRectangle 512,512;";
-
-    // Title bar
-    d += "PenColour " + COL_ACCENT + ";MoveTo 0,0;FillRectangle 512,56;";
-
-    // Trophy cup icon
-    d += "PenColour ffffffff;PenSize 2;";
-    d += "MoveTo 16,10;LineTo 16,34;LineTo 44,34;LineTo 44,10;LineTo 16,10;";
-    d += "MoveTo 12,10;LineTo 48,10;";
-    d += "MoveTo 12,14;LineTo 6,14;LineTo 6,26;LineTo 12,26;";
-    d += "MoveTo 48,14;LineTo 54,14;LineTo 54,26;LineTo 48,26;";
-    d += "MoveTo 24,34;LineTo 24,40;";
-    d += "MoveTo 36,34;LineTo 36,40;";
-    d += "MoveTo 20,40;LineTo 40,40;";
-
-    // Title
-    d += "PenColour ffffffff;FontName Arial;FontSize 17;";
-    d += "MoveTo 62,6;Text LEADERBOARD;";
-    string subtitle = gScopeName + "  |  " + gMetricName + "  |  " + gWaterName;
-    if (gSpotId > 0 && gSpotName != "") subtitle = gSpotName + "  |  " + gMetricName;
-    d += "FontSize 10;MoveTo 62,30;Text " + subtitle + ";";
-
-    // Column headers
-    d += "PenColour " + COL_MUTED + ";FontSize 9;";
-    d += "MoveTo 16,64;Text #;";
-    d += "MoveTo 46,64;Text PLAYER;";
-    if (gMetric == "weight") {
-        d += "MoveTo 320,64;Text WEIGHT;";
-        d += "MoveTo 420,64;Text SPECIES;";
-    } else {
-        d += "MoveTo 320,64;Text TOTAL;";
-        d += "MoveTo 420,64;Text BEST;";
-    }
-
-    // Header divider
-    d += "PenColour " + COL_BORDER + ";PenSize 1;MoveTo 10,80;LineTo 502,80;";
-
-    // Rows
-    integer count = llGetListLength(gEntries);
+    string d = rect(COL_BG, 0, 0, TEX, TEX) + "FontName Arial;FontProp B;";
     integer i;
-    integer rowY = 84;
-    integer rowH = 40;
 
-    for (i = 0; i < 10; i++) {
-        integer y = rowY + i * rowH;
+    // Header: bright water at the top, deeper below (1F6FE0 to 0B3D91)
+    list shade = ["ff1f6fe0", "ff1d6ad9", "ff1b66d2", "ff1a61ca", "ff185dc3", "ff1658bc",
+                  "ff1454b5", "ff124fae", "ff104ba7", "ff0f469f", "ff0d4298", "ff0b3d91"];
+    for (i = 0; i < 12; ++i) d += rect(llList2String(shade, i), 0, i * 8, TEX, 8);
 
-        // Alternating bg
-        if (i % 2 == 1) {
-            d += "PenColour " + COL_BG2 + ";MoveTo 0," + (string)y + ";FillRectangle 512," + (string)rowH + ";";
-        }
+    // The fish
+    d += "PenColour " + COL_CARD + ";" + oval(26, 26, 62, 42)
+        + "FillPolygon 80,47,106,26,100,47,106,68;"
+        + "PenColour " + COL_TEXT + ";" + oval(39, 39, 8, 8);
 
-        if (i >= count) {
-            d += "PenColour " + COL_MUTED + ";FontSize 11;MoveTo 46," + (string)(y + 12) + ";Text -;";
-        } else {
-            string entry = llList2String(gEntries, i);
-            list parts = llParseString2List(entry, ["|"], []);
-            string pName   = llList2String(parts, 0);
-            string pValue  = llList2String(parts, 1);
-            string pDetail = llList2String(parts, 2);
+    string subtitle = gScopeName + "  -  " + gMetricName + "  -  " + gWaterName;
+    if (gSpotId > 0 && gSpotName != "") subtitle = clean(gSpotName, 34) + "  -  " + gMetricName;
+    d += words(COL_CARD, 38, 126, 8, "Leaderboard");
+    d += "FontProp R;" + words(COL_PALE, 20, 128, 58, subtitle) + "FontProp B;";
 
-            // Rank with medal color
-            string rc = COL_TEXT;
-            if (i == 0) rc = COL_GOLD;
-            else if (i == 1) rc = COL_SILVER;
-            else if (i == 2) rc = COL_BRONZE;
+    // Ten places
+    integer count = llGetListLength(gEntries);
+    for (i = 0; i < 10; ++i) {
+        integer y = 108 + i * 55;
+        if (i >= count) d += box(COL_EMPTY, 24, y, 976, 48);
+        else {
+            list parts = llParseStringKeepNulls(llList2String(gEntries, i), ["|"], []);
 
-            d += "PenColour " + rc + ";FontSize 14;FontName Arial;";
-            d += "MoveTo 18," + (string)(y + 10) + ";Text " + (string)(i + 1) + ";";
+            // The card's left edge has the colour of the fish's rarity
+            integer r = llListFindList(RARITY, [llList2String(parts, 3)]);
+            string edge = "ff7cc4ff";
+            if (r != -1) edge = llList2String(RARITY, r + 1);
+            d += box(edge, 24, y, 60, 48) + box(COL_CARD, 34, y, 966, 48);
 
-            // Name (truncate)
-            if (llStringLength(pName) > 22) pName = llGetSubString(pName, 0, 21) + "..";
-            d += "PenColour " + COL_TEXT + ";FontSize 12;";
-            d += "MoveTo 46," + (string)(y + 12) + ";Text " + pName + ";";
+            string medal = COL_BADGE;
+            if (i < 3) medal = llList2String(MEDALS, i);
+            d += "PenColour " + medal + ";" + oval(50, y + 5, 38, 38);
+            integer nx = 62;
+            if (i == 9) nx = 54;
+            d += words(COL_TEXT, 21, nx, y + 12, (string)(i + 1));
 
-            // Value
-            d += "PenColour " + COL_ACCENT + ";FontSize 12;";
-            d += "MoveTo 320," + (string)(y + 12) + ";Text " + pValue + ";";
-
-            // Detail
-            if (pDetail != "") {
-                if (llStringLength(pDetail) > 11) pDetail = llGetSubString(pDetail, 0, 10) + "..";
-                d += "PenColour " + COL_MUTED + ";FontSize 10;";
-                d += "MoveTo 420," + (string)(y + 14) + ";Text " + pDetail + ";";
-            }
+            d += words(COL_TEXT, 24, 106, y + 9, llList2String(parts, 0));
+            d += words(COL_VALUE, 24, 560, y + 9, llList2String(parts, 1));
+            if (llList2String(parts, 2) != "")
+                d += "FontProp R;" + words(COL_MUTED, 20, 740, y + 12, llList2String(parts, 2)) + "FontProp B;";
         }
     }
-
-    // Bottom divider
-    integer bY = rowY + 10 * rowH;
-    d += "PenColour " + COL_BORDER + ";PenSize 1;MoveTo 10," + (string)bY + ";LineTo 502," + (string)bY + ";";
+    if (count == 0) d += words(COL_CARD, 30, 60, 336, gNote);
 
     // Footer
-    d += "PenColour " + COL_MUTED + ";FontSize 8;";
-    d += "MoveTo 14," + (string)(bY + 6) + ";Text Touch to change view  |  Refreshes every 5 min;";
+    d += "FontProp R;" + rect(COL_FOOT, 0, 666, TEX, TEX - 666);
+    d += words(COL_PALE, 20, 28, 677, "Touch to change the view");
 
-    // Outer border
-    d += "PenColour " + COL_ACCENT + ";PenSize 2;MoveTo 1,1;Rectangle 510,510;";
-
-    osSetDynamicTextureDataBlendFace("", "vector", d, "width:512,height:512", 0, 0, 0, 255, gRenderFace);
+    float part = (float)VIEW_H / (float)TEX;
+    llScaleTexture(1.0, part, gRenderFace);
+    llOffsetTexture(0.0, 0.5 - part / 2.0, gRenderFace);
+    osSetDynamicTextureDataBlendFace("", "vector", d, "width:" + (string)TEX + ",height:" + (string)TEX, 0, 0, 0, 255, gRenderFace);
 }
 
 showMainMenu(key av) {
@@ -316,9 +306,15 @@ default {
 
     http_response(key req, integer status, list meta, string body) {
         if (req != gHttpReq) return;
-        gEntries = [];
 
-        if (status != 200) { drawLeaderboard(); return; }
+        // No answer: keep showing the last list
+        if (status != 200) {
+            gNote = "Can't reach OSFishing. Trying again soon.";
+            if (gEntries == []) drawLeaderboard();
+            return;
+        }
+        gEntries = [];
+        gNote = "Nobody is on this board yet. Go fishing!";
 
         string lbJson = llJsonGetValue(body, ["leaderboard"]);
         if (lbJson == JSON_INVALID || lbJson == "[]") { drawLeaderboard(); return; }
@@ -332,20 +328,21 @@ default {
             if (pn == JSON_INVALID) pn = llJsonGetValue(entry, ["username"]);
             if (pn == JSON_INVALID) pn = "???";
 
-            string val; string det;
+            string val; string det; string rar = "";
             if (gMetric == "weight") {
                 float w = (float)llJsonGetValue(entry, ["weight"]);
                 val = fmtWeight(w) + " lb";
                 det = llJsonGetValue(entry, ["fish_name"]);
                 if (det == JSON_INVALID) det = "";
+                rar = llJsonGetValue(entry, ["rarity_name"]);
             } else {
                 val = llJsonGetValue(entry, ["total_catches"]);
                 if (val == JSON_INVALID) val = "0";
                 val += " fish";
                 float bw = (float)llJsonGetValue(entry, ["best_weight"]);
-                det = fmtWeight(bw) + " lb";
+                det = "best " + fmtWeight(bw) + " lb";
             }
-            gEntries += [pn + "|" + val + "|" + det];
+            gEntries += [clean(pn, 22) + "|" + val + "|" + clean(det, 18) + "|" + rar];
             i++;
         }
         @pdone;

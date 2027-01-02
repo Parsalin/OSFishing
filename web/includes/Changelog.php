@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-leaderboard-look', 'date' => '2027-01-01', 'type' => 'changed',
+         'text' => 'The in-world leaderboard has a new look in OSFishing blue: bigger names, whole fish names, and a coloured edge that shows how rare each fish is.'],
         ['id' => '2027-01-01-hud-lets-go', 'date' => '2027-01-01', 'type' => 'fixed',
          'text' => 'The HUD no longer holds on to your walking keys. If you press FISH and don\'t cast for 30 seconds, it puts the rod away by itself, and FISH brings it back. This needs the newest HUD.'],
         ['id' => '2027-01-01-beach', 'date' => '2027-01-01', 'type' => 'new',
