@@ -1768,6 +1768,15 @@ try {
                 'result' => $sm['herbs'] ? 'find' : ($sm['why'] === 'snap' ? 'bait' : 'none'), 'part' => $sm['herbs'] ? 'herbs' : ($sm['act'] === 'puff' ? 'puff' : $sm['why'])]);
             json_success($res);
 
+        case 'web_gather_herb':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::herb($player, (int)require_param('round_id'), (int)require_param('sprig'), (bool)(int)optional_param('cut', 0));
+            $hb = $res['herb'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $hb['wax'] ? 'find' : ($hb['why'] === 'herb' ? 'bait' : 'none'), 'part' => $hb['wax'] ? 'wax' : ($hb['act'] === 'turn' ? 'turn' : ($hb['why'] === 'nettle' ? 'nettle' : 'snip'))]);
+            json_success($res);
+
         case 'web_gather_lamp':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

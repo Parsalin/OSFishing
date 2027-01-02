@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-herb-patch', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Herbs for the prep table have a gathering spot of their own. Compare leaves, stems and undersides with a cut sprig, and snip the right ones. Mind the nettles. You can keep a sprig to wear behind your ear.'],
         ['id' => '2027-01-01-beehive', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Beeswax has a gathering spot of its own. Herd the bees off the new wax with a little smoke, and take it before they wander back. You can keep a beeswax candle.'],
         ['id' => '2027-01-01-clay-bank', 'date' => '2027-01-01', 'type' => 'new',

@@ -698,14 +698,78 @@ def beehive():
     can.data.transform(Matrix.Translation((-.072, .132, hz+.0005)))                                                                                                        # on the corner of the hive's board
     return gr, {'Base': base+stones(4, .4, .6), 'Item': item, 'Tool': tool, 'Candle': [can]}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.03, -.40, 70)}, {'sizes': {'Tool': 512, 'Candle': 256}, 'soft': {'Candle': .7}}
 
+def garden_snips(open_=16):
+    """Small garden snips for one hand, blades along +Z, handles down. open_: degrees between the blades."""
+    steel = mat_noise((.30, .31, .32), (.52, .53, .54), 90, grain=(4, 120)); steel['rough'] = .28; steel['metal'] = 1; edge = mat_noise((.66, .67, .68), (.80, .81, .82), 120); edge['rough'] = .2; edge['metal'] = 1
+    wood = mat_noise((.120, .046, .018), (.270, .115, .046), 30, 14, (.075, .027, .011), 1, (3, 60)); wood['rough'] = .5; brass_ = brass(); out = []
+    def upright(P, *k, **q):
+        """tube() twists where a path runs straight up, so draw it lying down and stand it up."""
+        o = tube([(z, y, x) for x, y, z in P], *k, **q)
+        for v in o.data.vertices: v.co = Vector((v.co.z, v.co.y, v.co.x))
+        o.data.flip_normals(); return o
+    def half(s):
+        o = []; prof = [(-.0075, -.004), (-.0066, .012), (-.0010, .040), (.0012, .058), (.0026, .0565), (.0060, .040), (.0082, .020), (.0080, .004), (.0050, -.010), (-.0040, -.012)]; n = len(prof); t = .0011
+        y0 = .0012*s; V = [(x*s, y0+d, z) for d in (-t, t) for x, z in prof]; f = [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[tuple(range(n))[::-1], tuple(range(n, 2*n))]
+        o.append(new_obj('blade', V, f if s > 0 else [q[::-1] for q in f], mat=steel, smooth=False))
+        o.append(tube([(-.0070*s, y0, .002), (-.0060*s, y0, .014), (-.0012*s, y0, .038), (.0010*s, y0, .056)], [.0009, .0010, .0009, .0004], 4, edge))                   # the ground edge
+        H = spline([(.002*s, y0, -.006), (.0085*s, y0*.6, -.022), (.0165*s, 0, -.046), (.0185*s, 0, -.078), (.0140*s, 0, -.108), (.0120*s, 0, -.120)], 20)
+        o.append(upright(H[:6], [.0040, .0042, .0044, .0046, .0050, .0052], 8, steel)); o.append(upright(H[4:], [.0054+.0016*math.sin(math.pi*(i/15)**.8)+(.0010 if i > 13 else 0) for i in range(16)], 10, wood, squash=1))
+        o.append(upright(H[3:6], [.0060, .0062, .0060], 10, brass_))
+        for q in o: q.data.transform(Matrix.Rotation(math.radians(-s*open_/2), 4, 'Y'))
+        return o
+    out = half(1)+half(-1)
+    out.append(put(lathe([(.0, -.0040), (.0042, -.0040), (.0048, -.0032), (.0048, .0032), (.0042, .0040), (.0, .0040)], 14, brass_), 0, 0, 0)); out[-1].data.transform(Matrix.Rotation(math.radians(90), 4, 'X'))
+    w = .0068+.030*math.sin(math.radians(open_/2)); out.append(tube([(-w+2*w*i/70, .0034*math.cos(i*.72), -.030+.0034*math.sin(i*.72)) for i in range(71)], .00062, 4, steel))         # the spring between the handles
+    return [join(out)]
+
+def herb_leaf_tex():
+    """The page's own leaves (herb_film.py), toothed, face and back, as one cut-out: the left half the face, the right the back."""
+    im = pixels(bpy.data.images.load(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../web/public/img/gather/herb_leaves.webp')))).copy(); ch = im.shape[0]//3; cw = im.shape[1]//3; n = 256
+    def cell(c, r): a = im[(2-r)*ch:(3-r)*ch, c*cw:(c+1)*cw]; y = (np.arange(n)*ch//n); x = (np.arange(n)*cw//n); return a[y][:, x]
+    a = np.hstack([cell(1, 0), cell(1, 1)]); rgb = a[..., :3]; m = a[..., 3:] > .5; mean = [(rgb[:, i*n:(i+1)*n]*m[:, i*n:(i+1)*n]).sum((0, 1))/max(1, m[:, i*n:(i+1)*n].sum()) for i in (0, 1)]
+    for i in (0, 1): q = rgb[:, i*n:(i+1)*n]; q[~m[:, i*n:(i+1)*n, 0]] = mean[i]                          # no dark fringe where it is cut out
+    return np.dstack([np.clip(rgb*1.06, 0, 1), a[..., 3]])
+
+def herb_sprig(s=1.0):
+    """A short sprig to tuck behind an ear: stem along +Z. Returns the stem and its leaves (each has a face and a paler back)."""
+    rnd = random.Random(5); stem = mat_noise((.16, .050, .040), (.34, .115, .085), 60, grain=(4, 90)); P = spline([(0, 0, -.045), (.002, .001, -.01), (.006, .0, .03), (.014, -.001, .066)], 16); o = [tube(P, [.0019-.0010*i/15 for i in range(16)], 6, stem)]; lv = []
+    def leaf_(at, a, up, L, roll=0):
+        d = Vector((math.cos(a)*math.cos(up), math.sin(a)*math.cos(up), math.sin(up))); side = d.cross(Vector((0, 0, 1))).normalized(); nrm = side.cross(d).normalized(); side = (side*math.cos(roll)+nrm*math.sin(roll)).normalized(); nrm = side.cross(d).normalized(); w = L*.62; n, m = 5, 2
+        for back in (0, 1):
+            V, F, U = [], [], []
+            for i in range(n+1):
+                for j in range(m+1):
+                    t, q = i/n, j/m*2-1; p = at+d*(L*t)-Vector((0, 0, 1))*(L*.34*t*t)+side*(q*w/2)+nrm*(abs(q)*w*.20-.10*L*math.sin(t*3)*.3); V.append(p-nrm*(.0009*back)); U.append(((.045+.95*t)*.5+.5*back, .02+.96*(q*.5+.5)))
+            for i in range(n):
+                for j in range(m): k = i*(m+1)+j; f = (k, k+m+1, k+m+2, k+1); F.append(f if back else f[::-1])
+            ob = new_obj('hl', V, F, uvs=U, smooth=True, solid=False); lv.append(ob)
+    for i, (k, L) in enumerate(((5, .036), (8, .040), (11, .033), (13, .024))):
+        a = i*1.57+.5
+        for h in (0, 1): leaf_(Vector(P[k]), a+h*math.pi+rnd.uniform(-.2, .2), .42+.12*i+rnd.uniform(-.12, .12), L*rnd.uniform(.92, 1.08), rnd.uniform(-.25, .25))
+    leaf_(Vector(P[15]), .3, 1.1, .022); leaf_(Vector(P[15]), 3.3, .95, .019)
+    return o, lv
+
+def hand_snips():
+    """The garden snips on their own, to hold."""
+    return None, {'Tool': garden_snips()}, {}, {'sizes': {'Tool': 1024}, 'ao': .8, 'soft': {'Tool': .7}}
+
+def hand_sprig():
+    """The sprig of herbs on its own, to keep and wear behind an ear."""
+    o, lv = herb_sprig(); cut('herb_leaf', herb_leaf_tex()); return None, {'Tool': o}, {'Tool': [('herb_leaf', lv)]}, {'sizes': {'Tool': 256}, 'soft': {'Tool': .5}}
+
 def herb_patch():
     gr = ground('farm_soil', lambda x, y: .05*bump(x, y, .05, 0, .75, 1)+.018*fbm(x, y, 6, 2), .8, tint=(.85, .78, .7), tex2='sparse_grass', mask=lambda x, y: math.hypot(x, y)/.42-.95+.5*fbm(x, y, 3, 1), gain2=1.5)
     base = clods(50, mat_box('farm_soil', .35, (.72, .64, .57), .85), .1, .55, (.004, .014))+stones(8, .4, .66)+[put(asset('wicker_basket_02', 'wicker_basket_02_base', 1100), -.38, .3, rot=(0, 0, 25), scale=.8, sink=.005)]
-    spots = [(x+R(-.02, .02), y+R(-.02, .02)) for x in (-.14, .0, .14, .28) for y in (-.27, -.09, .09, .27)]
+    spots = []
+    while len(spots) < 16:                                                                                # nobody's rows
+        q = (R(-.17, .31), R(-.34, .34))
+        if all(math.hypot(q[0]-a, q[1]-b) > .108 for a, b in spots): spots.append(q)
     tall = [put(asset('shrub_03', 'shrub_03_'+random.choice('aabcd'), 430), x, y, rot=(R(-12, 12), R(-12, 12), R(0, 360)), scale=(k*1.35, k*1.35, k), sink=.06) for x, y in spots for k in [R(.75, 1.0)]]
     low = [put(asset('nettle_plant', 'nettle_plant_'+n+'_LOD0', 480), x, y, rot=(R(-6, 6), R(-6, 6), R(0, 360)), scale=R(1.1, 1.5), sink=.01) for x, y, n in [(.42, .1, 'medium_a'), (.38, -.32, 'medium_b'), (.05, .36, 'medium_a'), (-.3, -.36, 'small_a'), (.44, -.08, 'medium_b')]]
     plants = [('nettle_plant', low), ('periwinkle_plant', scatter('periwinkle_plant', ['periwinkle_plant_06_LOD0'], [(.45, .3, 0), (-.05, -.48, 0), (.2, .48, 0)], (1, 1.3), tris=700)), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .5, .68), (1.2, 1.8), tris=300))]
-    return gr, {'Base': base, 'Find_Beeswax': honeycomb(-.36, -.05, rot=(0, 0, 60))}, {'Plants': plants, 'Item': [('shrub_03', tall)]}, {}
+    tool = garden_snips(); x, y = -.37, -.33; bpy.context.view_layer.update()
+    for o in tool: o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)+.0085)) @ Matrix.Rotation(math.radians(128), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X'))      # laid down by the right hand
+    return gr, {'Base': base, 'Tool': tool, 'Find_Beeswax': honeycomb(-.12, -.43, rot=(0, 0, 60))}, {'Plants': plants, 'Item': [('shrub_03', tall)]}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .7}}
 
 def berry_bush():
     gr = ground('leafy_grass', lambda x, y: .035*bump(x, y, .12, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.14, y)/.34, size=.9)
