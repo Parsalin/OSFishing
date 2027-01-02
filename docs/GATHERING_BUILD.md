@@ -328,6 +328,28 @@ count on the HUD, standing up puts the tool away.
   not: build again before any re-upload. **Keep finds clear of where the sitter's knees go.**
 - Claude's viewer can't accept a tool's "attach" question: that needs Matthew's click on screen.
 
+## Beeswax, "A Little Smoke" (built 2027-01-01)
+
+- A comb in the hive, pale new wax along its edge, bees on it. A click blows smoke: bees near it
+  go away from it. Pulling a pale piece away takes it. Bees on it: a sting, and that try is gone.
+  Three tries; smoke uses none, but makes them cross. No clock: they only move after you do.
+- After everything they drift back to between their honey and the wax beside it. Pushed nearer
+  to another store of honey, they stay there.
+- All is seen except how much they will stand (`limit`). "Getting cross" means one more puff ends
+  the round; that warning always comes first. Bees within 66 px of a piece's middle are on it.
+- Measured: reading it 2.3, puffs straight at the wax 1.5, smoke anywhere 1.3, blind 0.1. Most 3.
+  With the honey further in, the bees wandered off the wax by themselves and everyone got 3.
+- Herbs 12% with each clean piece. Rules `web/includes/SmokeHive.php` (`web_gather_smoke`: `piece`,
+  or `x`, `y`); page `web/public/hud/hive.js`; pictures `hive_film.py`. One sheet of comb in three
+  states; the page cuts it cell by cell, so `warp()` and the cell size must match in both files.
+- `part` = `puff`, `snap` (or `herbs`), `sting`. Each has its own move from the start
+  (`hive_puff`, `hive_snap`, `hive_sting`). `hive_hum` is heard while nobody sits there.
+- Held: a bundle of smouldering grass (`hand_smoke`), modelled upright because particles leave
+  along +Z. `PUFF` on the tool's channel makes a cloud.
+- To keep: a candle (`hand_candle`; face 0 flame, 1 wax). A touch lights it, the next blows it out.
+- Scene: pieces `Tool`, `Candle` (never hidden), `Find_Herbs`; combs and herbs clear of the knees.
+- Not in-world yet: the seat and both grips are guesses.
+
 ## For the next kind
 
 - `Gathering::KINDS`: `game`, `digs`, `finds`. A new game gets a class like

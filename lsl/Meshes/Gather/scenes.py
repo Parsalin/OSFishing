@@ -643,6 +643,42 @@ def clay_bank():
         o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)+up)) @ Matrix.Rotation(math.radians(a), 4, 'Z'))
     return gr, {'Base': base, 'Item': item, 'Tool': tool, 'Fish': fish, 'Find_Worms': ws}, {'Plants': plants}, {'soft': {'Fish': .75, 'Tool': .6}}
 
+def smoke_bundle(count=50):
+    """A bundle of dried grass tied for one hand, smouldering at its upper end. Upright: smoke leaves along +Z."""
+    rnd = random.Random(12); dry = [mat_noise(a, b, 40, grain=(3, 90)) for a, b in (((.30, .20, .075), (.56, .41, .19)), ((.22, .155, .065), (.44, .32, .15)), ((.27, .24, .09), (.47, .42, .19)))]; char = mat_noise((.012, .010, .009), (.075, .062, .052), 120); ember = mat_noise((.60, .085, .008), (1, .30, .03), 160); o = []
+    for i in range(count):
+        a, k = i*2.39996, math.sqrt((i+.5)/count); c, s = math.cos(a), math.sin(a); top = .118+rnd.uniform(-.018, .012)-.012*k; low = -.130+rnd.uniform(-.010, .016); tw = rnd.uniform(-.25, .25); P = []
+        for z, r in ((low, .0155), (-.075, .0125), (-.030, .0118), (.012, .0125), (.060, .0165), (top, .0205)):
+            q = a+tw*(z+.13)/.25; P.append((k*r*math.cos(q)+rnd.uniform(-.0009, .0009), k*r*math.sin(q)+rnd.uniform(-.0009, .0009), z))
+        o.append(tube(spline(P, 9), [rnd.uniform(.0013, .0021)]*9, 4, dry[i % 3]))
+        e = Vector(P[-1]); d = (e-Vector(P[-2])).normalized(); n = rnd.uniform(.008, .022); o.append(tube([e-d*n, e-d*n*.4, e+d*.002], [.0023, .0025, .0016], 4, char))      # burnt ends
+        if i % 4 == 1: o.append(tube([e-d*n*1.05, e-d*(n*1.05-.003)], [.0026, .0026], 4, ember))
+    twine = mat_noise((.30, .21, .11), (.52, .40, .23), 300, grain=(60, 6))
+    for z0, turns in ((-.062, 7), (.016, 4)):
+        o.append(tube([((.0141+.0004*math.sin(j*2.1))*math.cos(j*.52), (.0141+.0004*math.sin(j*2.1))*math.sin(j*.52), z0+j/12*.0030) for j in range(turns*12+1)], .0016, 5, twine))
+    o.append(tube(spline([(.014, 0, .024), (.021, .004, .020), (.024, .009, .004), (.021, .012, -.012)], 8), .0013, 4, twine)); return [join(o)]
+
+def beeswax_candle():
+    """A stubby candle, dipped by hand: never quite round, a few runs down its side. Returns the candle and its flame."""
+    wax = mat_noise((.60, .345, .085), (.78, .50, .165), 26, 0, None, 1, (2, 5)); wax['rough'] = .42; dark = mat_noise((.02, .015, .012), (.07, .05, .035), 200)
+    b = lathe([(.0, 0), (.0250, .0), (.0268, .002), (.0262, .010), (.0254, .030), (.0258, .050), (.0250, .066), (.0246, .076), (.0238, .0805), (.0215, .0822), (.0180, .0812), (.0120, .0785), (.0, .0770)], 36, wax)
+    for v in b.data.vertices: q = noise.fractal(v.co*38, 1, 2, 3)*.0011; v.co += Vector((v.co.x, v.co.y, 0)).normalized()*q if v.co.xy.length > .004 else Vector((0, 0, 0)); v.co.z += .0014*noise.noise(v.co*30)*(v.co.z > .07)
+    o = [b]
+    for a, n, r in ((.5, .046, .0031), (.95, .022, .0026), (2.7, .034, .0029), (4.1, .058, .0032), (5.4, .018, .0024)):
+        f = lambda z: (.0252*math.cos(a), .0252*math.sin(a), z); o.append(tube(spline([f(.0812), f(.0812-n*.5), f(.0812-n)], 9), [r*(.75+.5*(i/8)**3) for i in range(9)], 7, wax)); o.append(put(lump((r*1.3, r*1.3, r*1.6), .05, 2, wax), *f(.0812-n)))
+    o.append(tube(spline([(0, 0, .076), (.0005, 0, .083), (.0022, .0006, .0895)], 6), .0011, 5, dark))
+    return join(o), lathe([(.0, .0840), (.0038, .0870), (.0056, .0930), (.0050, .1010), (.0026, .1110), (.0, .1200)], 12)
+
+def hand_smoke():
+    """The smouldering grass on its own, to hold."""
+    return None, {'Tool': smoke_bundle()}, {}, {'sizes': {'Tool': 1024}, 'ao': .9}
+
+def hand_candle():
+    """The candle on its own, to keep: its flame is one face, the wax the other."""
+    o, fl = beeswax_candle(); n = 64; v = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n, indexing='ij')[0]
+    cut('flame', np.dstack([np.full((n, n), 1.0), .62+.33*np.clip(1.2-v, 0, 1), .16+.62*np.clip(.75-v, 0, 1), np.ones((n, n))]).astype(np.float32))
+    return None, {'Tool': [o]}, {'Tool': [('flame', [fl])]}, {'sizes': {'Tool': 1024}, 'ao': .8, 'soft': {'Tool': .7}}
+
 def beehive():
     gr = ground('leafy_grass', lambda x, y: .03*bump(x, y, .1, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.1, y)/.3, size=.9)
     st = put(asset('tree_stump_01', tris=1800), .12, 0, rot=(0, 0, 40), scale=(.46, .46, .7), sink=.1); base = [st]; top = max(v.co.z for v in st.data.vertices); n = 15; prof = []
@@ -655,9 +691,12 @@ def beehive():
     d = lathe([(.001, 0), (.022, .002), (.026, .0)], 14, dark); d.data.transform(Matrix.Diagonal((1.25, .8, 1, 1))); ex = R0*.985+.004
     d.data.transform(Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Rotation(math.radians(180), 4, 'Y')); base.append(put(d, .12-ex-.007, 0, hz+.055))
     board = new_obj('board', [(x, y, z) for z in (0, .012) for x, y in ((-.21, -.17), (.21, -.17), (.21, .17), (-.21, .17))], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat=mat_box('moss_wood', .5, (1.3, .95, .8), .25, .9), smooth=False); base.append(put(board, .1, 0, hz-.011))
-    item = honeycomb(-.28, .1, 7, 10, rot=(0, 0, 20), seed=2)+honeycomb(-.3, -.12, 6, 8, rot=(0, 8, 75), seed=5)+honeycomb(-.16, .24, 5, 7, rot=(0, 0, 110), seed=9)+honeycomb(-.2, -.02, 8, 9, rot=(0, -62, 8), seed=4, sink=-.045)
-    plants = [('flower_gazania', scatter('flower_gazania', ['flower_gazania_'+c+'_LOD0' for c in 'bcd'], [(.1, .46, 0), (.42, .3, 0), (-.05, -.5, 0), (.5, -.15, 0)], (.9, 1.15), tris=700)), ('periwinkle_plant', scatter('periwinkle_plant', ['periwinkle_plant_06_LOD0', 'periwinkle_plant_05_LOD0'], [(.34, .46, 0), (.28, -.44, 0), (.55, .1, 0), (-.25, .5, 0)], (1, 1.3), tris=900)), grass(ring(7, .5, .68), 'abc')]
-    return gr, {'Base': base+stones(4, .4, .6), 'Item': item}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.42, 0, 70)}, {}
+    item = honeycomb(-.22, .13, 7, 10, rot=(0, 0, 20), seed=2)+honeycomb(-.21, -.13, 6, 8, rot=(0, 8, 75), seed=5)+honeycomb(-.12, .27, 5, 7, rot=(0, 0, 110), seed=9)+honeycomb(-.16, -.02, 8, 9, rot=(0, -62, 8), seed=4, sink=-.045)
+    plants = [('flower_gazania', scatter('flower_gazania', ['flower_gazania_'+c+'_LOD0' for c in 'bcd'], [(.1, .46, 0), (.42, .3, 0), (.06, -.57, 0), (.5, -.15, 0)], (.9, 1.15), tris=700)), ('periwinkle_plant', scatter('periwinkle_plant', ['periwinkle_plant_06_LOD0', 'periwinkle_plant_05_LOD0'], [(.34, .46, 0), (.28, -.44, 0), (.55, .1, 0), (-.25, .5, 0)], (1, 1.3), tris=900)), grass(ring(7, .5, .68), 'abc')]
+    tool = smoke_bundle(28); can, _ = beeswax_candle(); bpy.data.objects.remove(_); x, y = -.40, -.36; bpy.context.view_layer.update()
+    for o in tool: o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)+.021)) @ Matrix.Rotation(math.radians(28), 4, 'Z') @ Matrix.Rotation(math.radians(88), 4, 'Y'))      # laid down by the right hand
+    can.data.transform(Matrix.Translation((-.072, .132, hz+.0005)))                                                                                                        # on the corner of the hive's board
+    return gr, {'Base': base+stones(4, .4, .6), 'Item': item, 'Tool': tool, 'Candle': [can]}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.03, -.40, 70)}, {'sizes': {'Tool': 512, 'Candle': 256}, 'soft': {'Candle': .7}}
 
 def herb_patch():
     gr = ground('farm_soil', lambda x, y: .05*bump(x, y, .05, 0, .75, 1)+.018*fbm(x, y, 6, 2), .8, tint=(.85, .78, .7), tex2='sparse_grass', mask=lambda x, y: math.hypot(x, y)/.42-.95+.5*fbm(x, y, 3, 1), gain2=1.5)

@@ -12,13 +12,15 @@
 // corn_crunch inside) is munched: three times, and the next touch is a fresh one. So is a
 // bread roll (roll_eat and roll_bite inside). A kept seashell (shell_listen and shell_sea inside)
 // goes up to the ear, a leech jar (jar_look and jar_clink inside) against the light,
-// and a clay fish (fish_show and fish_pat inside) out for everyone to see.
+// and a clay fish (fish_show and fish_pat inside) out for everyone to see. A beeswax candle
+// (candle_blow, candle_strike, candle_puff inside) is lit, and the next touch blows it out.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
 //        ON    held                       OFF   put it away
 //        NO    they'd rather not          FIT|<move>|<turn>   their own way of holding it
 //                                         DRIP  it comes out of the water
+//                                         PUFF  blown across: a cloud of smoke
 //                                         DARK, LIGHT   the lantern is covered, or not
 // ============================================================
 
@@ -36,6 +38,7 @@ vector   gTurn = ZERO_VECTOR;   // degrees
 
 integer gLit   = TRUE;
 integer gWorn  = FALSE;        // a kept lantern or ear was put in the hand before
+integer gCloud = 0;            // seconds until the smoke is a thin curl again
 integer gBites = 0;            // bands of kernels eaten, from the tip
 float   gChewed = 0.0;         // busy with a bite until then
 
@@ -50,6 +53,46 @@ integer isShell() { return llSubStringIndex(llGetObjectName(), "Seashell") != -1
 integer isJar() { return llSubStringIndex(llGetObjectName(), "Leech Jar") != -1; }
 
 integer isFish() { return llSubStringIndex(llGetObjectName(), "Clay Fish") != -1; }
+
+integer isCandle() { return llSubStringIndex(llGetObjectName(), "Candle") != -1; }
+
+integer isSmoke() { return llSubStringIndex(llGetObjectName(), "Smoke Bundle") != -1; }
+
+// Smoke from the upper end of it, `high` above its middle: a thin curl, or a cloud for a moment.
+smoke(float high, integer cloud) {
+    float size = 0.05;
+    if (cloud) size = 0.10;
+    llParticleSystem([
+        PSYS_PART_FLAGS, PSYS_PART_INTERP_COLOR_MASK | PSYS_PART_INTERP_SCALE_MASK,
+        PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE, PSYS_SRC_BURST_RADIUS, high,
+        PSYS_SRC_ANGLE_BEGIN, 0.0, PSYS_SRC_ANGLE_END, 0.06 + 0.25 * cloud,
+        PSYS_PART_START_COLOR, <0.86, 0.85, 0.82>, PSYS_PART_END_COLOR, <0.95, 0.95, 0.94>,
+        PSYS_PART_START_ALPHA, 0.16 + 0.14 * cloud, PSYS_PART_END_ALPHA, 0.0,
+        PSYS_PART_START_SCALE, <size, size, 0.0>, PSYS_PART_END_SCALE, <4.0 * size, 4.0 * size, 0.0>,
+        PSYS_PART_MAX_AGE, 2.6, PSYS_SRC_ACCEL, <0.0, 0.0, 0.10>,
+        PSYS_SRC_BURST_SPEED_MIN, 0.03 + 0.25 * cloud, PSYS_SRC_BURST_SPEED_MAX, 0.08 + 0.55 * cloud,
+        PSYS_SRC_BURST_RATE, 0.14 - 0.09 * cloud, PSYS_SRC_BURST_PART_COUNT, 1 + 2 * cloud]);
+}
+
+// A kept candle: lit, or blown out. In the hand it goes up to the lips first.
+candle() {
+    if (llGetTime() < gChewed) return;
+    if (!gLit) {
+        gChewed = llGetTime() + 1.0;
+        llParticleSystem([]);
+        if (llGetInventoryType("candle_strike") == INVENTORY_SOUND) llTriggerSound("candle_strike", 0.5);
+        light(TRUE);
+        return;
+    }
+    gChewed = llGetTime() + 4.0;
+    float wait = 0.1;
+    if (llGetAttached() == ATTACH_RHAND && (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION)
+        && llGetPermissionsKey() == llGetOwner() && llGetInventoryType("candle_blow") == INVENTORY_ANIMATION) {
+        llStartAnimation("candle_blow");
+        wait = 1.25;
+    }
+    llSetTimerEvent(wait);          // the breath
+}
 
 // Up to the ear, and the sea; or up against the light. Lying somewhere, it can still be heard.
 liftIt() {
@@ -93,6 +136,12 @@ munch() {
 
 // Its faces: 0 flame, 1 glass, 2 brass.
 light(integer on) {
+    if (isCandle()) {               // 0 flame, 1 wax
+        gLit = on;
+        llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_POINT_LIGHT, on, <1.0, 0.70, 0.36>, 0.7, 5.0, 1.0,
+            PRIM_FULLBRIGHT, 0, on, PRIM_GLOW, 0, 0.25 * on, PRIM_COLOR, 0, <1.0, 1.0, 1.0>, (float)on]);
+        return;
+    }
     if (!isLantern()) return;
     gLit = on;
     llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_POINT_LIGHT, on, <1.0, 0.72, 0.40>, 1.0, 7.0, 0.8,
@@ -128,6 +177,12 @@ useGrip() {
     if (llSubStringIndex(llGetObjectName(), "Clay Wire") != -1) {    // handle across the palm, the bow out by the thumb
         HOLD_POS = <0.095, -0.010, -0.030>;
         HOLD_ROT = <0.0, 0.0, 0.0>;
+        return;
+    }
+    if (isCandle() || isSmoke()) {                            // round it, upright when the thumb is up
+        HOLD_POS = <0.060, -0.005, -0.040>;
+        HOLD_ROT = <0.0, 90.0, 0.0>;
+        if (isSmoke()) HOLD_POS = <0.085, -0.010, -0.030>;
         return;
     }
     if (isShell()) {                                          // lying in the palm
@@ -168,7 +223,7 @@ grip() {
 }
 
 default {
-    state_entry() { light(TRUE); }
+    state_entry() { light(!isCandle()); }
 
     // A new copy starts here; rezzed by a spot it gets its channel as the parameter.
     on_rez(integer p) {
@@ -193,6 +248,10 @@ default {
             else llDie();
         }
         else if (msg == "DRIP") drip();
+        else if (msg == "PUFF") {
+            smoke(0.13, TRUE);
+            gCloud = 2;
+        }
         else if (msg == "DARK") light(FALSE);
         else if (msg == "LIGHT") light(TRUE);
         else if (llSubStringIndex(msg, "FIT|") == 0) {
@@ -230,7 +289,7 @@ default {
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
             }
-            if (isCorn() || isBread() || isShell() || isJar() || isFish()) {
+            if (isCorn() || isBread() || isShell() || isJar() || isFish() || isCandle()) {
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);
                 integer at = llGetAttached();
                 if (!gWorn && (at == ATTACH_RHAND || at == ATTACH_LHAND)) {
@@ -244,6 +303,7 @@ default {
         grip();
         llSetLinkAlpha(LINK_SET, 1.0, ALL_SIDES);
         light(TRUE);
+        if (isSmoke()) smoke(0.13, FALSE);
         llRegionSay(gCh, "ON");
         llSetTimerEvent(1.0);
     }
@@ -252,11 +312,21 @@ default {
     touch_start(integer n) {
         if (gCh || llDetectedKey(0) != llGetOwner()) return;
         if (isLantern()) light(!gLit);
+        else if (isCandle()) candle();
         else if (isCorn() || isBread()) munch();
         else if (isShell() || isJar() || isFish()) liftIt();
     }
 
     timer() {
+        if (!gCh && isCandle()) {                             // blown out: a last curl of smoke
+            llSetTimerEvent(0.0);
+            if (!gLit) { llParticleSystem([]); return; }
+            light(FALSE);
+            if (llGetInventoryType("candle_puff") == INVENTORY_SOUND) llTriggerSound("candle_puff", 0.5);
+            smoke(0.045, FALSE);
+            llSetTimerEvent(3.0);
+            return;
+        }
         if (!gCh) {                                           // a bite of the kept ear
             llSetTimerEvent(0.0);
             if (llGetInventoryType(food(1)) == INVENTORY_SOUND) llTriggerSound(food(1), 0.6);
@@ -267,6 +337,7 @@ default {
             // The spot is gone or they left some other way: don't stay in the hand
             if (!(llGetAgentInfo(llGetOwner()) & AGENT_SITTING)) llDetachFromAvatar();
             else grip();
+            if (gCloud && !(--gCloud)) smoke(0.13, FALSE);
             return;
         }
         if (gFor == NULL_KEY) llRegionSay(gCh, "WHO");

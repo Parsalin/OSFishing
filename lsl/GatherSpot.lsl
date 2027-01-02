@@ -50,6 +50,11 @@
 //   animations: wire_idle, wire_cut, wire_press
 //   sounds:     wire_slide, wire_snag, clay_slap, clay_find
 //   object:     OSFishing Clay Wire (held), OSFishing Clay Fish (to keep, with fish_show and fish_pat inside it)
+//               beeswax (a crafting part)
+//   animations: hive_idle, hive_puff, hive_snap, hive_sting
+//   sounds:     hive_hum, smoke_puff, wax_snap, bee_sting, hive_find
+//   object:     OSFishing Smoke Bundle (held), OSFishing Beeswax Candle (to keep, with candle_blow,
+//               candle_strike and candle_puff inside it)
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -70,7 +75,8 @@
 //                                         a while longer, haul (or what was found): it comes in;
 //                                         dip: the foot goes in the bog, tickle: one settled on it,
 //                                         lift (or what was found): out with it;
-//                                         cut: the wire goes through, snag: a stone stopped it
+//                                         cut: the wire goes through, snag: a stone stopped it;
+//                                         puff: smoke, snap: wax comes off, sting: it did not
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -102,6 +108,8 @@ string  ANIM_SHIVER = "";    // a bare foot in the bog belongs here: one has set
 string  SND_DIP = "";
 string  SND_TICKLE = "";
 string  SND_SNAG = "";       // a wire belongs here: it caught on a stone
+string  ANIM_STING = "";     // smoke belongs here: a hand among the bees
+string  SND_STING = "";
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -213,6 +221,19 @@ setKind() {
         DUST = <0.45, 0.31, 0.21>;
         DIP_SEC = 0.5;
         DIG_SEC = 1.9;
+        return;
+    }
+    if (llGetInventoryType("hive_idle") == INVENTORY_ANIMATION) {
+        KIND = "beehive";
+        STAND = <-0.74, 0.0, 0.09>;
+        TOOL = "OSFishing Smoke Bundle";
+        KEEP = "OSFishing Beeswax Candle";
+        ANIM_IDLE = "hive_idle";  ANIM_ACT = "hive_puff"; ANIM_FIND = "";
+        ANIM_BAIT = "hive_snap";  ANIM_STING = "hive_sting";
+        SND_ACT = "smoke_puff";   SND_BAIT = "wax_snap";  SND_FIND = "hive_find";
+        SND_STING = "bee_sting";  SND_ALONE = "hive_hum";
+        DIP_SEC = 0.6;
+        DIG_SEC = 1.0;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -494,6 +515,7 @@ checkSeat() {
         anim(ANIM_IDLE, FALSE);
         anim(ANIM_DARK, FALSE);
         anim(ANIM_SHIVER, FALSE);
+        anim(ANIM_STING, FALSE);
         takeTool();
         gResult = "";
         gAckBy = 0;
@@ -558,17 +580,21 @@ act(string result, string part) {
         string go = ANIM_ACT;
         if (pick) go = ANIM_PICK;
         else if (part == "roll" && ANIM_ADD != "") go = ANIM_BAIT;
+        else if (ANIM_STING != "" && part == "sting") go = ANIM_STING;
+        else if (ANIM_STING != "" && part != "puff") go = ANIM_BAIT;     // the wax, whatever was found with it
         else if ((part == "flour" || part == "water") && ANIM_ADD != "") go = ANIM_ADD;
         anim(ANIM_FIND, FALSE);
         anim(ANIM_BAIT, FALSE);
         anim(ANIM_PICK, FALSE);
         anim(ANIM_ADD, FALSE);
         anim(ANIM_SHIVER, FALSE);
+        anim(ANIM_STING, FALSE);
         anim(ANIM_ACT, FALSE);
         anim(go, TRUE);
         if (part == "swap") playSound(SND_SWAP, 0.5);
+        if (part == "sting") playSound(SND_STING, 0.55);
         gDigAt = llGetTime() + DIG_SEC;
-        if (pick || go == ANIM_BAIT) gDipAt = 0.0;
+        if (pick || go == ANIM_BAIT || go == ANIM_STING) gDipAt = 0.0;
         else if (go == ANIM_ADD) gDipAt = llGetTime() + 1.2;     // shaken off over the dough
         else if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
         else playSound(SND_ACT, 0.6);
@@ -589,6 +615,9 @@ dip() {
     else playSound(SND_ACT, 0.6);
     if (gPart == "snag" && SND_SNAG != "") playSound(SND_SNAG, 0.5);
     if (WATER) ripple();
+    else if (ANIM_STING != "") {
+        if (gHoldCh) llRegionSay(gHoldCh, "PUFF");   // the smoke comes from what they hold
+    }
     else puff();
 }
 
@@ -602,11 +631,12 @@ turnUp() {
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
-        if (gPart != "roll") anim(ANIM_BAIT, TRUE);     // rolling has begun already
+        if (gPart != "roll" && ANIM_STING == "") anim(ANIM_BAIT, TRUE);     // these have begun already
         playSound(SND_BAIT, 0.6);
     }
     else if (r == "find") {
         anim(ANIM_FIND, TRUE);
+        if (ANIM_STING != "") playSound(SND_BAIT, 0.5);     // the wax came off as well
         playSound(SND_FIND, 0.55);
         hideFinds();
         string name = "Find_" + llToUpper(llGetSubString(gPart, 0, 0)) + llGetSubString(gPart, 1, -1);

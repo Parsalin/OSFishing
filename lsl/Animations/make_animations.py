@@ -1305,6 +1305,69 @@ def anim_fish_show():
             (3.4, at(-4.6, 57.2, 14.5, (-4, 8, -3), 0.1)), (4.1, at(-4.6, 57.4, 14.4, (-4, 4, -3), 0.05)), (5.0, down)]
 
 
+# ── Beehive: on the knees before it, smouldering grass in the right hand, the left one free ─
+def hive(right, left=(5.4, 11.0, 11.0), lean=(0.1, 0.75, 0.65), **kw):
+    """lean: where the smoking end points."""
+    return points(rope(left, right, **{**dict(hip=(0, 13, 0), head=(0, 6, 0)), **kw}), "r", lean)
+
+
+def anim_hive_idle():
+    # The grass held out, wafted slowly from side to side, the eyes on the bees. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c, b = math.sin(a), math.cos(a), math.sin(2 * a)
+        return hive((-4.6 + 1.5 * s, 16.0 + 0.4 * b, 17.0 + 0.4 * c), lean=(0.1 + 0.2 * c, 0.75, 0.65), hip=(0, 13 + 0.6 * b, 0), head=(2 * b, 6 + 1.5 * c, 8 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_hive_puff():
+    # The grass up before the chin at 0.6 s, a long breath across it until 1.5 s, and down.
+    start = anim_hive_idle()[0][1]
+    fwd = (0.15, 0.25, 1.0)
+    return [(0.0, start),
+            (0.35, hive((-3.6, 21.0, 14.6), lean=(0.1, 0.5, 0.85), hip=(0, 8, 0), head=(0, -4, 0))),
+            (0.65, hive((-2.6, 22.6, 15.2), lean=fwd, hip=(0, 14, 0), head=(0, 3, 0))),
+            (1.10, hive((-2.4, 21.8, 16.4), lean=fwd, hip=(0, 19, 2), head=(0, 7, 3))),
+            (1.55, hive((-2.6, 21.2, 16.8), lean=fwd, hip=(0, 20, 3), head=(0, 8, 4))),
+            (2.40, start)]
+
+
+def anim_hive_snap():
+    # The left hand to the comb at 0.7 s, a twist, it comes off at 1.2 s, and up to be looked at.
+    start = anim_hive_idle()[0][1]
+    away = (-6.6, 17.0, 14.0)
+    low = dict(abdomen=(0, 13, 0), chest=(0, 9, 0))
+    return [(0.0, start),
+            (0.70, hive(away, (3.4, 10.4, 18.4), hip=(0, 23, 5), head=(0, 8, 6), **low)),
+            (0.95, hive(away, (3.9, 10.0, 18.5), hip=(0, 24, 4), head=(0, 8, 7), **low)),
+            (1.20, hive(away, (3.3, 11.4, 17.6), hip=(0, 19, 5), head=(0, 10, 7), **low)),
+            (1.80, hive(away, (3.2, 21.0, 14.6), hip=(0, 10, 0), head=(2, 13, 9))),
+            (2.30, hive(away, (3.5, 21.5, 14.8), hip=(0, 10, 0), head=(-2, 13, 9))),
+            (3.10, start)]
+
+
+def anim_hive_sting():
+    # Nearly there, and: ouch. Snatched back at 0.9 s, shaken, then looked at closely.
+    start = anim_hive_idle()[0][1]
+    away = (-6.4, 16.6, 13.8)
+    def shake(s): return hive(away, (6.0 + 1.2 * s, 17.6 + 0.7 * s, 12.6), hip=(0, 4, 0), head=(-2 * s, -2, 8))
+    return [(0.0, start),
+            (0.62, hive(away, (3.7, 10.8, 18.2), hip=(0, 21, 4), abdomen=(0, 13, 0), chest=(0, 9, 0), head=(0, 8, 6))),
+            (0.92, hive(away, (5.8, 17.4, 13.0), hip=(0, 3, 0), head=(0, -5, 4))),
+            (1.08, shake(1)), (1.24, shake(-1)), (1.40, shake(1)), (1.56, shake(-1)), (1.72, shake(0.6)),
+            (2.20, hive(away, (3.6, 21.4, 14.2), hip=(0, 9, 0), head=(3, 13, 9))),
+            (3.00, start)]
+
+
+def anim_candle_blow():
+    # Right arm and head only: the candle up before the lips at 0.8 s, a breath at 1.25 s, a look at the wick, and down.
+    def at(x, y, z, head, lean=0.0):
+        return points(reach(pose(STAND, head=head, neck=(0, 2, 0)), "r", (x, y, z), (-0.8, -0.9, 0.0), 0), "r", (lean, 1.0, 0.0))
+    down = at(-9.5, 45.5, 10.0, (0, 4, 0))
+    return [(0.0, down), (0.8, at(-2.4, MOUTH[1] - 6.0, MOUTH[2] + 6.4, (0, -3, -5))), (1.25, at(-2.2, MOUTH[1] - 5.8, MOUTH[2] + 5.6, (0, 9, -5))),
+            (1.75, at(-2.4, MOUTH[1] - 6.2, MOUTH[2] + 6.4, (0, 7, -5))), (2.5, at(-3.0, MOUTH[1] - 7.4, MOUTH[2] + 7.0, (3, 8, -8), 0.06)), (3.5, down)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1362,6 +1425,11 @@ ANIMS = {
     "wire_cut":                 (anim_wire_cut, None),
     "wire_press":               (anim_wire_press, None),
     "fish_show":                (anim_fish_show, MUNCH),
+    "hive_idle":                (anim_hive_idle, None),
+    "hive_puff":                (anim_hive_puff, None),
+    "hive_snap":                (anim_hive_snap, None),
+    "hive_sting":               (anim_hive_sting, None),
+    "candle_blow":              (anim_candle_blow, MUNCH),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1437,6 +1505,11 @@ SETTINGS = {
     "wire_cut":                 (5, False, 0.0,  0.3, 0.4, HAND_FIST),
     "wire_press":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "fish_show":                (5, False, 0.0,  0.4, 0.6, HAND_FIST),
+    "hive_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "hive_puff":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "hive_snap":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "hive_sting":               (5, False, 0.0,  0.2, 0.5, HAND_FIST),
+    "candle_blow":              (5, False, 0.0,  0.4, 0.6, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

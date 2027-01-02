@@ -111,6 +111,11 @@ animation that's missing.
 | `wire_cut` | GatherSpot (clay) | 5 | no | The wire goes in at 0.5 s and is drawn through, the slab comes off at 1.9 s (over `wire_idle`) |
 | `wire_press` | GatherSpot (clay) | 5 | no | Lifts what came off in the left hand and presses it with the thumb (over `wire_idle`) |
 | `fish_show` | GatherTool (a kept clay fish) | 5 | no | Right arm and head only: held out at arm's length, proud |
+| `hive_idle` | GatherSpot (beehive) | 4 | yes | Kneeling before the hive, smouldering grass wafted slowly in the right hand |
+| `hive_puff` | GatherSpot (beehive) | 5 | no | The grass up before the chin at 0.6 s, a breath across it until 1.5 s (over `hive_idle`) |
+| `hive_snap` | GatherSpot (beehive) | 5 | no | The left hand breaks a piece off at 1.2 s and holds it up to look (over `hive_idle`) |
+| `hive_sting` | GatherSpot (beehive) | 5 | no | The left hand snatched back at 0.9 s and shaken (over `hive_idle`) |
+| `candle_blow` | GatherTool (a kept candle) | 5 | no | Right arm and head only: up before the lips, blown out at 1.25 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

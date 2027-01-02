@@ -696,6 +696,65 @@ def fish_pat(rng):
     return out
 
 
+def hive_hum(rng):
+    """A hive that minds its own business: many low voices, swelling and sinking away."""
+    sec = 6.0; out = silence(sec); V = [(f, [rng.uniform(0, TAU) for _ in range(6)], rng.uniform(.3, .8), rng.uniform(0, TAU)) for f in (112.0, 115.3, 118.9, 170.5)]
+    for i in range(len(out)):
+        t = i / SR; e = math.sin(math.pi * t / sec) ** .8; v = 0.0
+        for f, ph, w, p in V:
+            a = TAU * f * t + 1.6 * math.sin(TAU * w * t + p)
+            for k in range(1, 6): v += math.sin(k * a + ph[k]) / k ** 1.35
+        out[i] = v * e * (.8 + .2 * math.sin(TAU * .7 * t))
+    return out
+
+def smoke_puff(rng):
+    """A long soft breath, and dry grass crackling in it."""
+    out = silence(1.5)
+    mix(out, shape(bandpass(noise(1.3, rng), lambda t: 760 - 260 * t, .8), hump(.34, .2, .38)), 0, 1.5)
+    mix(out, shape(bandpass(noise(1.3, rng), 1900, .8), hump(.30, .16, .25)), 0, .5)
+    for _ in range(26): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1800, 5200), 3), decay(.004, .0005)), .15 + .9 * rng.random(), rng.uniform(.15, .6))
+    return out
+
+def wax_snap(rng):
+    """Comb breaks: a few small cracks, one clean snap, and two warm notes."""
+    out = silence(1.8)
+    for at, g in ((.0, .35), (.07, .45), (.12, .3), (.19, 1.4)): mix(out, shape(bandpass(noise(.05, rng), rng.uniform(1500, 2300), 1.6), decay(.006, .0004)), at, 1.6 * g); mix(out, ring([(640, .5, .018), (1130, .4, .012)], .1), at, .8 * g)
+    for _ in range(12): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1600, 3800), 3), decay(.004, .0005)), .22 + .3 * rng.random(), rng.uniform(.15, .45))
+    for k, f in enumerate((392.0, 523.3)): mix(out, ring([(f, .6, .30), (f * 2, .15, .15), (f * 3.01, .04, .07)], 1.0), .55 + .15 * k, .5)
+    return out
+
+def bee_sting(rng):
+    """One bee has had enough: an angry buzz right past the ear, and a small bump."""
+    sec = 1.3; out = silence(sec); a = b = 0.0
+    for i in range(len(out)):
+        t = i / SR; f = 205 + 120 * math.exp(-((t - .42) / .16) ** 2) + 9 * math.sin(TAU * 13 * t); a += TAU * f / SR; b += TAU * f * 1.013 / SR; e = hump(.42, .17, .30)(t)
+        out[i] = e * sum((math.sin(k * a) + .6 * math.sin(k * b)) / k ** .95 for k in range(1, 9))
+    out = mix(bandpass(out, 1100, .5), out, 0, .35); mix(out, shape(bandpass(noise(.1, rng), 260, 1), decay(.03, .002)), .44, 1.6)
+    return out
+
+def hive_find(rng):
+    """Leaves parted, and three notes."""
+    out = silence(1.7)
+    for _ in range(20): mix(out, shape(bandpass(noise(.06, rng), rng.uniform(2200, 5600), 1.4), hump(.02, .01, .016)), .36 * rng.random(), rng.uniform(.2, .6))
+    for k, f in enumerate((440.0, 554.4, 659.3)): mix(out, ring([(f, .6, .28), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.0), .44 + .12 * k, .55)
+    return out
+
+def candle_strike(rng):
+    """A match: the scrape, the flare, and it settles."""
+    out = silence(1.3)
+    mix(out, shape(bandpass(noise(.3, rng), lambda t: 2600 + 5200 * t, 1.5), hump(.10, .06, .05)), 0, 1.1)
+    mix(out, shape(bandpass(noise(1.0, rng), lambda t: 1500 - 700 * t, .7), lambda t: min(1, t / .03) * (.9 * math.exp(-t / .12) + .18 * math.exp(-t / .45))), .17, 1.5)
+    for _ in range(9): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(1500, 4000), 3), decay(.004, .0005)), .3 + .7 * rng.random(), rng.uniform(.1, .3))
+    return out
+
+def candle_puff(rng):
+    """Lips, a short breath, and the flame is gone."""
+    out = silence(1.1)
+    mix(out, shape(bandpass(noise(.7, rng), lambda t: 900 - 500 * t, .9), hump(.14, .07, .15)), 0, 1.6); mix(out, shape(bandpass(noise(.3, rng), 300, .8), hump(.2, .05, .07)), 0, 1.0)
+    mix(out, shape(bandpass(noise(.7, rng), 5200, 1.5), hump(.42, .1, .16)), 0, .10)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -758,6 +817,13 @@ SOUNDS = {
     "bog_find":        (bog_find,         .55, False),
     "jar_clink":       (jar_clink,        .45, False),
     "wire_slide":      (wire_slide,       .50, False),
+    "hive_hum":        (hive_hum,         .35, False),
+    "smoke_puff":      (smoke_puff,       .45, False),
+    "wax_snap":        (wax_snap,         .60, False),
+    "bee_sting":       (bee_sting,        .55, False),
+    "hive_find":       (hive_find,        .55, False),
+    "candle_strike":   (candle_strike,    .50, False),
+    "candle_puff":     (candle_puff,      .45, False),
     "clay_slap":       (clay_slap,        .55, False),
     "wire_snag":       (wire_snag,        .50, False),
     "clay_find":       (clay_find,        .55, False),
