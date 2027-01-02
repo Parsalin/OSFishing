@@ -55,8 +55,8 @@ open, for a plaque), `_LOD2/1/0` of both, `_skin.png`, `_bumps.png` (normal map)
    `_LOD1` = Low, `_LOD0` = Lowest. Physics: lowest.
 2. Upload options: tick **Include textures**, **Include skin weight** and **Include joint positions**.
    Without joint positions the fish is pulled out of shape.
-3. Rez it. Edit > Features > **Animated Mesh**. Texture tab: face 1 (fins) alpha mode **masking**,
-   cutoff about 115 (the **jellyfish**: both faces **blending**, and a little glow). Add `_bumps.png`
+3. Rez it. Edit > Features > **Animated Mesh**. Texture tab: face 0 (body) alpha mode **none**,
+   face 1 (fins) **masking**, cutoff about 115 (the **jellyfish**: both faces **blending**, and a little glow). Add `_bumps.png`
    as the normal map on both faces, and some shine.
 4. Upload the three `.anim` files, drop them and `FishMoves.lsl` in the fish.
 
@@ -64,6 +64,9 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 
 ## Good to know
 
+- **Files built before 2027-01-02, 07:00 are inside out** (every body but the jellyfish's, and the turtle's head and
+  tail): upload those `.dae` again. Their skins, bumps and animations are still good. `check.py` now looks for
+  this, and `view.py` leaves out the backs of faces as a viewer does.
 - **An animesh is always drawn at the size it was built**, whatever size the prim is, so each fish has a set
   of sizes in `<fish>/sizes/`: `<fish>_050.dae` is half as long as normal, `_175` is 1.75 times (100% is the
   normal file). Each size has its own three `.anim`: a bigger fish moves slower. Skin and bumps are the same for

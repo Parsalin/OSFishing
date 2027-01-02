@@ -3,6 +3,8 @@ Reads the finished .dae and .anim files the way a viewer does, on its own (no fi
 mesh with them and compares with what was meant. --film also leaves the frames for view.py."""
 import sys, os, struct, math, re, xml.etree.ElementTree as ET
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 C = "{http://www.collada.org/2005/11/COLLADASchema}"
 # every parent/child here must be true of the real skeleton (avatar_skeleton.xml)
 REAL = {"mPelvis": None, "mTail1": "mPelvis", "mTail2": "mTail1", "mTail3": "mTail2", "mTail4": "mTail3", "mTail5": "mTail4", "mTail6": "mTail5", "mGroin": "mPelvis", "mHipLeft": "mPelvis", "mHipRight": "mPelvis", "mHindLimbsRoot": "mPelvis", "mSpine1": "mPelvis", "mSpine2": "mSpine1", "mTorso": "mSpine2", "mSpine3": "mTorso"}
@@ -14,7 +16,7 @@ def dae(path):
     for s in [s for s in r.iter(C + "source") if s.get("id")]:
         a = s.find(C + "float_array"); n = s.find(C + "Name_array"); k = int(s.find(f"{C}technique_common/{C}accessor").get("stride"))
         src["#" + s.get("id")] = np.array(a.text.split(), float).reshape(-1, k) if a is not None else n.text.split()
-    d = dict(P=src["#p"], N=src["#n"], UV=src["#t"], F=np.concatenate([np.array(t.find(C + "p").text.split(), int).reshape(-1, 3) for t in r.iter(C + "triangles")]), faces=[t.get("material") for t in r.iter(C + "triangles")])
+    d = dict(P=src["#p"], N=src["#n"], UV=src["#t"], F=np.concatenate([np.array(t.find(C + "p").text.split(), int).reshape(-1, 3) for t in r.iter(C + "triangles")]), faces=[t.get("material") for t in r.iter(C + "triangles")], count=[int(t.get("count")) for t in r.iter(C + "triangles")])
     if "#sj" in src:
         vw = next(r.iter(C + "vertex_weights")); vc = list(map(int, vw.find(C + "vcount").text.split())); v = list(map(int, vw.find(C + "v").text.split())); W = np.zeros((len(vc), len(src["#sj"]))); i = 0
         assert max(vc) <= 4, "more than 4 bones on a point"
@@ -28,6 +30,15 @@ def dae(path):
         assert all(REAL[c] == p for c, p in par.items()) and set(par) == set(src["#sj"]), "bones not parented like the real skeleton"
         d.update(W=W, joints=src["#sj"], inv=src["#sb"].reshape(-1, 4, 4), local=local, par=par)
     return d
+
+
+def backwards(d):
+    """Solid pieces whose faces point into them. The stored directions cannot tell: they are made from the faces."""
+    P = d["P"]; k = np.unique(P.round(6), axis=0, return_inverse=True)[1].ravel(); n = 0
+    F = d["F"][:d["count"][0]]; G = k[F]; m = k.max() + 1
+    c = connected_components(coo_matrix((np.ones(2 * len(G)), (np.r_[G[:, 0], G[:, 1]], np.r_[G[:, 1], G[:, 2]])), (m, m)), False)[1][G[:, 0]]
+    for i in np.unique(c): q = P[F[c == i]]; q = q - q.reshape(-1, 3).mean(0); n += np.einsum("ni,ni->", q[:, 0], np.cross(q[:, 1], q[:, 2])) < 0
+    return n
 
 
 def anim(path):
@@ -69,7 +80,7 @@ if __name__ == "__main__":
             for kind in ("", "_mount"):
                 f0 = os.path.join(D, n + kind + tag + ".dae"); d = dae(f0); q = d["P"][d["F"]]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
                 fn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); facing = (np.einsum("ni,ni->n", fn, d["N"][d["F"]].mean(1)) < 0).mean()
-                for ok, why in ((np.isfinite(d["P"]).all(), "bad numbers"), (d["UV"].min() >= 0 and d["UV"].max() <= 1, "picture runs off the edge"), (facing < (.005 if tag in ("", "_LOD2") else .04), f"{facing:.1%} faces inside out"), (d["faces"] == ["a_skin", "b_fins"], "faces differ between detail levels"), (len(d["P"]) < 21000, "too many points"), ((ar > 0).all(), "empty triangles")):
+                for ok, why in ((np.isfinite(d["P"]).all(), "bad numbers"), (d["UV"].min() >= 0 and d["UV"].max() <= 1, "picture runs off the edge"), (facing < (.005 if tag in ("", "_LOD2") else .04), f"{facing:.1%} faces inside out"), (not (bk := backwards(d) - (n.startswith("spectral_jellyfish"))), f"{bk} solid piece(s) inside out"), (d["faces"] == ["a_skin", "b_fins"], "faces differ between detail levels"), (len(d["P"]) < 21000, "too many points"), ((ar > 0).all(), "empty triangles")):
                     if not ok: msg.append(f"{kind}{tag}: {why}")
                 if not kind:
                     if (d["W"].sum(0) < .2).any(): msg.append(tag + ": unused bone")

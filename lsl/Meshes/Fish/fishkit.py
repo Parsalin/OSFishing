@@ -173,7 +173,7 @@ class Fish:
                 W = s.chain(P[:, 0])
                 if not mo and hasattr(s, "throat_at"): W = s.throat(W, P[:, 0], V.ravel())
                 if jaw is not None: W = s.jaw(W, P[:, 0], s.jaw_amount(P[:, 0], (V - jaw[:, None]).ravel()))
-                m.add(P, UV, grid_faces(*X.shape, flip=side < 0), W, "a_skin")
+                m.add(P, UV, grid_faces(*X.shape, flip=side > 0), W, "a_skin")      # front of every face outward: viewers do not draw the back
             V0 = vm(xs); one = np.ones(len(xs))
             # both halves go into one grid so the shading runs through
             a = half(xs, 0 * V0, V0, nu, one); c = half(xs, V0, 0 * V0 + 1, nl, one)
