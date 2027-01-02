@@ -633,7 +633,7 @@ def clay_bank():
     base.append(put(asset('rusted_spade_01', tris=1100), .12, -.36, rot=(14, -10, 60), scale=.85, sink=.14))
     item = [heap(-.06, .02, 1), heap(-.15, -.08, .8), heap(.03, -.06, .9), heap(-.17, .08, .7), heap(.0, .1, .75), heap(-.05, -.15, .65), heap(-.12, .36, 1.45, bz+.19), heap(-.09, .385, .9, bz+.222)]
     worm = mat_noise((.235, .088, .066), (.36, .155, .12), 60, 22, (.16, .055, .042)); ws = []
-    for x, y, a in [(-.3, -.02, 30), (-.26, .05, 120), (-.33, .06, 80)]:
+    for x, y, a in [(-.03, -.39, 30), (.01, -.32, 120), (-.06, -.31, 80)]:         # not under the knees
         d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0)); s = Vector((-d.y, d.x, 0)); pts = []
         for i in range(6): q = Vector((x, y, 0))+d*.12*(i/5-.5)+s*R(-.022, .022); q.z = kit.ground_z(q.x, q.y)+.009; pts.append(q)
         ws.append(tube(spline(pts, 20), [.005*(1-.55*abs(2*i/19-1)**4) for i in range(20)], 7, worm))

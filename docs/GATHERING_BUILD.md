@@ -321,7 +321,12 @@ count on the HUD, standing up puts the tool away.
 - Scene: pieces `Tool` (the wire, hidden while someone holds it) and `Fish` (never hidden).
 - To keep: a clay fish (`hand_fish`): `fish_show` and `fish_pat` inside. Its scales, eyes and
   thumbprints are drawn on (`fish_skin()`): pressed into the mesh, they could not be seen.
-- Not in-world yet: the seat and both grips are guesses.
+- In-world 2027-01-01 (Coastal Seashells): links by size 2 `Plants` (mask 100), 3 `Item`, 4 `Tool`, 5 `Fish`,
+  6 `Find_Worms`; root face 1 blend. Seat and wire right the first time. The fish is held by the
+  tail: round the belly, a palm turned down hides it. The worms came up under the knees, so that
+  link was moved to <-0.02, -0.34, -0.360>. `scenes.py` has the new place, the uploaded `.dae`
+  not: build again before any re-upload. **Keep finds clear of where the sitter's knees go.**
+- Claude's viewer can't accept a tool's "attach" question: that needs Matthew's click on screen.
 
 ## For the next kind
 

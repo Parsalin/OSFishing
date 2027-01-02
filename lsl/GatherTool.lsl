@@ -120,8 +120,8 @@ useGrip() {
         HOLD_ROT = <0.0, 90.0, 0.0>;
         return;
     }
-    if (isFish()) {                                           // round its belly, its nose out by the thumb
-        HOLD_POS = <0.045, -0.010, -0.035>;
+    if (isFish()) {                                           // by the tail, its nose out past the thumb: round the belly the palm hides it
+        HOLD_POS = <0.124, -0.025, -0.022>;
         HOLD_ROT = <0.0, 0.0, 0.0>;
         return;
     }
