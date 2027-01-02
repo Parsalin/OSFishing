@@ -6,6 +6,7 @@
 //   flounder: flat on its side, near the bottom
 // Koi also school: now and then one leads, others in the same tank follow the way it went, each in its own place
 // behind it. They drop out by themselves, and after a minute or so the school breaks up. More kinds: SCHOOLS.
+// They also rush at food thrown on the water (KoiFood.lsl).
 // The tank needs TankInfo.lsl. Put the fish anywhere inside the glass: it finds the tank and its size by itself.
 // The fish must face +X, have "Animated Mesh" ticked and hold an animation ending in _swim.
 
@@ -19,6 +20,8 @@ float ALONE_MORE = 35.0;
 // places behind the leader: metres back, to the side and up, for a fish 0.6 m long
 list PLACES = [<0.7, 0.45, 0.1>, <0.8, -0.5, -0.15>, <1.3, 0.05, 0.3>, <1.5, 0.9, -0.2>, <1.6, -0.9, 0.15>,
     <2.0, -0.25, -0.35>, <2.2, 0.55, 0.25>, <2.7, -0.7, -0.1>, <2.8, 0.1, 0.05>];
+float EAT_MIN = 6.0;             // seconds a feeding lasts: at least this, plus up to EAT_MORE
+float EAT_MORE = 4.0;
 float DART_MIN = 15.0;          // seconds between darts: at least this...
 float DART_MORE = 20.0;         // ...plus up to this much more
 float STEP = 0.5;               // seconds per piece of a circle
@@ -171,6 +174,9 @@ integer gFollow;
 integer gPlace;
 vector gSpot;
 list gTaken;
+integer gEat;                   // food has just landed at gFood
+vector gFood;
+float gEating = -1.0;           // busy with it until then
 integer gFresh;                 // the leader's path has just come in
 
 integer gPushing;
@@ -217,6 +223,47 @@ planCircle()
         gSlope += clamp(slope - gSlope, -0.16 * t, 0.16 * t);       // tips over gently, never at once
         add(keepIn(gP + <llCos(gYaw), llSin(gYaw), gSlope> * v * t), facing(gSlope, 1.0, gYaw), t);
     }
+}
+
+dash(vector to, float speed, float least, float most)      // a quick one; nose between least and most, rise over run
+{
+    vector d = to - gP;
+    float flat = llVecMag(<d.x, d.y, 0.0>);
+    if (flat > 0.05) gYaw = llAtan2(d.y, d.x);
+    rotation aim = facing(clamp(d.z / (flat + 0.05), least, most), 1.0, gYaw);
+    float t = llVecMag(d) / speed;
+    if (t < 0.35) t = 0.35;
+    add(gP + d * 0.25, aim, t * 0.35);
+    add(to, aim, t * 0.65);
+}
+
+vector near(vector c, float least, float most, float z)    // a place round c, inside the glass
+{
+    float a = llFrand(TWO_PI);
+    float r = least + llFrand(most - least);
+    vector d = <c.x + r * llCos(a) - gCentre.x, c.y + r * llSin(a) - gCentre.y, 0.0>;
+    if (llVecMag(d) > gReach + 0.2) d = llVecNorm(d) * (gReach + 0.2);
+    return <gCentre.x + d.x, gCentre.y + d.y, z>;
+}
+
+planFeed()          // snap at it, whip away, come back for more; at the end off in all directions
+{
+    float end = EAT_MIN + llFrand(EAT_MORE);
+    add(gP, gQ, 0.12 + llFrand(0.5));                       // they don't all notice at once
+    while (gTime < end)
+    {
+        dash(near(gFood, 0.05, 0.45, gFood.z - 0.07), 2.5 + llFrand(1.5), 0.25, 0.8);
+        add(gP, gQ, 0.12 + llFrand(0.35));                  // a mouthful
+        float z = gFood.z - 0.15 - llFrand(0.4);
+        if (z < gLow) z = gLow;
+        dash(near(gP, 0.5, 1.4, z), 1.6 + llFrand(1.2), -0.6, 0.1);
+        if (llFrand(1.0) < 0.3) add(gP, gQ, 0.12 + llFrand(0.3));
+    }
+    dash(near(gP, 1.5, 3.5, gLow + llFrand(gHigh - gLow)), gFast * 0.7, -0.4, 0.2);
+    gSlope = 0.0; gEat = FALSE;
+    gEating = llGetTime() + gTime;
+    gNextDart = gEating + DART_MIN + llFrand(DART_MORE);
+    newRing();
 }
 
 leave()             // swim alone for a while
@@ -277,6 +324,17 @@ schoolTalk(key id, string m)
     list a = llParseString2List(m, ["|"], []);
     string what = llList2String(a, 0);
     if (gTank == NULL_KEY || llGetOwnerKey(id) != llGetOwner()) return;
+    if (what == "FOOD")
+    {
+        vector at = (vector)llList2String(a, 1);
+        if (!isInside(at, gCentre, gInner, gBottom, gTop + 0.5)) return;    // another pond
+        gFood = at; gEat = TRUE;
+        gLead = FALSE; gLeaderHeard = -100.0; gTrail = [];
+        leave();
+        swim();
+        return;
+    }
+    if (llGetTime() < gEating) return;
     if (llList2String(a, 1) != gSchool || llList2Key(a, 2) != gTank) return;
     float t = llGetTime();
     if (what == "PLACE")
@@ -369,7 +427,8 @@ swim()
     vector f = llRot2Fwd(gQ);
     gYaw = llAtan2(f.y, f.x);
     gPlan = []; gTime = 0.0;
-    if (gKind == JELLY) planPulses();
+    if (gEat) { planFeed(); planCircle(); }
+    else if (gKind == JELLY) planPulses();
     else
     {
         if (gKind == TURTLE)

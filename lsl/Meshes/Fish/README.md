@@ -71,6 +71,9 @@ gets the inside size, and swims slow circles with a dart across every 15-35 seco
 Koi also school: one leads for 45-105 seconds, others follow the way it went, each in its own place behind, drop out by
 themselves and then stay alone for 20-55 seconds (settings at the top of the script). Other kinds: add to `SCHOOLS`.
 
+**Feeding:** `KoiFood.lsl` goes in the water surface, with a tiny see-through prim named `Food` linked to it. Click the water:
+pellets fall there, and the fish of `SCHOOLS` rush in, snatch and whip away for 6-10 seconds (`EAT_MIN`, `EAT_MORE`), then scatter.
+
 ## In-world so far (2027-01-02)
 
 WonderVerse, sim Coastal Seashells, uploaded by Matthew, on his own avatar.
