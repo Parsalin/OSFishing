@@ -99,3 +99,7 @@ jumps in the loops and faces inside out. The swordfish's `_LOD2` is reported for
 outline points of mouth, eye and fins off the ruler, build. `HOW` in `prep.py` holds which pictures face left.
 `like` reuses another fish's shape with new colours. Fish without a picture have their own file
 (`mackerel.py`, `turtle.py`, `jellyfish.py`, ...). Ways of swimming are in `STYLE` in `moves.py`.
+
+**Rare colours:** `python morphs.py piebald <fish>... [--seed n]` makes a white-patched skin for any built fish, in
+`<fish>/morphs/`. Only the skin changes, so it fits every size. Another seed gives another pattern; a new kind of
+colour is one function in `MORPHS`. Tried on the swordfish and jellyfish; not used in the game yet.
