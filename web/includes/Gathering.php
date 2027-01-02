@@ -268,7 +268,7 @@ class Gathering
         $b = self::builder((int)$spot['player_id']);
         $round = self::openRound($pid, (int)$spot['id']);
         $left = self::roundsLeft($pid, $b);
-        $ready = self::isActive($spot) && $b['energy'] >= $kind['cost'];
+        $ready = self::isActive($spot) && (self::testing($pid) || $b['energy'] >= $kind['cost']);
 
         $s = db()->prepare('SELECT bt.id, bt.name, COALESCE(pb.quantity, 0) AS have FROM bait_types bt LEFT JOIN player_bait pb ON pb.bait_id = bt.id AND pb.player_id = :p WHERE bt.name = :n');
         $s->execute([':p' => $pid, ':n' => $kind['bait']]);
@@ -296,6 +296,7 @@ class Gathering
             $pdo->prepare('SELECT id FROM players WHERE id = :p FOR UPDATE')->execute([':p' => $pid]);
             if (self::openRound($pid, (int)$spot['id'])) return null;
             $b = self::builder($bid, true);
+            if (self::testing($pid)) $kind['cost'] = 0;
             if (!self::isActive($spot) || $b['energy'] < $kind['cost']) {
                 self::fail($pdo, 'There is nothing left here right now.', 409);
             }
@@ -972,8 +973,12 @@ class Gathering
             ->execute([':e' => round(max(0, $energy), 2), ':p' => $pid]);
     }
 
+    /** Testers, until it opens to everyone: no daily limit, and their rounds use no energy. */
+    private static function testing(int $pid): bool { return !self::live() && in_array($pid, self::TESTERS, true); }
+
     /** Rounds this player still has today at this builder's spots. Fuller energy = a bigger share. */
     private static function roundsLeft(int $pid, array $b): int {
+        if (self::testing($pid)) return 99;
         $share = 0;
         foreach (self::SHARES as [$from, $rounds]) if ($b['energy'] >= $b['max'] * $from) { $share = $rounds; break; }
         if ($b['round_limit'] !== null) $share = min($share, (int)$b['round_limit']);
