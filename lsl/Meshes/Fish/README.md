@@ -65,7 +65,10 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 ## Good to know
 
 - **An animesh is always drawn at the size it was built**, whatever size the prim is. Another held size
-  is another build: change `length` in the fish's file.
+  is another build: `python build.py swordfish --sizes 50-150/10` writes 50% to 150% of it in steps of 10%
+  into `<fish>/sizes/`, as `<fish>_050.dae` and so on (100% is the normal file). `SIZES.jpg` shows both fish
+  done so far, swordfish and jellyfish. Use the size's own `.anim` where there is one (flop; the jellyfish's
+  swim too), the normal one otherwise. Same skin and bumps for every size. Plaque versions just resize.
 - The object's own position is where the hand goes: lower jaw (bass), behind the head (eel), mouth
   (flounder), throat (shark), bill (marlin). Attached to a hand, that point sits in the palm.
 - The fish faces +X, up is +Z. `_flop` is for a fish lying on its **right** side (+Y up).
@@ -87,7 +90,7 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 `fishkit.py` = tools, one file per fish, `moves.py` = animations, `view.py` = renders (Blender 4.0).
 `check.py` reads the finished files on its own, bends the mesh with them and looks for holes in the rig,
 jumps in the loops and faces inside out. The swordfish's `_LOD2` is reported for
-0.5% faces inside out: seven slivers under the bill, too small to see.
+0.7% faces inside out: slivers under the bill and a fold in the top fin, from a distance only.
 
 **A new fish from a side-on picture** takes one entry in `paintings.py`: put the picture in `_ref`, run
 `prep.py <name> --grid <folder>` (cuts it out, head to the right, and draws a ruler over it), read the
