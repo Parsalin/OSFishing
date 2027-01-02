@@ -36,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2027.01.01.04";
+string  HUD_VERSION = "2027.01.01.05";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -1502,6 +1502,9 @@ checkInfoFade() {
 // step with the state.
 float   gBiteDeadline    = 0.0;
 float   gVictoryDeadline = 0.0;
+float   gHoldAt          = 0.0;    // since when we hold the keys with nothing happening
+float   READY_SEC        = 30.0;   // ready to cast, and no cast
+float   ANSWER_SEC       = 60.0;   // a fish landed, and no word from the server
 
 float untilDeadline(float deadline) {
     float left = deadline - llGetTime();
@@ -1519,6 +1522,7 @@ restoreTimer() {
     else if (gState == STATE_FIGHT)      rate = gFightTick;
     else if (gState == STATE_BITE && gBiteActive) rate = untilDeadline(gBiteDeadline);
     else if (gState == STATE_VICTORY)    rate = untilDeadline(gVictoryDeadline);
+    else if (gState == STATE_LANDING)    rate = 2.0;   // the answer may never come: letGo()
     else if (gInfoVisible)               rate = 2.0;   // just the notice fade
     else if (marketOpen() || gPrepTable != NULL_KEY) rate = (float)MARKET_RENEW;
     llSetTimerEvent(rate);
@@ -1685,6 +1689,25 @@ stopFishing() {
     restoreTimer();   // idle: only a notice fade (or pairing poll) remains
 }
 
+// ── Never keep someone's movement keys for nothing ──
+// From FISH on we hold them all, also between casts. Nobody casting for a while, or no
+// answer about a landed fish: put the rod away. TRUE = it did.
+integer letGo() {
+    float held = llGetTime() - gHoldAt;
+    if (held < 0.0) gHoldAt = llGetTime();      // the clock started again
+    if (gState == STATE_CHARGING && held > READY_SEC) {
+        stopFishing();
+        hudInfo("Rod away, so you can walk.\nPress FISH to cast again.");
+        return TRUE;
+    }
+    if (gState == STATE_LANDING && held > ANSWER_SEC) {
+        stopFishing();
+        hudInfo("No answer about that fish.\nLook in My catch, and try again.");
+        return TRUE;
+    }
+    return FALSE;
+}
+
 // ── Reset back to ready-to-cast state WITHOUT releasing controls/camera ──
 // Used after a catch, missed bite, line break, etc.
 // Player stays in the fishing session and can immediately cast again.
@@ -1716,6 +1739,7 @@ resetToReady() {
 
     // Go back to charging state — ready for next cast
     gState = STATE_CHARGING;
+    gHoldAt = llGetTime();
     gCastPower = 0.0;
     showPowerBar(0.0);
     hudInfo("Hold PAGE UP to cast again...");
@@ -1990,6 +2014,7 @@ default {
             );
             hudInfo("Hold PAGE UP / W / E to charge, release to cast...");
             gState = STATE_CHARGING;
+            gHoldAt = llGetTime();
             gCastPower = 0.0;
             panelForFishing();
             restoreTimer();
@@ -2036,6 +2061,7 @@ default {
 
         // ── CHARGING: hold charge key to charge, release to cast ──
         if (gState == STATE_CHARGING) {
+            if (change & chargeMask) gHoldAt = llGetTime();
             if ((change & chargeMask) && (held & chargeMask)) {
                 gCharging = TRUE;
                 safePlayAnim("fishing_charge");
@@ -2188,6 +2214,7 @@ default {
         loopTick();
         marketTick();
         prepTick();
+        if (letGo()) return;
 
         // Pairing poll
         if (gPairing) {
@@ -2477,6 +2504,7 @@ default {
                 // Landed!
                 if (gFightDistance <= 0) {
                     gState = STATE_LANDING;
+                    gHoldAt = llGetTime();
                     stopReeling();
                     hudInfo("Hauled it in! Confirming...");
                     safePlaySound("catch_success", 1.0);
@@ -2621,6 +2649,7 @@ default {
             // Check success: fish landed
             if (gFightDistance <= 0) {
                 gState = STATE_LANDING;
+                gHoldAt = llGetTime();
                 stopReeling();
                 hudInfo("Fish landed! Confirming catch...");
                 safePlaySound("catch_success", 1.0);

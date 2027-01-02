@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-hud-lets-go', 'date' => '2027-01-01', 'type' => 'fixed',
+         'text' => 'The HUD no longer holds on to your walking keys. If you press FISH and don\'t cast for 30 seconds, it puts the rod away by itself, and FISH brings it back. This needs the newest HUD.'],
         ['id' => '2027-01-01-beach', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Shells for the prep table have a gathering spot of their own. Watch a wave run out, brush the sand away where it left a trail, and decide from the edge whether it is a whole shell. You can keep a shell necklace to wear.'],
         ['id' => '2027-01-01-berry-bush', 'date' => '2027-01-01', 'type' => 'new',
