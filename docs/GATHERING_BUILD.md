@@ -386,3 +386,18 @@ count on the HUD, standing up puts the tool away.
 - In-world (2027-01-02): seat and grip were right as guessed; the sprig came out of the
   hair by 2 cm. Links: 2 Plants, 3 Item (mask 100 too), 4 Tool, 5 Find_Beeswax.
 - Scissors: the sharp edge of each blade is inside. Mirrored, they look swung past each other.
+
+## Berries, "Shake and Catch" (built 2027-01-02)
+
+- Seven bunches in a bush, a basket in the grass. Move over a bunch and it swings; drag the
+  basket; click a bunch to shake it (three shakes). Nothing is timed.
+- Two or three are ripe: redder, and they swing more. Both only lean. The leaf below and the
+  lean of the branch say where they land, give or take `STRAY`.
+- Rules: `web/includes/BerryShake.php`. View: `web/public/hud/berry.js`. Pictures: `berry_film.py`.
+  The page never gets `ripe` or `land` before a branch is shaken. The bird is only for show.
+- Measured: blind 0.1 a round, basket straight below 0.9, looking at everything 2.0.
+- `GatherSpot` knows it by `berry_idle`. Parts: `catch` (or `herbs`), `miss`, `green`.
+- One mesh is both the lent basket and the one to keep. Face 0 is the berries: a lent one
+  starts empty, and `FULL` shows them from the first catch on.
+- To keep: `berry_toss`. The berry is one particle, aimed by the tilt of the basket at 0.85 s.
+- Testers (`Gathering::TESTERS`) have no daily limit and use no energy until it opens.

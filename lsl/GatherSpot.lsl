@@ -59,6 +59,10 @@
 //   animations: herb_idle, herb_turn, herb_snip, nettle_ouch
 //   sounds:     herb_rustle, snips_cut, herb_sweet, nettle_sting, herb_find
 //   object:     OSFishing Snips (held), OSFishing Herb Sprig (to keep)
+//               berries (a crafting part)
+//   animations: berry_idle, berry_shake, berry_peek, berry_pick
+//   sounds:     berry_leaves, berry_patter, berry_grass, berry_find
+//   object:     OSFishing Basket (held), OSFishing Berry Basket (to keep, with berry_toss and berry_pop inside it)
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -81,7 +85,8 @@
 //                                         lift (or what was found): out with it;
 //                                         cut: the wire goes through, snag: a stone stopped it;
 //                                         puff: smoke, snap: wax comes off, sting: it did not;
-//                                         turn: a leaf is turned over, snip: one is cut, nettle: ouch
+//                                         turn: a leaf is turned over, snip: one is cut, nettle: ouch;
+//                                         catch: berries in the basket, miss: in the grass, green: only leaves
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -119,6 +124,7 @@ string  ANIM_TURN = "";      // leaves belong here: one is turned over, not cut
 string  SND_TURN = "";
 string  ANIM_HURT = "";      // and that was a nettle
 string  SND_HURT = "";
+string  SND_MISS = "";       // berries belong here: these fell in the grass
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -257,6 +263,20 @@ setKind() {
         DUST = <0.30, 0.46, 0.17>;
         DIP_SEC = 0.9;
         DIG_SEC = 1.8;
+        return;
+    }
+    if (llGetInventoryType("berry_idle") == INVENTORY_ANIMATION) {
+        KIND = "berry_bush";
+        STAND = <-0.64, 0.0, 0.09>;
+        TOOL = "OSFishing Basket";
+        KEEP = "OSFishing Berry Basket";
+        ANIM_IDLE = "berry_idle"; ANIM_ACT = "berry_shake"; ANIM_FIND = "berry_pick";
+        ANIM_BAIT = "berry_peek";
+        SND_ACT = "berry_leaves"; SND_BAIT = "berry_patter"; SND_FIND = "berry_find";
+        SND_MISS = "berry_grass";
+        DUST = <0.22, 0.40, 0.14>;
+        DIP_SEC = 0.55;
+        DIG_SEC = 1.25;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -406,6 +426,18 @@ puff() {
         PSYS_PART_MAX_AGE, 0.6, PSYS_SRC_ACCEL, <0.0, 0.0, -1.8>,
         PSYS_SRC_BURST_SPEED_MIN, 0.25, PSYS_SRC_BURST_SPEED_MAX, 0.7,
         PSYS_SRC_BURST_RATE, 0.05, PSYS_SRC_BURST_PART_COUNT, 3, PSYS_SRC_MAX_AGE, 0.35]);
+}
+
+// Ripe berries out of the bush, towards whoever shook it.
+berries() {
+    llLinkParticleSystem(digLink(), [
+        PSYS_PART_FLAGS, 0,
+        PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_EXPLODE, PSYS_SRC_BURST_RADIUS, 0.10,
+        PSYS_PART_START_COLOR, <0.68, 0.06, 0.07>, PSYS_PART_START_ALPHA, 1.0,
+        PSYS_PART_START_SCALE, <0.032, 0.032, 0.0>,
+        PSYS_PART_MAX_AGE, 0.5, PSYS_SRC_ACCEL, <-1.6, 0.0, -3.6> * llGetRot(),
+        PSYS_SRC_BURST_SPEED_MIN, 0.0, PSYS_SRC_BURST_SPEED_MAX, 0.15,
+        PSYS_SRC_BURST_RATE, 0.06, PSYS_SRC_BURST_PART_COUNT, 3, PSYS_SRC_MAX_AGE, 0.4]);
 }
 
 // A ring on the water where the net goes in.
@@ -652,6 +684,7 @@ dip() {
     else if (ANIM_STING != "") {
         if (gHoldCh) llRegionSay(gHoldCh, "PUFF");   // the smoke comes from what they hold
     }
+    else if (SND_MISS != "" && gPart != "green") berries();
     else puff();
 }
 
@@ -662,15 +695,17 @@ turnUp() {
     gEmpty = (r == "none");
     setTrap(FALSE);
     if (DIP_SEC == 0.0) puff();
+    else if (SND_MISS != "" && r != "none" && gHoldCh) llRegionSay(gHoldCh, "FULL");   // berries in their basket
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
         if (gPart != "roll" && ANIM_STING == "") anim(ANIM_BAIT, TRUE);     // these have begun already
         playSound(SND_BAIT, 0.6);
     }
+    else if (gPart == "miss") playSound(SND_MISS, 0.5);
     else if (r == "find") {
         anim(ANIM_FIND, TRUE);
-        if (ANIM_STING != "") playSound(SND_BAIT, 0.5);     // the wax came off as well
+        if (ANIM_STING != "" || SND_MISS != "") playSound(SND_BAIT, 0.5);     // the wax came off, the berries are in, as well
         playSound(SND_FIND, 0.55);
         hideFinds();
         string name = "Find_" + llToUpper(llGetSubString(gPart, 0, 0)) + llGetSubString(gPart, 1, -1);

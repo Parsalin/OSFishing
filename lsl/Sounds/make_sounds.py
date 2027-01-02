@@ -794,6 +794,47 @@ def herb_find(rng):
     return out
 
 
+def leafy(out, rng, n, a, b, lo, hi):
+    for _ in range(n): mix(out, shape(bandpass(noise(.08, rng), rng.uniform(1900, 6000), 1.3), hump(.025, .012, .020)), a + (b - a) * rng.random(), rng.uniform(lo, hi))
+
+def berry_leaves(rng):
+    """A branch shaken four times, and the leaves settle."""
+    out = silence(1.5)
+    for k in range(5): t = .03 + .14 * k; v = (1, .9, .95, .7, .45)[k]; mix(out, shape(bandpass(noise(.2, rng), lambda u: 2600 + 1600 * u, .8), hump(.07, .035, .04)), t, .55 * v); leafy(out, rng, 12, t, t + .13, .2 * v, .55 * v)
+    leafy(out, rng, 14, .75, 1.3, .05, .22)
+    return out
+
+def berry_patter(rng):
+    """Berries landing in a basket: small, round, woody taps, and a roll."""
+    out = silence(1.3)
+    for k in range(13):
+        t = .02 + .55 * rng.random() ** 1.3; f = rng.uniform(340, 620); v = rng.uniform(.45, 1)
+        mix(out, ring([(f, .6 * v, .028), (f * 2.3, .22 * v, .016), (f * 4.1, .10 * v, .008)], .2), t, .8); mix(out, shape(bandpass(noise(.05, rng), rng.uniform(1300, 2600), 1.6), decay(.007, .0006)), t, .55 * v)
+    for k in range(5): f = rng.uniform(420, 700); mix(out, ring([(f, .2, .015)], .1), .66 + .07 * k + .02 * rng.random(), .5 - .08 * k)
+    return out
+
+def berry_grass(rng):
+    """Berries in the grass: soft thumps, and a few that roll."""
+    out = silence(1.2)
+    for _ in range(11): t = .02 + .5 * rng.random() ** 1.2; mix(out, ring([(rng.uniform(120, 190), .5, .022)], .12), t, rng.uniform(.35, .8)); mix(out, shape(bandpass(noise(.07, rng), rng.uniform(1500, 3600), 1.1), hump(.016, .008, .016)), t, rng.uniform(.25, .6))
+    leafy(out, rng, 12, .5, .95, .05, .2)
+    return out
+
+def berry_find(rng):
+    """Leaves pushed aside, and three notes, the last one the highest."""
+    out = silence(1.8)
+    leafy(out, rng, 16, 0, .36, .2, .5)
+    for k, f in enumerate((440.0, 554.4, 740.0)): mix(out, ring([(f, .6, .30), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.1), .44 + .13 * k, .55)
+    return out
+
+def berry_pop(rng):
+    """Into the mouth: a small pop, and a juicy bite or two."""
+    out = silence(1.3)
+    for k, (t, f) in enumerate(((.02, 520), (.05, 760))): mix(out, ring([(f, .7, .022), (f * 1.9, .2, .012)], .15), t, .8)
+    for t, v in ((.36, 1), (.62, .7), (.88, .5)): mix(out, shape(bandpass(noise(.14, rng), lambda u: 900 + 2200 * u, 1.4), hump(.045, .02, .03)), t, .6 * v); mix(out, ring([(210, .4, .02)], .1), t + .03, .5 * v)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -868,6 +909,11 @@ SOUNDS = {
     "herb_sweet":      (herb_sweet,       .55, False),
     "nettle_sting":    (nettle_sting,     .50, False),
     "herb_find":       (herb_find,        .55, False),
+    "berry_leaves":    (berry_leaves,     .50, False),
+    "berry_patter":    (berry_patter,     .55, False),
+    "berry_grass":     (berry_grass,      .45, False),
+    "berry_find":      (berry_find,       .55, False),
+    "berry_pop":       (berry_pop,        .50, False),
     "clay_slap":       (clay_slap,        .55, False),
     "wire_snag":       (wire_snag,        .50, False),
     "clay_find":       (clay_find,        .55, False),

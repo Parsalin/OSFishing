@@ -14,6 +14,7 @@
 // goes up to the ear, a leech jar (jar_look and jar_clink inside) against the light,
 // and a clay fish (fish_show and fish_pat inside) out for everyone to see. A beeswax candle
 // (candle_blow, candle_strike, candle_puff inside) is lit, and the next touch blows it out.
+// A basket of berries (berry_toss and berry_pop inside) tosses one up, and its owner catches it in the mouth.
 // A sprig of herbs goes behind the ear the first time it is worn on the skull; move it as you like.
 //
 // On the channel given when it is rezzed:
@@ -22,6 +23,7 @@
 //        NO    they'd rather not          FIT|<move>|<turn>   their own way of holding it
 //                                         DRIP  it comes out of the water
 //                                         PUFF  blown across: a cloud of smoke
+//                                         FULL  berries in the basket: a lent one starts empty
 //                                         DARK, LIGHT   the lantern is covered, or not
 // ============================================================
 
@@ -63,6 +65,45 @@ integer isCandle() { return llSubStringIndex(llGetObjectName(), "Candle") != -1;
 integer isSmoke() { return llSubStringIndex(llGetObjectName(), "Smoke Bundle") != -1; }
 
 integer isSprig() { return llSubStringIndex(llGetObjectName(), "Sprig") != -1; }
+
+integer isBasket() { return llSubStringIndex(llGetObjectName(), "Basket") != -1; }
+
+// One berry out of a kept basket: up, and down into the mouth. Not in the hand, it falls back in.
+// The numbers go with berry_toss.anim: how the basket tips at 0.85 s, and where the mouth is then.
+berry(integer worn) {
+    float up = 1.7;
+    vector pull = <0.0, 0.0, -3.2>;
+    if (worn) {
+        up = 2.4;
+        pull = <0.37, 0.50, -3.2> * llGetRot();
+    }
+    llParticleSystem([
+        PSYS_PART_FLAGS, 0, PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE,
+        PSYS_SRC_ANGLE_BEGIN, 0.0, PSYS_SRC_ANGLE_END, 0.0,
+        PSYS_PART_START_COLOR, <0.68, 0.06, 0.07>, PSYS_PART_START_ALPHA, 1.0,
+        PSYS_PART_START_SCALE, <0.035, 0.035, 0.0>, PSYS_PART_MAX_AGE, 1.08, PSYS_SRC_ACCEL, pull,
+        PSYS_SRC_BURST_SPEED_MIN, up, PSYS_SRC_BURST_SPEED_MAX, up,
+        PSYS_SRC_BURST_RATE, 5.0, PSYS_SRC_BURST_PART_COUNT, 1, PSYS_SRC_MAX_AGE, 0.5]);
+}
+
+// Touched: the flick, then (timer) the berry, then the catch.
+toss() {
+    if (llGetTime() < gChewed) return;
+    gChewed = llGetTime() + 4.2;
+    gBites = 0;
+    float wait = 0.1;
+    if (inHand() && llGetInventoryType("berry_toss") == INVENTORY_ANIMATION) {
+        llStartAnimation("berry_toss");
+        gBites = 1;
+        wait = 0.85;
+    }
+    llSetTimerEvent(wait);
+}
+
+integer inHand() {
+    return llGetAttached() == ATTACH_RHAND && (llGetPermissions() & PERMISSION_TRIGGER_ANIMATION)
+        && llGetPermissionsKey() == llGetOwner();
+}
 
 // Smoke from the upper end of it, `high` above its middle: a thin curl, or a cloud for a moment.
 smoke(float high, integer cloud) {
@@ -196,6 +237,11 @@ useGrip() {
         HOLD_ROT = <0.0, 90.0, 0.0>;
         return;
     }
+    if (isBasket()) {                                         // by its handle, hanging straight down
+        HOLD_POS = <-0.006, -0.089, -0.092>;
+        HOLD_ROT = <-54.3, 3.3, 0.0>;
+        return;
+    }
     if (isShell()) {                                          // lying in the palm
         HOLD_POS = <0.075, -0.035, -0.010>;
         HOLD_ROT = <0.0, 0.0, 0.0>;
@@ -259,6 +305,9 @@ default {
             else llDie();
         }
         else if (msg == "DRIP") drip();
+        else if (msg == "FULL") {
+            if (isBasket()) llSetAlpha(1.0, 0);
+        }
         else if (msg == "PUFF") {
             smoke(0.13, TRUE);
             gCloud = 2;
@@ -300,6 +349,14 @@ default {
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
             }
+            if (isBasket()) {       // the same, from the fingers
+                if (!gWorn && llGetAttached() == ATTACH_RHAND) {
+                    gWorn = TRUE;
+                    llSetPos(<-0.012, -0.124, -0.043>);
+                    llSetLocalRot(llEuler2Rot(<-76.4, 7.1, 0.0> * DEG_TO_RAD));
+                }
+                llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);
+            }
             if (isSprig() && !gWorn && llGetAttached() == ATTACH_HEAD) {
                 gWorn = TRUE;
                 llSetPos(EAR_POS);
@@ -319,6 +376,7 @@ default {
         grip();
         llSetLinkAlpha(LINK_SET, 1.0, ALL_SIDES);
         light(TRUE);
+        if (isBasket()) llSetAlpha(0.0, 0);                   // its berries
         if (isSmoke()) smoke(0.13, FALSE);
         llRegionSay(gCh, "ON");
         llSetTimerEvent(1.0);
@@ -330,6 +388,7 @@ default {
         if (isLantern()) light(!gLit);
         else if (isCandle()) candle();
         else if (isCorn() || isBread()) munch();
+        else if (isBasket()) toss();
         else if (isShell() || isJar() || isFish()) liftIt();
     }
 
@@ -341,6 +400,18 @@ default {
             if (llGetInventoryType("candle_puff") == INVENTORY_SOUND) llTriggerSound("candle_puff", 0.5);
             smoke(0.045, FALSE);
             llSetTimerEvent(3.0);
+            return;
+        }
+        if (!gCh && isBasket()) {                             // out of the basket, and into the mouth
+            llSetTimerEvent(0.0);
+            if (gBites < 2) {
+                berry(gBites);
+                gBites += 2;
+                llSetTimerEvent(1.1);
+                return;
+            }
+            llParticleSystem([]);
+            if (gBites == 3 && llGetInventoryType("berry_pop") == INVENTORY_SOUND) llTriggerSound("berry_pop", 0.5);
             return;
         }
         if (!gCh) {                                           // a bite of the kept ear

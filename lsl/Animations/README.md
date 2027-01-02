@@ -120,6 +120,11 @@ animation that's missing.
 | `herb_turn` | GatherSpot (herbs) | 5 | no | The left hand turns a leaf over at 0.9 s and looks at it (over `herb_idle`) |
 | `herb_snip` | GatherSpot (herbs) | 5 | no | Snipped at 0.9 s, and up to the nose at 1.8 s (over `herb_idle`) |
 | `nettle_ouch` | GatherSpot (herbs) | 5 | no | Stung at 0.9 s, shaken, blown on at 2.4 s (over `herb_idle`) |
+| `berry_idle` | GatherSpot (berries) | 4 | yes | Kneeling at the bush, the basket held out by its handle in the right hand |
+| `berry_shake` | GatherSpot (berries) | 5 | no | The left hand shakes a branch from 0.5 s, the eyes follow what falls (over `berry_idle`) |
+| `berry_peek` | GatherSpot (berries) | 5 | no | Looks into the basket, takes one and eats it at 2 s (over `berry_idle`) |
+| `berry_pick` | GatherSpot (berries) | 5 | no | Something picked at 1 s, and up to the nose (over `berry_idle`) |
+| `berry_toss` | GatherTool (kept basket) | 5 | no | Right arm and head: a flick at 0.85 s, caught in the mouth at 2 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

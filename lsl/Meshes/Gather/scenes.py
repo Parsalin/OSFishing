@@ -803,13 +803,13 @@ def berry_canes(n=15, wide=.36, tall=.62, seed=3, thick=1, leaves=1, clusters=30
         P = spline([b-Vector((0, 0, .04)), b+out*far*.22+Vector((0, 0, top*.45)), b+out*far*.62+Vector((0, 0, top*.88)), b+out*far+Vector((0, 0, top*.92))], 20); P = [q+Vector((R_(-.004, .004), R_(-.004, .004), 0)) for q in P]
         stems.append(tube(P, [thick*(.0068*(1-j/24)) for j in range(20)], 5, bark)); dress(P, 0, .062, 1)
         for j in (6, 9, 11, 13, 15, 17):
-            s = P[j]; w = a+R_(-1.5, 1.5); d = Vector((math.cos(w), math.sin(w), R_(.05, .9))).normalized(); ln = R_(.09, .17)*(1.1-.02*j); Q = spline([s, s+d*ln*.5+Vector((0, 0, .012)), s+d*ln-Vector((0, 0, ln*.12))], 9); stems.append(tube(Q, [thick*.0030*(1-.6*q/8) for q in range(9)], 4, bark)); dress(Q, 0, .058, 1); ends.append(Q[-2])
+            s = P[j]; w = a+R_(-1.5, 1.5); d = Vector((math.cos(w), math.sin(w), R_(.05, .9))).normalized(); ln = R_(.09, .17)*(1.1-.02*j); Q = spline([s, s+d*ln*.5+Vector((0, 0, .012)), s+d*ln-Vector((0, 0, ln*.12))], 9); stems.append(tube(Q, [thick*.0030*(1-.6*q/8) for q in range(9)], 3, bark)); dress(Q, 0, .058, 1); ends.append(Q[-2])
     rnd.shuffle(ends); hung = []
     for e in ends:
         if len(hung) >= clusters: break
         if (front and (e-front).length > front.length) or e.z < .13 or any((e-h).length < .075 for h in hung): continue
         hung.append(e); m = rnd.randint(6, 9)
-        for q in range(m): t = q/(m-1); a = q*2.4; r = .0105*math.sin(.5+2.3*t); br.ball(e+Vector((r*math.cos(a), r*math.sin(a), -.016-.040*t)), .0078*(1-.28*t)*R_(.92, 1.06))
+        for q in range(m): t = q/(m-1); a = q*2.4; r = .0105*math.sin(.5+2.3*t); br.ball(e+Vector((r*math.cos(a), r*math.sin(a), -.016-.040*t)), .0078*(1-.28*t)*R_(.92, 1.06), 6, 3)
     return stems, lf.done('leaves'), br, hung
 
 def berry_basket():
@@ -843,9 +843,10 @@ def berry_bush():
     it = br.done('berries', red); it.data.transform(at); cut('bush_leaf', herb_leaf_tex(0, 2, (.80, .92, .80)))
     tool, _ = berry_basket(); x, y = -.36, -.35; bpy.context.view_layer.update()
     for o in tool: o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)-.002)) @ Matrix.Rotation(math.radians(35), 4, 'Z'))
+    clear = lambda P: [p for p in P if math.hypot(p[0]-x, p[1]-y) > .17]           # no grass through the basket
     fallen = [put(lump((.0078,)*3, .04, 1, red), a, b, sink=.001) for a, b in ((-.17, .16), (-.12, -.20), (-.20, -.05), (.05, .36), (-.06, .30))]      # nobody caught these
-    plants = [('bush_leaf', [lf]), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .45, .65), (1.2, 1.8), tris=300)), grass(ring(7, .52, .68), 'abc')]
-    return gr, {'Base': stones(5, .45, .65)+stems+fallen, 'Item': [it], 'Tool': tool}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.10, -.46, 60)}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .6}}
+    plants = [('bush_leaf', [lf]), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], clear(ring(6, .45, .65)), (1.2, 1.8), tris=300)), grass(clear(ring(7, .52, .68)), 'abc')]
+    return gr, {'Base': stones(5, .45, .65)+stems+fallen, 'Item': [it], 'Tool': tool}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.14, .40, 60)}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .6}}
 
 def beach_pile():
     gr = ground('damp_beach_sand', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.016*fbm(x, y, 4, 2), .85, tint=(1.12, 1.03, .88), size=1.3, relief=.01)
