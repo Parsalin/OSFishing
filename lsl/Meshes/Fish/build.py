@@ -1,0 +1,32 @@
+"""python build.py <fish>... [--ref folder] [--out folder]     see README.md"""
+import sys, importlib, time, subprocess
+from fishkit import *
+import moves
+HERE = os.path.dirname(os.path.abspath(__file__)); a = sys.argv[1:]
+def opt(k, d):
+    if k in a: i = a.index(k); v = a[i + 1]; del a[i:i + 2]; return v
+    return d
+REF = opt("--ref", os.path.join(HERE, "_ref")); OUT = opt("--out", HERE); SZ = int(opt("--size", 1024))
+LODS = [("", {}), ("_LOD2", dict(nx=24, nu=5, nl=5, nm=5, fin=(8, 3), eye=(9, 2))), ("_LOD1", dict(nx=13, nu=3, nl=3, nm=3, fin=(5, 2), eye=(6, 1))), ("_LOD0", dict(nx=7, nu=2, nl=2, nm=2, fin=(3, 2), eye=(4, 1)))]
+def groups(f, m):
+    r = []
+    for k in ("a_skin", "b_fins"):
+        if any(p["mat"] == k for p in m.parts): g = m.merged(k); g["P"] = f.metres(g["P"]); r.append((k, g))
+    return r
+JAW = {"largemouth_bass": 20, "american_eel": 16, "summer_flounder": 18, "scalloped_hammerhead": 9, "blue_marlin": 12}      # degrees the jaw opens
+if __name__ == "__main__":
+    for n in a:
+        t = time.time(); f = importlib.import_module(n).make(REF); N = f.name; d = os.path.join(OUT, N); os.makedirs(d, exist_ok=True); f.textures(d, SZ); tris = []; st, jaw = moves.STYLE[N], JAW[N]
+        for tag, kw in LODS:
+            m = f.build(**({**kw, **getattr(f, "detail", {})} if not tag else kw)); G = groups(f, m); J = f.rig(); tris.append(sum(len(g["F"]) for _, g in G))
+            assert all(sum(g["W"][:, i].sum() for _, g in G) > .2 for i in range(len(BONES))), "a bone moves nothing: the viewer may drop its place"
+            write_dae(os.path.join(d, f"{N}{tag}.dae"), N, G, N + "_skin.png", J)
+            Mx = matrices(J, moves.mount(st, jaw)); H = []      # the same fish set hard in a curve, mouth open, for a plaque
+            for k, g in G: p, q = skin_points(g["P"], g["W"], Mx, g["N"]); H.append((k, dict(g, P=p, N=q)))
+            write_dae(os.path.join(d, f"{N}_mount{tag}.dae"), N + "_mount", H, N + "_skin.png")
+            if not tag:
+                g = {k: np.concatenate([x[k] for _, x in G]) for k in ("P", "N", "UV", "W")}; g["F"] = np.concatenate([G[0][1]["F"], G[1][1]["F"] + len(G[0][1]["P"])])
+                fr = dict(swim=moves.swim(st, jaw), held=moves.held(st, jaw), flop=moves.flop(st, jaw, J, g["P"], g["W"])); sp = {k: round(moves.peak_speed(v)) for k, v in fr.items()}
+                for k, v in fr.items(): write_anim(os.path.join(d, f"{N}_{k}.anim"), v)
+                np.savez(os.path.join(d, "_mesh.npz"), **g, J=np.array([J[b] for b in BONES]), Pmount=np.concatenate([h["P"] for _, h in H]), Nmount=np.concatenate([h["N"] for _, h in H]))
+        print(f"{N}: triangles {tris}, fastest joint deg/s {sp}, {time.time()-t:.1f}s", flush=True)
