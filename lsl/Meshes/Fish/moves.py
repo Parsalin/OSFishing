@@ -10,6 +10,16 @@ STYLE = {
     "scalloped_hammerhead": dict(beat=1.7, head=5, amp=(3.5, 5, 7, 9, 12, 14), lag=.62, fin=4, bend=(9, 11, 12, 12, 11, 9), sway=1.4, wriggle=8),
     "blue_marlin":          dict(beat=.85, head=1.2, amp=(1, 2, 3.5, 6.5, 11, 17), lag=.50, fin=4, bend=(7, 9, 11, 12, 11, 10), sway=1.1, wriggle=7),
 }
+# calm cruising for the rest, by build
+STYLE.update({
+    "trout":  dict(beat=1.7, head=2, amp=(2, 3.5, 5, 7, 9.5, 13), lag=.60, fin=10, bend=(10, 13, 14, 13, 10, 8), sway=1.6, wriggle=10),
+    "deep":   dict(beat=1.5, head=1.8, amp=(1.5, 2.5, 4, 6, 9, 14), lag=.50, fin=20, bend=(7, 9, 11, 11, 10, 9), sway=1.5, wriggle=10),
+    "cat":    dict(beat=2.0, head=3.5, amp=(4, 6, 8, 10, 12, 13), lag=.72, fin=10, bend=(12, 15, 16, 15, 12, 9), sway=2.2, wriggle=12),
+    "pike":   dict(beat=2.0, head=2, amp=(2, 3.5, 5.5, 8, 10, 12), lag=.66, fin=8, bend=(11, 14, 16, 15, 12, 9), sway=1.6, wriggle=11),
+    "sturgeon": dict(beat=2.4, head=3.5, amp=(4, 6, 8, 10, 12, 13), lag=.72, fin=5, bend=(10, 13, 14, 14, 12, 10), sway=1.8, wriggle=9),
+    "tuna_small": dict(beat=1.2, head=1.3, amp=(1, 2, 3.5, 6, 9, 14), lag=.5, fin=5, bend=(9, 11, 13, 13, 11, 9), sway=1.5, wriggle=11),
+    "tuna":   dict(beat=1.3, head=.9, amp=(.6, 1.2, 2.2, 4.5, 8, 15), lag=.46, fin=3, bend=(6, 7, 9, 11, 12, 12), sway=1, wriggle=7),
+})
 STEP = .05
 
 
@@ -57,5 +67,5 @@ def mount(s, jaw): return rots(5, [-9, -7, -2, 6, 12, 16], jaw * 1.25, 10)
 def peak_speed(fr):
     m = 0
     for (t0, a, _), (t1, b, _) in zip(fr, fr[1:]):
-        for n in BONES: d = abs(sum(x * y for x, y in zip(a[n], b[n]))); m = max(m, math.degrees(2 * math.acos(min(1, d))) / (t1 - t0))
+        for n in a: d = abs(sum(x * y for x, y in zip(a[n], b[n]))); m = max(m, math.degrees(2 * math.acos(min(1, d))) / (t1 - t0))
     return m

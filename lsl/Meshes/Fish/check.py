@@ -5,7 +5,8 @@ import sys, os, struct, math, re, xml.etree.ElementTree as ET
 import numpy as np
 C = "{http://www.collada.org/2005/11/COLLADASchema}"
 # every parent/child here must be true of the real skeleton (avatar_skeleton.xml)
-REAL = {"mPelvis": None, "mTail1": "mPelvis", "mTail2": "mTail1", "mTail3": "mTail2", "mTail4": "mTail3", "mTail5": "mTail4", "mTail6": "mTail5", "mGroin": "mPelvis", "mHipLeft": "mPelvis", "mHipRight": "mPelvis"}
+REAL = {"mPelvis": None, "mTail1": "mPelvis", "mTail2": "mTail1", "mTail3": "mTail2", "mTail4": "mTail3", "mTail5": "mTail4", "mTail6": "mTail5", "mGroin": "mPelvis", "mHipLeft": "mPelvis", "mHipRight": "mPelvis", "mHindLimbsRoot": "mPelvis", "mSpine1": "mPelvis", "mSpine2": "mSpine1", "mTorso": "mSpine2", "mSpine3": "mTorso"}
+for s in ("Left", "Right"): REAL.update({"mKnee" + s: "mHip" + s, "mAnkle" + s: "mKnee" + s, "mFoot" + s: "mAnkle" + s, "mToe" + s: "mFoot" + s, "mHindLimb1" + s: "mHindLimbsRoot", "mHindLimb2" + s: "mHindLimb1" + s, "mHindLimb3" + s: "mHindLimb2" + s, "mHindLimb4" + s: "mHindLimb3" + s})
 
 
 def dae(path):
@@ -24,7 +25,7 @@ def dae(path):
             if n.get("type") == "JOINT": local[n.get("name")] = np.array(n.find(C + "matrix").text.split(), float).reshape(4, 4); par[n.get("name")] = p; p = n.get("name")
             for c in n.findall(C + "node"): walk(c, p)
         for n in next(r.iter(C + "visual_scene")).findall(C + "node"): walk(n, None)
-        assert par == REAL, "bones not parented like the real skeleton"
+        assert all(REAL[c] == p for c, p in par.items()) and set(par) == set(src["#sj"]), "bones not parented like the real skeleton"
         d.update(W=W, joints=src["#sj"], inv=src["#sb"].reshape(-1, 4, 4), local=local, par=par)
     return d
 
@@ -66,7 +67,7 @@ if __name__ == "__main__":
         n = os.path.basename(os.path.normpath(D)); msg = []
         for tag in ("", "_LOD2", "_LOD1", "_LOD0"):
             for kind in ("", "_mount"):
-                d = dae(os.path.join(D, n + kind + tag + ".dae")); q = d["P"][d["F"]]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+                f0 = os.path.join(D, n + kind + tag + ".dae"); d = dae(f0); q = d["P"][d["F"]]; ar = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
                 fn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); facing = (np.einsum("ni,ni->n", fn, d["N"][d["F"]].mean(1)) < 0).mean()
                 for ok, why in ((np.isfinite(d["P"]).all(), "bad numbers"), (d["UV"].min() >= 0 and d["UV"].max() <= 1, "picture runs off the edge"), (facing < (.005 if tag in ("", "_LOD2") else .04), f"{facing:.1%} faces inside out"), (d["faces"] == ["a_skin", "b_fins"], "faces differ between detail levels"), (len(d["P"]) < 21000, "too many points"), ((ar > 0).all(), "empty triangles")):
                     if not ok: msg.append(f"{kind}{tag}: {why}")
@@ -82,7 +83,8 @@ if __name__ == "__main__":
             move = np.ptp(np.array([p for p, _ in fr]), axis=0).max(); info.append(f"{a} {dur:.1f}s moves {move*100:.0f} cm, stretch x{st:.2f}")
             if seam > .004 * L: msg.append(f"{a}: loop jumps {seam:.3f} m")
             if loop != 1: msg.append(a + ": not a loop")
-            if a == "flop" and min(p[:, 1].min() for p, _ in fr) < rig["P"][:, 1].min() - .006: msg.append("flop goes into the ground")
+            gz = 2 if n in ("snapping_turtle", "spectral_jellyfish") else 1      # what is down: the right side, or the belly
+            if a == "flop" and min(p[:, gz].min() for p, _ in fr) < rig["P"][:, gz].min() - .006: msg.append("flop goes into the ground")
             if film: np.savez(os.path.join(D, f"_film_{a}.npz"), F=rig["F"], UV=rig["UV"], N=rig["N"], **{f"P{i}": p for i, (p, _) in enumerate(fr)}, **{f"N{i}": q for i, (_, q) in enumerate(fr)})
         bad += bool(msg); print(("BAD  " if msg else "ok   ") + n, f"{L:.2f} m |", "; ".join(info), *["\n       " + m for m in msg], flush=True)
     sys.exit(bad)

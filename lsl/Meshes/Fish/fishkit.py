@@ -18,6 +18,10 @@ BONES = ["mPelvis", "mTail1", "mTail2", "mTail3", "mTail4", "mTail5", "mTail6", 
 PARENT = {"mTail1": "mPelvis", "mTail2": "mTail1", "mTail3": "mTail2", "mTail4": "mTail3", "mTail5": "mTail4",
           "mTail6": "mTail5", "mGroin": "mPelvis", "mHipLeft": "mPelvis", "mHipRight": "mPelvis"}
 B = {n: i for i, n in enumerate(BONES)}
+# more of the real skeleton, for the turtle and the jellyfish
+for _a, _b in (("mKnee", "mHip"), ("mAnkle", "mKnee"), ("mFoot", "mAnkle"), ("mToe", "mFoot"), ("mHindLimb2", "mHindLimb1"), ("mHindLimb3", "mHindLimb2"), ("mHindLimb4", "mHindLimb3")):
+    for _s in ("Left", "Right"): PARENT[_a + _s] = _b + _s
+PARENT.update({"mHindLimbsRoot": "mPelvis", "mHindLimb1Left": "mHindLimbsRoot", "mHindLimb1Right": "mHindLimbsRoot", "mSpine1": "mPelvis", "mSpine2": "mSpine1", "mTorso": "mSpine2", "mSpine3": "mTorso"})
 
 
 def curve(pts):
@@ -143,7 +147,8 @@ class Fish:
 
     def jaw(s, W, x, amount):
         """Moves `amount` (0..1) of the weight to the jaw."""
-        W = W * (1 - amount[:, None]); W[:, B["mGroin"]] += amount; return W
+        W = W * (1 - amount[:, None]); W[:, s.jaw_bone] += amount; return W
+    jaw_bone = B["mGroin"]
 
     def throat(s, W, x, v):
         a, c, d = s.throat_at; k = .75 * sstep(a, c, x) * (1 - sstep(c + .6 * (d - c), d, x)) * sstep(.7, .92, v); return s.jaw(W, x, k)
@@ -183,7 +188,7 @@ class Fish:
                     put(*q, jaw=None if up else vmth)
         if mo: s.mouth_inside(m, nm, vm)
         # close the tail end
-        s._low = nx < 30
+        s._low = nx < 30; s._far = nx < 20
         for f in [f for f in s.fins if not f.get("ghost")]: 
             r = f.get("res") or fin; k = min(1, nx / 44) if s._low else 1
             s.fin(m, f, max(3, round(r[0] * k)), max(2 + (f.get("round") is not None and nx > 10), round(r[1] * k)))
@@ -195,7 +200,7 @@ class Fish:
 
     def stations(s, nx):
         b = s.body; end = b.xc if b.mouth else b.x1
-        t = np.linspace(0, 1, nx); x = b.x0 + (end - b.x0) * t
+        t = np.linspace(0, 1, max(nx, getattr(s, "min_nx", 0))); x = b.x0 + (end - b.x0) * t
         if not b.mouth:    # crowd towards a round nose
             x = b.x0 + (end - b.x0) * (1 - (1 - t) ** 1.25 * 1.0); x[0] = b.x0
         return x
@@ -289,11 +294,11 @@ class Fish:
 
     # ---- skin
     def paint(s):
-        N = s.TEX; col = np.full((N, N, 3), .5); al = np.ones((N, N)); hgt = np.zeros((N, N)); b = s.body
+        N = s.TEX; col = np.full((N, N, 3), .5); al = np.ones((N, N)); hgt = np.zeros((N, N)); b = s.body; done = np.zeros((N, N), bool)
         for isl in range(2 if s.two_sided else 1):
             r0, r1 = int(isl * s.body_v * N), int((isl + 1) * s.body_v * N)
             V, U = np.mgrid[0:r1 - r0, 0:N]; V = (V + .5) / (r1 - r0); X = b.x0 + (b.x1 - b.x0) * (((U + .5) / N - .004) / .992)
-            c, h = s.skin(s, X, V, b.z(X, V), isl); col[r0:r1] = c; hgt[r0:r1] = h
+            c, h = s.skin(s, X, V, b.z(X, V), isl); col[r0:r1] = c; hgt[r0:r1] = h; done[r0:r1] = True
         for f in s.fins:
             if f.get("share"): continue
             cx, cy, cw, ch = s.cells[f["name"]]; n, k = int(ch * N), int(cw * N); r, q = int(cy * N), int(cx * N)
@@ -301,10 +306,11 @@ class Fish:
             G = s.fin_grid(f, 65, 65); P = np.stack([ndi.map_coordinates(G[..., i], [S * 64, T * 64], order=1) for i in (0, 1)], -1)
             for face in ((0, 1) if f.get("two_faced") else (0,)):
                 q = int(s.cells[f["name"] + ("_b" if face else "")][0] * N); f["face"] = face
-                c, a, h = s.finskin(s, f, S, T, P); col[r:r + n, q:q + k] = c; al[r:r + n, q:q + k] = a; hgt[r:r + n, q:q + k] = h
+                c, a, h = s.finskin(s, f, S, T, P); col[r:r + n, q:q + k] = c; al[r:r + n, q:q + k] = a; hgt[r:r + n, q:q + k] = h; done[r:r + n, q:q + k] = True
         for nm, fn in (("eye", s.eyeskin), ("mouth", s.mouthskin)):
             cx, cy, cw, ch = s.cells[nm]; r, q = int(cy * N), int(cx * N); n = N - r if nm == "eye" else int(ch * N); k = int(cw * N)
-            yy, xx = np.mgrid[0:n, 0:k]; g = fn((xx + .5) / k, (yy + .5) / n); col[r:r + n, q:q + k] = g[:, :k][:n]
+            yy, xx = np.mgrid[0:n, 0:k]; g = fn((xx + .5) / k, (yy + .5) / n); col[r:r + n, q:q + k] = g[:, :k][:n]; done[r:r + n, q:q + k] = True
+        i = ndi.distance_transform_edt(~done, return_distances=False, return_indices=True); col, al, hgt = col[i[0], i[1]], al[i[0], i[1]], hgt[i[0], i[1]]      # nothing foreign next to a fin, or a hairline shows at its rim
         return np.clip(col, 0, 1), np.clip(al, 0, 1), hgt
 
     def eyeskin(s, x, y):
@@ -359,6 +365,21 @@ class Fish:
     def metres(s, P): return (P - np.array([s.grip[0], 0, s.grip[1]])) * s.scale
 
 
+def skin_hull(C, R, sides, start=0.0):
+    """A tube through points C. R: a radius, or (across, up) radii, per point. Returns points, faces out, (s, t)."""
+    C = np.asarray(C, float); n = len(C); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); R = np.asarray(R, float); R = np.stack([R, R], -1) if R.ndim == 1 else R
+    A = np.zeros_like(T); v = np.cross([0, 0, 1.0], T[0]); v = v if np.linalg.norm(v) > .05 else np.cross([1.0, 0, 0], T[0])
+    for i in range(n): v = v - T[i] * (v @ T[i]); v = v / np.linalg.norm(v); A[i] = v      # carried along, so the tube never twists
+    D = np.cross(T, A); q = start + 2 * np.pi * np.arange(sides + 1) / sides
+    P = C[:, None] + (R[:, :1] * np.cos(q))[..., None] * A[:, None] + (R[:, 1:] * np.sin(q))[..., None] * D[:, None]; P = P.reshape(-1, 3); F = np.array(grid_faces(n, sides + 1)); t = P[F]
+    if np.einsum("ij,ij->", np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), t.mean(1) - np.repeat(C, sides + 1, 0)[F[:, 0]]) < 0: F = F[:, ::-1]
+    S = np.stack([np.repeat(np.linspace(0, 1, n), sides + 1), np.tile(np.linspace(0, 1, sides + 1), n)], -1); return P, F, S
+
+
+def turn(axis, deg):
+    a = np.asarray(axis, float); a /= np.linalg.norm(a); h = math.radians(deg) / 2; return (math.cos(h), *(a * math.sin(h)))
+
+
 # ------------------------------------------------------------------ posing
 def qmat(q):
     w, x, y, z = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
@@ -373,12 +394,12 @@ def quat(yaw=0, pitch=0, roll=0):
 
 def matrices(J, rots, pos=(0, 0, 0)):
     """World matrix per bone times the inverse of its rest matrix."""
-    M = {}; out = np.zeros((len(BONES), 4, 4))
-    for n in BONES:
+    M = {}; names = list(J); out = np.zeros((len(names), 4, 4))
+    for i, n in enumerate(names):
         L = np.eye(4); L[:3, :3] = qmat(rots.get(n, (1, 0, 0, 0))); p = PARENT.get(n)
         L[:3, 3] = J[n] - J[p] if p else np.asarray(pos)
         M[n] = M[p] @ L if p else L
-        I = np.eye(4); I[:3, 3] = -J[n]; out[B[n]] = M[n] @ I
+        I = np.eye(4); I[:3, 3] = -J[n]; out[i] = M[n] @ I
     return out
 
 
@@ -402,20 +423,21 @@ def write_dae(path, name, groups, tex, J=None):
     bind = f"<bind_material><technique_common>{bind}</technique_common></bind_material>"
     if J:
         inv = []
-        for n in BONES: I = np.eye(4); I[:3, 3] = -J[n]; inv.append(I)
+        names = list(J)
+        for n in names: I = np.eye(4); I[:3, 3] = -J[n]; inv.append(I)
         vc, v, ws = [], [], []
         for row in W:
             i = np.argsort(-row)[:4]; i = i[row[i] > 1e-3]; k = row[i] / row[i].sum(); vc.append(len(i))
             for a, c in zip(i, k): v += [a, len(ws)]; ws.append(c)
         ctl = f'''<library_controllers><controller id="rig-skin" name="rig"><skin source="#{name}-mesh"><bind_shape_matrix>1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</bind_shape_matrix>
-<source id="sj"><Name_array id="sja" count="{len(BONES)}">{" ".join(BONES)}</Name_array><technique_common><accessor source="#sja" count="{len(BONES)}" stride="1"><param name="JOINT" type="name"/></accessor></technique_common></source>
-<source id="sb"><float_array id="sba" count="{16*len(BONES)}">{f(inv)}</float_array><technique_common><accessor source="#sba" count="{len(BONES)}" stride="16"><param name="TRANSFORM" type="float4x4"/></accessor></technique_common></source>
+<source id="sj"><Name_array id="sja" count="{len(names)}">{" ".join(names)}</Name_array><technique_common><accessor source="#sja" count="{len(names)}" stride="1"><param name="JOINT" type="name"/></accessor></technique_common></source>
+<source id="sb"><float_array id="sba" count="{16*len(names)}">{f(inv)}</float_array><technique_common><accessor source="#sba" count="{len(names)}" stride="16"><param name="TRANSFORM" type="float4x4"/></accessor></technique_common></source>
 <source id="sw"><float_array id="swa" count="{len(ws)}">{f(ws)}</float_array><technique_common><accessor source="#swa" count="{len(ws)}" stride="1"><param name="WEIGHT" type="float"/></accessor></technique_common></source>
 <joints><input semantic="JOINT" source="#sj"/><input semantic="INV_BIND_MATRIX" source="#sb"/></joints>
 <vertex_weights count="{len(W)}"><input semantic="JOINT" source="#sj" offset="0"/><input semantic="WEIGHT" source="#sw" offset="1"/><vcount>{" ".join(map(str, vc))}</vcount><v>{" ".join(map(str, v))}</v></vertex_weights></skin></controller></library_controllers>'''
         def node(n):
             M = np.eye(4); M[:3, 3] = J[n] - (J[PARENT[n]] if n in PARENT else 0)
-            return f'<node id="{n}" name="{n}" sid="{n}" type="JOINT"><matrix sid="transform">{f(M)}</matrix>' + "".join(node(c) for c in BONES if PARENT.get(c) == n) + "</node>\n"
+            return f'<node id="{n}" name="{n}" sid="{n}" type="JOINT"><matrix sid="transform">{f(M)}</matrix>' + "".join(node(c) for c in names if PARENT.get(c) == n) + "</node>\n"
         joints = f'<node id="Armature" name="Armature" type="NODE"><matrix sid="transform">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>{node("mPelvis")}</node>'
         inst = f'<instance_controller url="#rig-skin"><skeleton>#mPelvis</skeleton>{bind}</instance_controller>'
     else: inst = f'<instance_geometry url="#{name}-mesh">{bind}</instance_geometry>'
@@ -430,12 +452,12 @@ def write_dae(path, name, groups, tex, J=None):
 
 def write_anim(path, frames, loop=True, prio=4, ease=(.3, .3)):
     """frames: [(time, {bone: quat}, pelvis offset m)], evenly spaced; the last equals the first in a loop."""
-    u = lambda v, a, b: int(round((max(a, min(b, v)) - a) / (b - a) * 65535)); dur = frames[-1][0]; js = b""
-    for n in BONES:
+    u = lambda v, a, b: int(round((max(a, min(b, v)) - a) / (b - a) * 65535)); dur = frames[-1][0]; js = b""; names = list(frames[0][1])
+    for n in names:
         rk = b""
         for t, r, _ in frames:
             w, x, y, z = r.get(n, (1, 0, 0, 0)); g = -1 if w < 0 else 1
             rk += struct.pack("<4H", u(t, 0, dur), *(u(c * g, -1, 1) for c in (x, y, z)))
         pk = b"".join(struct.pack("<4H", u(t, 0, dur), *(u(c, -5, 5) for c in p)) for t, _, p in frames) if n == "mPelvis" and any(np.abs(p).max() > 1e-4 for _, _, p in frames) else b""
         js += n.encode() + b"\0" + struct.pack("<ii", prio, len(rk) // 8) + rk + struct.pack("<i", len(pk) // 8) + pk
-    open(path, "wb").write(struct.pack("<HHif", 1, 0, prio, dur) + b"\0" + struct.pack("<ffiffII", 0, dur, int(loop), *ease, 0, len(BONES)) + js + struct.pack("<i", 0))
+    open(path, "wb").write(struct.pack("<HHif", 1, 0, prio, dur) + b"\0" + struct.pack("<ffiffII", 0, dur, int(loop), *ease, 0, len(names)) + js + struct.pack("<i", 0))

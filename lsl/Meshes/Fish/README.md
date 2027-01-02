@@ -1,15 +1,49 @@
 # Fish
 
-Five rigged fish (animesh), for holding up a catch and for trophy plaques. `SHEET.jpg` shows them.
+All 35 species, rigged (animesh), for holding up a catch and for trophy plaques. `SHEET.jpg` shows them.
 Built by script; the built files stay on Matthew's PC, not in git.
 
-| Fish | Length | Triangles (near to far) | Skin |
-|---|---|---|---|
-| largemouth_bass | 0.56 m | 5494 / 1568 / 534 / 258 | US Fish & Wildlife painting, public domain |
-| american_eel | 0.90 m | 5862 / 1428 / 526 / 238 | US Fish & Wildlife photo, public domain |
-| summer_flounder | 0.52 m | 4094 / 1456 / 538 / 254 | generated |
-| scalloped_hammerhead | 1.50 m | 5316 / 1286 / 540 / 272 | generated |
-| blue_marlin | 1.89 m | 5814 / 1680 / 690 / 310 | generated |
+| Folder | Length | Skin |
+|---|---|---|
+| sunfish | 0.24 m | its own painting |
+| bluegill | 0.23 m | redear sunfish painting, recoloured |
+| bullhead_catfish | 0.32 m | its own |
+| koi | 0.51 m | carp painting, recoloured |
+| golden_koi | 0.63 m | carp painting, recoloured |
+| carp | 0.67 m | its own |
+| creek_chub | 0.24 m | its own |
+| rainbow_trout | 0.48 m | salmon painting, recoloured |
+| brown_trout | 0.50 m | salmon painting, recoloured |
+| lake_trout | 0.72 m | salmon painting, recoloured |
+| salmon | 0.84 m | its own |
+| smallmouth_bass | 0.44 m | its own |
+| largemouth_bass | 0.56 m | its own |
+| lake_lm_bass | 0.68 m | the largemouth, heavier and darker |
+| walleye | 0.56 m | its own, less red |
+| perch | 0.29 m | its own |
+| crappie | 0.33 m | its own |
+| river_sturgeon | 1.36 m | its own |
+| channel_catfish | 0.61 m | its own |
+| ghost_catfish | 0.55 m | channel catfish, recoloured |
+| northern_pike | 0.86 m | its own |
+| muskie | 1.03 m | its own |
+| albino_muskie | 0.99 m | muskie, recoloured |
+| american_eel | 0.90 m | its own photo |
+| snapping_turtle | 0.78 m | generated |
+| sea_bass | 0.44 m | its own |
+| red_snapper | 0.58 m | sea bass painting, recoloured, other tail |
+| yellowfin_tuna | 1.16 m | its own photo (NOAA, public domain) |
+| barracuda | 0.99 m | its own |
+| swordfish | 1.76 m | its own |
+| mackerel | 0.42 m | generated |
+| summer_flounder | 0.52 m | generated |
+| scalloped_hammerhead | 1.50 m | generated |
+| blue_marlin | 1.89 m | generated |
+| spectral_jellyfish | 0.67 m | generated |
+
+Paintings are by Duane Raver or Timothy Knepp for the US Fish & Wildlife Service, public domain, from
+Wikimedia Commons (`fetch_ref.py` has the file names). Triangles: 4,000-5,900 close up (turtle 9,400),
+about 1,400 / 530 / 260 further away.
 
 In each folder: `<fish>.dae` (rigged), `<fish>_mount.dae` (no bones, set in a curve with its mouth
 open, for a plaque), `_LOD2/1/0` of both, `_skin.png`, `_bumps.png` (normal map), `_swim` / `_flop` /
@@ -22,7 +56,8 @@ open, for a plaque), `_LOD2/1/0` of both, `_skin.png`, `_bumps.png` (normal map)
 2. Upload options: tick **Include textures**, **Include skin weight** and **Include joint positions**.
    Without joint positions the fish is pulled out of shape.
 3. Rez it. Edit > Features > **Animated Mesh**. Texture tab: face 1 (fins) alpha mode **masking**,
-   cutoff about 115; add `_bumps.png` as the normal map on both faces, and some shine.
+   cutoff about 115 (the **jellyfish**: both faces **blending**, and a little glow). Add `_bumps.png`
+   as the normal map on both faces, and some shine.
 4. Upload the three `.anim` files, drop them and `FishMoves.lsl` in the fish.
 
 The `_mount` needs only Include textures. It can be resized like any prim, so a plaque can scale it by weight.
@@ -35,7 +70,9 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
   (flounder), throat (shark), bill (marlin). Attached to a hand, that point sits in the palm.
 - The fish faces +X, up is +Z. `_flop` is for a fish lying on its **right** side (+Y up).
   The flounder is modelled upright like the rest; its eyes are on the left side, so right side down.
-- Bones: `mPelvis` head, `mTail1`-`mTail6` body and tail, `mGroin` lower jaw, `mHipLeft/Right`
+- The **turtle** and the **jellyfish** flop belly down (up is +Z). Both have more bones: legs and neck,
+  or rim and tentacles.
+- Bones of the fish: `mPelvis` head, `mTail1`-`mTail6` body and tail, `mGroin` lower jaw, `mHipLeft/Right`
   pectoral fins. All hang directly off mPelvis, so no bone is left without weights.
   The shark's mouth is painted; its jaw bone moves the throat.
 
@@ -43,10 +80,17 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 
     python -m venv v ; v/Scripts/pip install numpy scipy pillow
     python fetch_ref.py
-    python build.py bass eel flounder hammerhead marlin
-    python check.py largemouth_bass american_eel ...
+    python prep.py sunfish bluegill bullhead carp chub smallmouth walleye salmon sturgeon perch crappie channelcat pike muskie seabass barracuda swordfish tuna
+    python build.py <folder name>...
+    python check.py <folder name>...
 
 `fishkit.py` = tools, one file per fish, `moves.py` = animations, `view.py` = renders (Blender 4.0).
 `check.py` reads the finished files on its own, bends the mesh with them and looks for holes in the rig,
-jumps in the loops and faces inside out. A new fish: copy the nearest one, measure its outline from a
-side-on picture, add it to `STYLE` in `moves.py` and `JAW` in `build.py`.
+jumps in the loops and faces inside out. The swordfish's `_LOD2` is reported for
+0.5% faces inside out: seven slivers under the bill, too small to see.
+
+**A new fish from a side-on picture** takes one entry in `paintings.py`: put the picture in `_ref`, run
+`prep.py <name> --grid <folder>` (cuts it out, head to the right, and draws a ruler over it), read the
+outline points of mouth, eye and fins off the ruler, build. `HOW` in `prep.py` holds which pictures face left.
+`like` reuses another fish's shape with new colours. Fish without a picture have their own file
+(`mackerel.py`, `turtle.py`, `jellyfish.py`, ...). Ways of swimming are in `STYLE` in `moves.py`.

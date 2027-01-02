@@ -14,19 +14,23 @@ def groups(f, m):
         if any(p["mat"] == k for p in m.parts): g = m.merged(k); g["P"] = f.metres(g["P"]); r.append((k, g))
     return r
 JAW = {"largemouth_bass": 20, "american_eel": 16, "summer_flounder": 18, "scalloped_hammerhead": 9, "blue_marlin": 12}      # degrees the jaw opens
+def load(n):
+    n = {"lake_lm_bass": "lake_bass", "snapping_turtle": "turtle", "spectral_jellyfish": "jellyfish", "largemouth_bass": "bass", "american_eel": "eel", "summer_flounder": "flounder", "scalloped_hammerhead": "hammerhead", "blue_marlin": "marlin"}.get(n, n)
+    import paintings
+    return paintings.make(n, REF) if n in paintings.SPEC else importlib.import_module(n).make(REF)
 if __name__ == "__main__":
     for n in a:
-        t = time.time(); f = importlib.import_module(n).make(REF); N = f.name; d = os.path.join(OUT, N); os.makedirs(d, exist_ok=True); f.textures(d, SZ); tris = []; st, jaw = moves.STYLE[N], JAW[N]
+        t = time.time(); f = load(n); N = f.name; d = os.path.join(OUT, N); os.makedirs(d, exist_ok=True); f.textures(d, SZ); tris = []; own = getattr(f, "frames", None); st, jaw = (None, 0) if own else (moves.STYLE[getattr(f, "style", None) or N], getattr(f, "jaw_open", None) or JAW[N])
         for tag, kw in LODS:
             m = f.build(**({**kw, **getattr(f, "detail", {})} if not tag else kw)); G = groups(f, m); J = f.rig(); tris.append(sum(len(g["F"]) for _, g in G))
-            assert all(sum(g["W"][:, i].sum() for _, g in G) > .2 for i in range(len(BONES))), "a bone moves nothing: the viewer may drop its place"
+            assert all(sum(g["W"][:, i].sum() for _, g in G) > .2 for i in range(len(J))), "a bone moves nothing: the viewer may drop its place"
             write_dae(os.path.join(d, f"{N}{tag}.dae"), N, G, N + "_skin.png", J)
-            Mx = matrices(J, moves.mount(st, jaw)); H = []      # the same fish set hard in a curve, mouth open, for a plaque
+            Mx = matrices(J, f.mount_pose() if own else moves.mount(st, jaw)); H = []      # the same fish set hard in a curve, mouth open, for a plaque
             for k, g in G: p, q = skin_points(g["P"], g["W"], Mx, g["N"]); H.append((k, dict(g, P=p, N=q)))
             write_dae(os.path.join(d, f"{N}_mount{tag}.dae"), N + "_mount", H, N + "_skin.png")
             if not tag:
                 g = {k: np.concatenate([x[k] for _, x in G]) for k in ("P", "N", "UV", "W")}; g["F"] = np.concatenate([G[0][1]["F"], G[1][1]["F"] + len(G[0][1]["P"])])
-                fr = dict(swim=moves.swim(st, jaw), held=moves.held(st, jaw), flop=moves.flop(st, jaw, J, g["P"], g["W"])); sp = {k: round(moves.peak_speed(v)) for k, v in fr.items()}
+                fr = f.frames(J, g["P"], g["W"]) if own else dict(swim=moves.swim(st, jaw), held=moves.held(st, jaw), flop=moves.flop(st, jaw, J, g["P"], g["W"])); sp = {k: round(moves.peak_speed(v)) for k, v in fr.items()}
                 for k, v in fr.items(): write_anim(os.path.join(d, f"{N}_{k}.anim"), v)
-                np.savez(os.path.join(d, "_mesh.npz"), **g, J=np.array([J[b] for b in BONES]), Pmount=np.concatenate([h["P"] for _, h in H]), Nmount=np.concatenate([h["N"] for _, h in H]))
+                np.savez(os.path.join(d, "_mesh.npz"), **g, J=np.array(list(J.values())), Pmount=np.concatenate([h["P"] for _, h in H]), Nmount=np.concatenate([h["N"] for _, h in H]))
         print(f"{N}: triangles {tris}, fastest joint deg/s {sp}, {time.time()-t:.1f}s", flush=True)

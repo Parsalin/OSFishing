@@ -16,7 +16,7 @@ class Photo:
     def alpha(s, x, zz): return ndi.map_coordinates(s.a, [s.im.shape[0] - zz, x], order=1, mode="constant")
 
 
-def make(ref):
+def make(ref, name="largemouth_bass", length=.56, fat=1, tint=None):
     ph = Photo(os.path.join(ref, "bass.jpg"))
     body = Body(
         top=z([(440, 470), (560, 415), (680, 425), (760, 447), (900, 437), (1050, 410), (1200, 345), (1350, 295), (1550, 258), (1800, 252), (2100, 256), (2260, 262), (2450, 300), (2600, 352), (2760, 430), (2900, 500), (3040, 548), (3150, 590), (3247, 655), (3282, 680)]),
@@ -25,6 +25,7 @@ def make(ref):
         mid=z([(440, 610), (800, 610), (1300, 640), (1900, 690), (2400, 720), (2800, 740), (2985, 740), (3150, 715), (3282, 705)]),
         power=[(440, 2.0), (1500, 2.15), (2400, 2.2), (3282, 2.3)],
         mouth=dict(upper=z([(2985, 858), (3060, 790), (3140, 738), (3200, 700), (3247, 667)]), lower=z([(2985, 858), (3060, 803), (3130, 748), (3200, 727), (3280, 703)]), round=3.2), tail_x=440)
+    if fat != 1: w0 = body.w; body.w = lambda x: w0(x) * (1 + (fat - 1) * sstep(900, 1500, x))
     fins = [
         dict(name="tail", cell=(.26, .24), base=z([(560, 428), (480, 520), (465, 610), (480, 700), (560, 795)]), edge=z([(75, 150), (60, 380), (150, 560), (70, 720), (-5, 870), (40, 925)]), mid=z([(320, 190), (270, 370), (300, 610), (270, 800), (330, 895)]), thick=12, res=(13, 7)),
         dict(name="softdorsal", cell=(.26, .18), base=z([(1055, 440), (1200, 375), (1400, 310), (1640, 275)]), edge=z([(890, 395), (900, 200), (1010, 70), (1180, 25), (1400, 90), (1660, 240)]), thick=16, res=(13, 5)),
@@ -42,10 +43,10 @@ def make(ref):
         rel = (t - zs) / (t - o); x2 = X - 455; c2 = ph.at(x2, np.clip(b.top(x2) - rel * (b.top(x2) - b.bot(x2)), b.bot(x2) + 9, b.top(x2) - 9)); y = H - zs
         m = sstep(1890, 1950, X) * (1 - sstep(2318, 2358, X)) * sstep(630, 675, y) * (1 - sstep(925, 965, y)); m = m[..., None]; c = c * (1 - m) + c2 * m
         c = s.head_ends(c, X, V, 2250, 2450, 3, top=.2, low=.78)
-        g = c.mean(2); h = ndi.gaussian_filter(g, 1.2) - ndi.gaussian_filter(g, 14); return c ** 1.05, h * 9
+        g = c.mean(2); h = ndi.gaussian_filter(g, 1.2) - ndi.gaussian_filter(g, 14); c = c ** 1.05; return (tint(c, X, V) if tint else c), h * 9
     def finskin(s, f, S, T, P):
         c = ph.at(P[..., 0], P[..., 1]); a = ph.alpha(P[..., 0], P[..., 1])
         if f["name"] == "pectoral": a = np.ones_like(a)
         g = c.mean(2); return c, a, (ndi.gaussian_filter(g, 1) - ndi.gaussian_filter(g, 10)) * 7
-    return Fish(name="largemouth_bass", body=body, fins=fins, skin=skin, finskin=finskin, length_px=3280, length=.56, grip=(3120, H - 850), joints=[2330, 1960, 1600, 1260, 940, 560, 60], jaw_soft=170,
+    return Fish(name=name, body=body, fins=fins, skin=skin, finskin=finskin, length_px=3280, length=length, grip=(3120, H - 850), joints=[2330, 1960, 1600, 1260, 940, 560, 60], jaw_soft=170,
                 eye=dict(x=2976, z=H - 612, r=54, bulge=.33, pupil=.45, iris=(.62, .27, .14), iris2=(.3, .1, .05), ring=(.85, .6, .3), lid=(.07, .05, .035)))

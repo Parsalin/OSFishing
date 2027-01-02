@@ -20,7 +20,7 @@ def mat(t, n):
     if (t, n) in mats: return mats[t, n]
     m = bpy.data.materials.new("m"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .32
     i = nt.nodes.new("ShaderNodeTexImage"); i.image = bpy.data.images.load(t); nt.links.new(i.outputs[0], b.inputs["Base Color"])
-    g = nt.nodes.new("ShaderNodeMath"); g.operation = "GREATER_THAN"; g.inputs[1].default_value = .45; nt.links.new(i.outputs[1], g.inputs[0]); nt.links.new(g.outputs[0], b.inputs["Alpha"])
+    g = nt.nodes.new("ShaderNodeMath"); g.operation = "GREATER_THAN"; g.inputs[1].default_value = .45; nt.links.new(i.outputs[1], g.inputs[0]); nt.links.new(i.outputs[1] if "jelly" in t else g.outputs[0], b.inputs["Alpha"])
     k = nt.nodes.new("ShaderNodeTexImage"); k.image = bpy.data.images.load(n); k.image.colorspace_settings.name = "Non-Color"; q = nt.nodes.new("ShaderNodeNormalMap"); q.inputs[0].default_value = .8; nt.links.new(k.outputs[0], q.inputs[1]); nt.links.new(q.outputs[0], b.inputs["Normal"])
     mats[t, n] = m; return m
 for s in J["shots"]:
