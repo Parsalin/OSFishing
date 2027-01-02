@@ -400,4 +400,7 @@ count on the HUD, standing up puts the tool away.
 - One mesh is both the lent basket and the one to keep. Face 0 is the berries: a lent one
   starts empty, and `FULL` shows them from the first catch on.
 - To keep: `berry_toss`. The berry is one particle, aimed by the tilt of the basket at 0.85 s.
+- In-world (2027-01-02): held straight ahead the basket hung inside the knee, so it goes out to the
+  right of it. Lifted in front of the body it tipped over: it stays at the side and the head turns to it.
+- A particle aimed by a worn object swings with the body: `berry_toss` holds all of it.
 - Testers (`Gathering::TESTERS`) have no daily limit and use no energy until it opens.

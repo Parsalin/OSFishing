@@ -124,7 +124,7 @@ animation that's missing.
 | `berry_shake` | GatherSpot (berries) | 5 | no | The left hand shakes a branch from 0.5 s, the eyes follow what falls (over `berry_idle`) |
 | `berry_peek` | GatherSpot (berries) | 5 | no | Looks into the basket, takes one and eats it at 2 s (over `berry_idle`) |
 | `berry_pick` | GatherSpot (berries) | 5 | no | Something picked at 1 s, and up to the nose (over `berry_idle`) |
-| `berry_toss` | GatherTool (kept basket) | 5 | no | Right arm and head: a flick at 0.85 s, caught in the mouth at 2 s |
+| `berry_toss` | GatherTool (kept basket) | 5 | no | Whole body: a flick at 0.85 s, caught in the mouth at 2 s |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

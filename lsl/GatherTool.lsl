@@ -74,14 +74,14 @@ berry(integer worn) {
     float up = 1.7;
     vector pull = <0.0, 0.0, -3.2>;
     if (worn) {
-        up = 2.4;
-        pull = <0.37, 0.50, -3.2> * llGetRot();
+        up = 2.6;
+        pull = <0.57, 0.60, -3.2> * llGetRot();
     }
     llParticleSystem([
-        PSYS_PART_FLAGS, 0, PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE,
+        PSYS_PART_FLAGS, PSYS_PART_EMISSIVE_MASK, PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE,
         PSYS_SRC_ANGLE_BEGIN, 0.0, PSYS_SRC_ANGLE_END, 0.0,
         PSYS_PART_START_COLOR, <0.68, 0.06, 0.07>, PSYS_PART_START_ALPHA, 1.0,
-        PSYS_PART_START_SCALE, <0.035, 0.035, 0.0>, PSYS_PART_MAX_AGE, 1.08, PSYS_SRC_ACCEL, pull,
+        PSYS_PART_START_SCALE, <0.07, 0.07, 0.0>, PSYS_PART_MAX_AGE, 1.08, PSYS_SRC_ACCEL, pull,
         PSYS_SRC_BURST_SPEED_MIN, up, PSYS_SRC_BURST_SPEED_MAX, up,
         PSYS_SRC_BURST_RATE, 5.0, PSYS_SRC_BURST_PART_COUNT, 1, PSYS_SRC_MAX_AGE, 0.5]);
 }
@@ -95,7 +95,7 @@ toss() {
     if (inHand() && llGetInventoryType("berry_toss") == INVENTORY_ANIMATION) {
         llStartAnimation("berry_toss");
         gBites = 1;
-        wait = 0.85;
+        wait = 0.6;         // the viewer draws it a moment later
     }
     llSetTimerEvent(wait);
 }
@@ -238,8 +238,8 @@ useGrip() {
         return;
     }
     if (isBasket()) {                                         // by its handle, hanging straight down
-        HOLD_POS = <-0.006, -0.089, -0.092>;
-        HOLD_ROT = <-54.3, 3.3, 0.0>;
+        HOLD_POS = <-0.037, -0.144, -0.064>;
+        HOLD_ROT = <-67.6, 22.3, 0.0>;
         return;
     }
     if (isShell()) {                                          // lying in the palm
@@ -352,7 +352,7 @@ default {
             if (isBasket()) {       // the same, from the fingers
                 if (!gWorn && llGetAttached() == ATTACH_RHAND) {
                     gWorn = TRUE;
-                    llSetPos(<-0.012, -0.124, -0.043>);
+                    llSetPos(<-0.012, -0.135, 0.005>);
                     llSetLocalRot(llEuler2Rot(<-76.4, 7.1, 0.0> * DEG_TO_RAD));
                 }
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);

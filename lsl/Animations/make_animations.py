@@ -1428,8 +1428,8 @@ def anim_nettle_ouch():
             (3.60, start)]
 
 
-# ── Berry bush: a basket held out by its handle in the right hand, the left one at the branches ─
-def berry(right, left=(5.4, 12.0, 12.6), lean=(1.0, -0.05, 0.15), **kw):
+# ── Berry bush: a basket held out by its handle in the right hand, clear of the knee, the left one at the branches ─
+def berry(right, left=(5.4, 12.0, 12.6), lean=(0.55, 0.0, 0.85), **kw):
     """lean: which way the basket's handle runs."""
     return points(rope(left, right, **{**dict(hip=(0, 15, 0), head=(0, 8, 0), lpole=(0.9, -0.2, -0.4)), **kw}), "r", lean)
 
@@ -1439,14 +1439,14 @@ def anim_berry_idle():
     def f(i):
         a = i * math.pi / 4
         s, c, b = math.sin(a), math.cos(a), math.sin(2 * a)
-        return berry((-3.6 + 0.5 * s, 12.6 + 0.2 * b, 16.0 + 0.3 * c), (5.0 + 0.7 * c, 13.2 + 0.6 * b, 14.0 + 0.7 * s), hip=(0, 15 + 0.7 * b, 1.0 * s), head=(2 * b, 2 + 3 * c, 9 * s))
+        return berry((-12.0 + 0.5 * s, 16.0 + 0.2 * b, 14.5 + 0.3 * c), (5.0 + 0.7 * c, 13.2 + 0.6 * b, 14.0 + 0.7 * s), hip=(0, 15 + 0.7 * b, 1.0 * s), head=(2 * b, 2 + 3 * c, 9 * s))
     return [(float(i), f(i)) for i in range(9)]
 
 
 def anim_berry_shake():
     # Up to a branch at 0.5 s, four quick shakes, and the eyes go down with what falls.
     start = anim_berry_idle()[0][1]
-    out = (-3.1, 12.6, 16.7)
+    out = (-10.6, 15.8, 16.0)
     def sh(s, head): return berry(out, (4.3 + 0.7 * s, 23.6 - 0.6 * s, 17.6 + 0.5 * s), hip=(0, 15, 1.0 * s), head=(0, head, 4 + s))
     return [(0.0, start),
             (0.50, sh(0, -10)), (0.64, sh(1, -10)), (0.78, sh(-1, -9)), (0.92, sh(1, -6)), (1.06, sh(-1, -2)), (1.20, sh(0.6, 4)), (1.34, sh(-0.4, 10)),
@@ -1455,25 +1455,26 @@ def anim_berry_shake():
 
 
 def anim_berry_peek():
-    # The basket comes up to be looked into, two fingers take one berry, and it is eaten.
+    # The basket comes up a little, a look into it, two fingers take one berry, and it is eaten.
     start = anim_berry_idle()[0][1]
-    up = (-2.4, 17.4, 14.8)
+    up = (-10.5, 18.0, 15.0)
+    over = dict(hip=(0, 16, -6), head=(-24, 16, 0), neck=(-12, 4, 0))
     return [(0.0, start),
-            (0.60, berry(up, (4.2, 16.4, 13.0), hip=(0, 12, 0), head=(0, 15, -6))),
-            (1.05, berry(up, (1.2, 14.6, 15.4), hip=(0, 14, 0), head=(0, 17, -5))),
-            (1.30, berry(up, (1.4, 14.2, 15.4), hip=(0, 14, 0), head=(0, 17, -5))),
-            (1.95, berry((-2.8, 15.8, 15.0), (1.3, 28.0, 11.4), hip=(0, 9, 0), head=(0, 4, 2), lpole=FACE)),
-            (2.20, berry((-2.8, 15.8, 15.0), (1.3, 28.2, 11.0), hip=(0, 9, 0), head=(0, 3, 2), lpole=FACE)),
-            (2.75, berry((-3.2, 14.4, 15.4), (4.0, 18.6, 12.6), hip=(0, 11, 0), head=(0, 7, 4))),
-            (3.00, berry((-3.3, 14.0, 15.5), (4.6, 16.0, 13.2), hip=(0, 12, 0), head=(0, 3, 5))),
-            (3.50, start)]
+            (0.60, berry(up, (1.0, 18.5, 14.6), **over)),
+            (1.05, berry(up, (-4.0, 17.2, 15.0), **over)),
+            (1.30, berry(up, (-4.2, 16.8, 15.0), **over)),
+            (2.00, berry((-11.4, 17.0, 14.8), (1.3, 28.0, 11.4), hip=(0, 11, -1), head=(0, 4, 2), lpole=FACE)),
+            (2.25, berry((-11.4, 17.0, 14.8), (1.3, 28.2, 11.0), hip=(0, 11, -1), head=(0, 3, 2), lpole=FACE)),
+            (2.80, berry((-11.8, 16.4, 14.6), (4.0, 18.6, 12.6), hip=(0, 13, 0), head=(0, 7, 4))),
+            (3.05, berry((-11.9, 16.2, 14.6), (4.6, 16.0, 13.2), hip=(0, 14, 0), head=(0, 3, 5))),
+            (3.55, start)]
 
 
 def anim_berry_pick():
     # Something green under the bush: down with the left hand at 0.8 s, and up to have a look and a smell.
     start = anim_berry_idle()[0][1]
-    rest = (-4.0, 13.0, 15.0)
-    low = dict(abdomen=(0, 13, 0), chest=(0, 9, 0))
+    rest = (-12.0, 16.0, 15.0)
+    low = dict(abdomen=(0, 13, 0), chest=(0, 9, 0), lean=(0.9, 0.0, 0.85))
     return [(0.0, start),
             (0.80, berry(rest, (5.6, 9.8, 16.6), hip=(0, 24, 6), head=(0, 12, 12), **low)),
             (1.05, berry(rest, (5.2, 9.6, 16.8), hip=(0, 25, 6), head=(0, 12, 12), **low)),
@@ -1483,7 +1484,7 @@ def anim_berry_pick():
 
 
 def anim_berry_toss():
-    # Right arm and head only. The basket hangs at the side; a dip, a flick at 0.85 s that sends one berry up, the head
+    # The whole body, so that the basket points the same way for everyone when the berry leaves it. A dip, a flick at 0.85 s that sends one berry up, the head
     # goes back under it, and it is caught at 2.0 s. Chewed, twice.
     def at(y, head, neck=0, z=4.6, x=-10.2):
         return points(reach(pose(STAND, head=head, neck=(0, neck, 0)), "r", (x, y, z), (-0.3, -0.2, -1.0), 0), "r", (0.25, 0.0, 1.0))
@@ -1563,7 +1564,7 @@ ANIMS = {
     "berry_shake":              (anim_berry_shake, None),
     "berry_peek":               (anim_berry_peek, None),
     "berry_pick":               (anim_berry_pick, None),
-    "berry_toss":               (anim_berry_toss, MUNCH),
+    "berry_toss":               (anim_berry_toss, None),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
