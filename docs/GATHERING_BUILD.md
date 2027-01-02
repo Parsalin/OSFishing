@@ -404,3 +404,22 @@ count on the HUD, standing up puts the tool away.
   right of it. Lifted in front of the body it tipped over: it stays at the side and the head turns to it.
 - A particle aimed by a worn object swings with the body: `berry_toss` holds all of it.
 - Testers (`Gathering::TESTERS`) have no daily limit and use no energy until it opens.
+
+## Shells, "What the Wave Left" (built 2027-01-02)
+
+- Wet sand from above. A wave runs out and parts around five of twelve buried things: each
+  leaves a V. Hold and rub there to brush an edge free, click it to lift it (three lifts). Two
+  more waves show other trails and smooth over what was uncovered. Nothing is timed.
+- Three are whole shells, five broken, four stones. An even edge, full ridges and a wide trail
+  speak for a whole one; all three only lean (`LOOKS`, `TRAIL`).
+- Rules: `web/includes/WaveLeft.php`. View: `web/public/hud/beach.js`. Pictures: `beach_film.py`.
+  The page never gets what a thing is before it is lifted, its edge before it is brushed, or
+  that something lies where no trail shows. Shells and stones share their colours on purpose.
+- Measured: lifting anything uncovered 0.75 a round, one clue 1.1, looking and using the waves 1.9.
+- The crab is only for show. Brushing does not redraw the page, or the hand would let go.
+- `GatherSpot` knows it by `beach_idle`. Parts: `wave`, `brush`, `shell`, `dud`, or `glass` / `weed`.
+  `wave_wash` is also what it does alone.
+- To keep: a necklace (`hand_necklace`). `GatherTool` lays it round the neck the first time it is
+  worn there (`NECK_POS`, `NECK_ROT`: still to be checked in-world).
+- Fixed for every kind here: a check-in after a go that found nothing hid the `Item` of a full
+  patch. Only the trap may come up empty. Spots already out get it when their script is renewed.

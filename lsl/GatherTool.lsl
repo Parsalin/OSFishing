@@ -16,6 +16,7 @@
 // (candle_blow, candle_strike, candle_puff inside) is lit, and the next touch blows it out.
 // A basket of berries (berry_toss and berry_pop inside) tosses one up, and its owner catches it in the mouth.
 // A sprig of herbs goes behind the ear the first time it is worn on the skull; move it as you like.
+// So does a shell necklace, round the neck.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -33,6 +34,9 @@ vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, bl
 // A sprig behind the right ear, from the skull.
 vector   EAR_POS  = <-0.101, 0.014, -0.064>;
 vector   EAR_ROT  = <17.0, -24.0, 0.0>;
+// A necklace, from the neck.
+vector   NECK_POS = <0.030, 0.0, 0.0>;
+vector   NECK_ROT = <0.0, 0.0, 90.0>;
 vector   PALM     = <0.0, 0.0, -0.015>;   // it turns around this point, so the handle stays in the hand
 integer  WAIT_SEC = 60;                   // to answer the viewer's question
 
@@ -65,6 +69,8 @@ integer isCandle() { return llSubStringIndex(llGetObjectName(), "Candle") != -1;
 integer isSmoke() { return llSubStringIndex(llGetObjectName(), "Smoke Bundle") != -1; }
 
 integer isSprig() { return llSubStringIndex(llGetObjectName(), "Sprig") != -1; }
+
+integer isNecklace() { return llSubStringIndex(llGetObjectName(), "Necklace") != -1; }
 
 integer isBasket() { return llSubStringIndex(llGetObjectName(), "Basket") != -1; }
 
@@ -361,6 +367,11 @@ default {
                 gWorn = TRUE;
                 llSetPos(EAR_POS);
                 llSetLocalRot(llEuler2Rot(EAR_ROT * DEG_TO_RAD));
+            }
+            if (isNecklace() && !gWorn && llGetAttached() == ATTACH_NECK) {
+                gWorn = TRUE;
+                llSetPos(NECK_POS);
+                llSetLocalRot(llEuler2Rot(NECK_ROT * DEG_TO_RAD));
             }
             if (isCorn() || isBread() || isShell() || isJar() || isFish() || isCandle()) {
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);

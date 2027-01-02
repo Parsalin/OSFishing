@@ -1494,6 +1494,55 @@ def anim_berry_toss():
             (2.60, at(low, (0, 6, 0))), (2.85, at(low, (0, 2, 0))), (3.10, at(low, (0, 6, 0))), (3.35, at(low, (0, 3, 0))), (3.90, at(low, (-3, 10, -12)))]
 
 
+# ── Beach: kneeling over wet sand, bare hands ─
+def sand(right, left=(7.0, 13.4, 13.0), **kw):
+    return rope(left, right, **{**dict(hip=(0, 19, 0), head=(0, 12, 0), lpole=(0.9, 0.1, -0.5)), **kw})
+
+
+def anim_beach_idle():
+    # Looking over the sand, the left hand resting, the right one hovering and wandering. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c, b = math.sin(a), math.cos(a), math.sin(2 * a)
+        return sand((-4.6 + 1.5 * s, 12.0 + 0.5 * b, 15.0 + 0.9 * c), (7.0 + 0.2 * s, 13.4 + 0.3 * b, 12.6 + 0.2 * c), hip=(0, 19 + 0.8 * b, 1.2 * s), head=(2 * b, 11 + 3 * c, 11 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_beach_brush():
+    # Down to the sand at 0.45 s, four soft strokes from side to side, and a look at what shows.
+    start = anim_beach_idle()[0][1]
+    low = dict(abdomen=(0, 12, 0), chest=(0, 8, 0))
+    def st(x, z=16.4, y=8.9): return sand((x, y, z), hip=(0, 27, 0.5 * x), head=(0, 12, x), **low)
+    return [(0.0, start), (0.45, st(-1.9)), (0.75, st(-6.4, 15.8)), (1.05, st(-2.0, 16.2)), (1.35, st(-6.4, 15.2)), (1.65, st(-2.2, 15.6)),
+            (2.10, sand((-5.4, 11.2, 14.6), hip=(0, 24, 0), head=(0, 15, 1), **low)), (2.80, start)]
+
+
+def anim_beach_lift():
+    # Out of the sand at 0.7 s, up before the lips at 1.3 s, a breath that takes the sand off it, and a good look.
+    start = anim_beach_idle()[0][1]
+    low = dict(abdomen=(0, 12, 0), chest=(0, 8, 0))
+    up = dict(rpole=(-0.85, -0.9, 0.1))
+    return [(0.0, start), (0.45, lifted((-2.8, 8.9, 17.2), hip=(0, 26, 0), head=(0, 12, -3), **low)), (0.70, lifted((-2.6, 9.3, 17.0), hip=(0, 26, 0), head=(0, 12, -3), **low)),
+            (1.35, lifted((-1.4, 28.4, 12.8), hip=(0, 11, 0), head=(0, 2, -4), **up)), (1.65, lifted((-1.4, 28.6, 12.2), hip=(0, 13, 0), head=(0, 10, -4), **up)),
+            (2.05, lifted((-1.7, 27.8, 13.0), hip=(0, 11, 0), head=(0, 8, -6), **up)), (2.60, lifted((-2.4, 26.6, 13.8), hip=(0, 10, 0), head=(5, 7, -9), **up)), (3.50, start)]
+
+
+def lifted(right, rpole=(-0.8, -0.3, -0.6), **kw):
+    """sand(), with an elbow that can hang when the hand is at the face."""
+    return dough((7.0, 13.4, 13.0), right, -25, 25, rpole, **{**HAULER, **dict(hip=(0, 19, 0), head=(0, 12, 0), lpole=(0.9, 0.1, -0.5)), **kw})
+
+
+def anim_beach_toss():
+    # Out of the sand at 0.6 s, one look, and over the right shoulder with it at 1.5 s. It lands a moment later.
+    start = anim_beach_idle()[0][1]
+    low = dict(abdomen=(0, 12, 0), chest=(0, 8, 0))
+    side = (-0.95, -0.35, -0.2)
+    return [(0.0, start), (0.40, lifted((-2.8, 8.9, 17.2), hip=(0, 26, 0), head=(0, 12, -3), **low)), (0.62, lifted((-2.7, 9.5, 16.9), hip=(0, 25, 0), head=(0, 12, -3), **low)),
+            (1.10, lifted((-4.0, 20.6, 14.6), hip=(0, 13, 0), head=(0, 10, -8), rpole=side)), (1.28, lifted((-4.6, 20.2, 14.6), hip=(0, 14, 0), head=(0, 11, -8), rpole=side)),
+            (1.62, lifted((-10.2, 29.0, 6.4), hip=(-4, 8, 0), head=(-5, 4, -8), rpole=side)), (1.80, lifted((-10.8, 28.6, 5.6), hip=(-4, 8, 0), head=(-4, 5, -4), rpole=side)),
+            (2.25, lifted((-8.4, 18.0, 13.0), hip=(0, 14, 0), head=(0, 9, 0))), (2.90, start)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1565,6 +1614,10 @@ ANIMS = {
     "berry_peek":               (anim_berry_peek, None),
     "berry_pick":               (anim_berry_pick, None),
     "berry_toss":               (anim_berry_toss, None),
+    "beach_idle":              (anim_beach_idle, None),
+    "beach_brush":             (anim_beach_brush, None),
+    "beach_lift":              (anim_beach_lift, None),
+    "beach_toss":              (anim_beach_toss, None),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1654,6 +1707,10 @@ SETTINGS = {
     "berry_peek":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "berry_pick":               (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "berry_toss":               (5, False, 0.0,  0.4, 0.6, HAND_FIST),
+    "beach_idle":               (4, True,  0.0,  0.6, 0.5, HAND_RELAXED),
+    "beach_brush":             (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "beach_lift":              (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
+    "beach_toss":              (5, False, 0.0,  0.3, 0.5, HAND_RELAXED),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

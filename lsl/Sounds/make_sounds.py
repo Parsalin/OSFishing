@@ -834,6 +834,47 @@ def berry_pop(rng):
     for t, v in ((.36, 1), (.62, .7), (.88, .5)): mix(out, shape(bandpass(noise(.14, rng), lambda u: 900 + 2200 * u, 1.4), hump(.045, .02, .03)), t, .6 * v); mix(out, ring([(210, .4, .02)], .1), t + .03, .5 * v)
     return out
 
+# ── Beach ───────────────────────────────────────────────────
+def wave_wash(rng):
+    """A small wave runs up the sand, hangs for a moment, and slides back with a hiss."""
+    n = 5.2; out = silence(n); src = noise(n, rng); fine = noise(n, rng)
+    mix(out, shape(bandpass(src, lambda t: 300 + 420 * math.exp(-((t - 1.3) / .8) ** 2), .7), lambda t: min(1, t / .2) * (hump(1.25, .65, .75)(t))), 0, 1.5)
+    mix(out, shape(bandpass(fine, lambda t: 1500 + 1100 * min(1, t / 2), .6), lambda t: min(1, t / .2) * hump(1.5, .6, .8)(t)), 0, .5)
+    mix(out, shape(bandpass(fine, lambda t: 3200 + 700 * t, .5), lambda t: hump(3.0, .7, .8)(t) * min(1, (n - t) / .5)), 0, .26)
+    for _ in range(70): mix(out, bubble(rng.uniform(900, 2600), rng.uniform(.006, .014), rng.uniform(.1, .4)), 1.9 + 2.6 * rng.random() ** 1.3, rng.uniform(.02, .08))
+    return out
+
+def sand_brush(rng):
+    """Fingers through wet sand, four soft strokes."""
+    out = silence(1.5)
+    for k in range(4):
+        t = .02 + .30 * k; f = (1500, 1900, 1400, 1800)[k]
+        mix(out, shape(bandpass(noise(.34, rng), lambda u, f=f: f + 1400 * u, .8), hump(.13, .06, .08)), t, .8 - .1 * k); mix(out, shape(bandpass(noise(.3, rng), 420, .9), hump(.12, .05, .07)), t, .5)
+        for _ in range(16): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(2800, 6000), 2), decay(.004, .0005)), t + .04 + .2 * rng.random(), rng.uniform(.1, .4))
+    return out
+
+def shell_lift(rng):
+    """A shell comes free, a breath over it, and it rings thinly under a fingernail."""
+    out = silence(1.7)
+    mix(out, shape(bandpass(noise(.2, rng), 900, .9), hump(.06, .03, .05)), 0, .7)
+    mix(out, shape(bandpass(noise(.7, rng), lambda u: 1300 + 500 * u, .6), hump(.22, .10, .16)), .28, .42)
+    for t, f, v in ((.98, 2150, .8), (1.10, 2480, .55)): mix(out, ring([(f, .5 * v, .05), (f * 1.62, .28 * v, .03), (f * 2.9, .12 * v, .012)], .3), t, .7); mix(out, shape(bandpass(noise(.03, rng), 4200, 2), decay(.004, .0004)), t, .25 * v)
+    return out
+
+def sand_thud(rng):
+    """Something small lands in wet sand behind you."""
+    out = silence(.7)
+    mix(out, ring([(118, .8, .05), (176, .3, .03)], .3), .01, .9); mix(out, shape(bandpass(noise(.2, rng), 520, .8), decay(.035, .002)), .01, 1.0)
+    for _ in range(18): mix(out, shape(bandpass(noise(.02, rng), rng.uniform(2200, 5000), 2), decay(.004, .0005)), .05 + .25 * rng.random() ** 1.6, rng.uniform(.08, .3))
+    return out
+
+def beach_find(rng):
+    """Wet sand, a clink, and three clear notes going up."""
+    out = silence(1.9)
+    mix(out, shape(bandpass(noise(.3, rng), 1700, .8), hump(.11, .05, .07)), 0, .6); mix(out, ring([(3150, .4, .03), (4900, .2, .015)], .15), .26, .5)
+    for k, f in enumerate((493.9, 659.3, 987.8)): mix(out, ring([(f, .6, .32), (f * 2, .16, .15), (f * 3.01, .05, .06)], 1.2), .42 + .13 * k, .5)
+    return out
+
 
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
@@ -914,6 +955,11 @@ SOUNDS = {
     "berry_grass":     (berry_grass,      .45, False),
     "berry_find":      (berry_find,       .55, False),
     "berry_pop":       (berry_pop,        .50, False),
+    "wave_wash":       (wave_wash,        .55, False),
+    "sand_brush":      (sand_brush,       .45, False),
+    "shell_lift":      (shell_lift,       .50, False),
+    "sand_thud":       (sand_thud,        .50, False),
+    "beach_find":      (beach_find,       .55, False),
     "clay_slap":       (clay_slap,        .55, False),
     "wire_snag":       (wire_snag,        .50, False),
     "clay_find":       (clay_find,        .55, False),

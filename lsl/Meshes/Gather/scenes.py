@@ -867,26 +867,46 @@ def berry_bush():
     plants = [('bush_leaf', [lf]), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], clear(ring(6, .45, .65)), (1.2, 1.8), tris=300)), grass(clear(ring(7, .52, .68)), 'abc')]
     return gr, {'Base': stones(5, .45, .65)+stems+fallen, 'Item': [it], 'Tool': tool}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.14, .40, 60)}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .6}}
 
+def scallop_mesh(col):
+    """One scallop shell, hinge at the middle, the fan along +X, its back up."""
+    V, F = [(0, 0, 0)], []; n, m = 26, 5
+    for j in range(1, m+1):
+        for i in range(n+1): q = math.radians(-68+136*i/n); r = .038*j/m*(1+.035*math.cos(i*math.pi)*j/m); V.append((r*math.cos(q)*(1.04-.1*abs(math.sin(q))), r*math.sin(q), .016*math.sin(math.pi*(.12+.76*(j/m)))*(1-.35*math.sin(q)**2)+(.0016*(1 if i % 2 else -1)*j/m)))
+    for i in range(n): F.append((0, i+1, i+2))
+    for j in range(m-1):
+        for i in range(n): k = 1+j*(n+1)+i; F.append((k, k+n+1, k+n+2, k+1))
+    o = new_obj('scallop', V, F, mat=col, smooth=False, solid=False); double(o, .0012); return o
+
+SHELLS = ((.42, .19, .11), (.68, .42, .3)), ((.5, .43, .34), (.74, .68, .58)), ((.3, .15, .13), (.58, .36, .3))
+
+def hand_necklace():
+    """A cord with five shells, to keep and wear. x is the wearer's left, -y the front; the middle of the neck's foot is the middle."""
+    cord = mat_noise((.13, .075, .040), (.30, .19, .105), 90, grain=(5, 260)); pearl = mat_noise((.62, .54, .46), (.84, .78, .70), 120); wood = mat_noise((.16, .085, .045), (.33, .19, .10), 120); o = []
+    def at(a):                                                                              # a = 0 in front, going round by the left
+        f = .5+.5*math.cos(a); return Vector((.092*math.sin(a)*(1-.10*f*f), -.078*math.cos(a)-.010*f**3, -.088*f**2.1+.012*(1-f)))
+    P = [at(2*math.pi*i/56) for i in range(57)]; o.append(tube([p for p in P], .0016, 6, cord)); o.append(tube([p+Vector((0, 0, .0013))+.0012*Vector((math.cos(i*2.1), math.sin(i*2.1), 0)) for i, p in enumerate(P)], .0011, 5, cord))
+    knot = lump((.0042, .0036, .0036), .2, 2, cord); knot.data.transform(Matrix.Translation(at(math.pi))); o.append(knot)
+    for a, s, c in ((0, 1.02, 1), (.34, .70, 0), (-.34, .70, 0), (.64, .52, 2), (-.64, .52, 2)):
+        p = at(a); q = scallop_mesh(mat_noise(*SHELLS[c], 60)); lean = math.radians(12)
+        M = Matrix(((0, 1, 0), (0, 0, -1), (-1, 0, 0))).to_4x4()                                # hanging, its back to the front
+        q.data.transform(Matrix.Translation(p+Vector((0, -.0025, .001))) @ Matrix.Rotation(-a*.85, 4, 'Z').inverted() @ Matrix.Rotation(lean, 4, 'X').inverted() @ M @ Matrix.Scale(s, 4)); o.append(q)
+        loop = lump((.0032, .0032, .0032), .1, 2, cord); loop.data.transform(Matrix.Translation(p)); o.append(loop)
+    for i, a in enumerate((.17, .49, .80, .90)):
+        for s in (-1, 1): b = lump((.0046,)*3 if i != 3 else (.0036,)*3, .05, 2, pearl if i % 2 == 0 else wood); b.data.transform(Matrix.Translation(at(a*s))); o.append(b)
+    return None, {'Tool': o}, {}, {'sizes': {'Tool': 1024}, 'ao': .8, 'soft': {'Tool': .7}}
+
 def beach_pile():
     gr = ground('damp_beach_sand', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.016*fbm(x, y, 4, 2), .85, tint=(1.12, 1.03, .88), size=1.3, relief=.01)
-    pale = (1.55, 1.5, 1.4); base = [put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 3000, pale, .45), .16, .05, rot=(0, 0, 65), scale=.85, sink=.03), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 1400, pale, .45), .2, -.08, rot=(4, 0, 110), scale=.8, sink=.0), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 1000, pale, .45), -.02, .32, rot=(0, 0, 20), scale=.7, sink=.02)]
-    base += stones(14, .2, .68, (.3, .8), (.95, .92, .88))+seaweed(.18, .18, 22, .16)+seaweed(.22, -.3, 16, .13)
-    item = []; cream = mat_noise((.55, .42, .3), (.75, .65, .52), 25, 0)
-    def scallop(x, y, a, s, t):
-        V, F = [(0, 0, 0)], []; n, m = 26, 5; col = mat_noise(*t, 14)
-        for j in range(1, m+1):
-            for i in range(n+1): q = math.radians(-68+136*i/n); r = .038*j/m*(1+.035*math.cos(i*math.pi)*j/m); V.append((r*math.cos(q)*(1.04-.1*abs(math.sin(q))), r*math.sin(q), .016*math.sin(math.pi*(.12+.76*(j/m)))*(1-.35*math.sin(q)**2)+(.0016*(1 if i % 2 else -1)*j/m)))
-        for i in range(n): F.append((0, i+1, i+2))
-        for j in range(m-1):
-            for i in range(n): k = 1+j*(n+1)+i; F.append((k, k+n+1, k+n+2, k+1))
-        o = new_obj('scallop', V, F, mat=col, smooth=False, solid=False); double(o, .0012); return put(o, x, y, rot=(R(-8, 8), R(-8, 8), a), scale=s, sink=.003)
-    A, B, C = ((.42, .19, .11), (.68, .42, .3)), ((.5, .43, .34), (.74, .68, .58)), ((.3, .15, .13), (.58, .36, .3))
-    for x, y, a, s, t in [(-.15, .05, 40, 1.1, A), (-.08, -.1, 150, 1, B), (-.24, -.06, 260, .9, C), (-.2, .17, 310, 1, B), (-.02, .12, 80, .8, A), (-.3, .07, 10, .8, B), (-.12, -.22, 200, .9, A)]: item.append(scallop(x, y, a, s, t))
-    item += [put(asset('lambis_shell', tris=800), .02, -.2, rot=(0, 0, 120), scale=.9, sink=.008), put(asset('lambis_shell', tris=600, tint=(1.1, 1.05, 1)), -.26, -.2, rot=(160, 0, 30), scale=.6, sink=.008)]
+    pale = (1.55, 1.5, 1.4); base = [put(asset('dry_branches_medium_01', 'dry_branches_medium_01_a', 3000, pale, .45), .20, .05, rot=(0, 0, 65), scale=.85, sink=.03), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_b', 1400, pale, .45), .26, -.08, rot=(4, 0, 110), scale=.8, sink=.0), put(asset('dry_branches_medium_01', 'dry_branches_medium_01_c', 1000, pale, .45), .04, .36, rot=(0, 0, 20), scale=.7, sink=.02)]
+    base += stones(14, .2, .68, (.3, .8), (.95, .92, .88))+seaweed(.24, .18, 22, .16)+seaweed(.28, -.3, 16, .13)
+    item = []; A, B, C = SHELLS
+    # all of them in front of the knees, where the hands go
+    for x, y, a, s, t in [(-.10, .05, 40, 1.1, A), (-.05, -.1, 150, 1, B), (-.15, -.05, 260, .9, C), (-.13, .17, 310, 1, B), (.03, .11, 80, .8, A), (-.17, .09, 10, .8, B), (-.09, -.21, 200, .9, A)]: item.append(put(scallop_mesh(mat_noise(*t, 14)), x, y, rot=(R(-8, 8), R(-8, 8), a), scale=s, sink=.003))
+    item += [put(asset('lambis_shell', tris=800), .05, -.2, rot=(0, 0, 120), scale=.9, sink=.008), put(asset('lambis_shell', tris=600, tint=(1.1, 1.05, 1)), -.16, -.30, rot=(160, 0, 30), scale=.6, sink=.008)]
     glass = []
-    for x, y, c1, c2 in [(-.37, -.02, (.03, .17, .10), (.08, .30, .19)), (-.33, .16, (.03, .13, .24), (.09, .27, .4)), (-.05, .02, (.30, .42, .38), (.48, .6, .55)), (-.17, -.14, (.12, .05, .01), (.24, .11, .02)), (-.4, .08, (.03, .17, .10), (.08, .30, .19))]:
-        glass.append(put(lump((R(.014, .02), R(.011, .015), .0065), .22, 2, mat_noise(c1, c2, 40)), x, y, rot=(0, 0, R(0, 360)), sink=.001))
-    return gr, {'Base': base, 'Item': item, 'Find_Glass': glass, 'Find_Waterweed': seaweed_green(-.14, .3)}, {'Plants': [grass([(.5, .35, 0), (.58, .2, 0), (.5, -.4, 0), (.62, -.2, 0)], 'cd', (.8, 1.1), 420)]}, {}
+    for x, y, c1, c2 in [(-.10, -.40, (.03, .17, .10), (.08, .30, .19)), (-.05, -.35, (.03, .13, .24), (.09, .27, .4)), (-.02, -.43, (.30, .42, .38), (.48, .6, .55)), (-.15, -.46, (.12, .05, .01), (.24, .11, .02))]:
+        glass.append(put(lump((R(.016, .022), R(.012, .016), .0075), .22, 2, mat_noise(c1, c2, 40)), x, y, rot=(0, 0, R(0, 360)), sink=.001))
+    return gr, {'Base': base, 'Item': item, 'Find_Glass': glass, 'Find_Waterweed': seaweed_green(-.12, .42)}, {'Plants': [grass([(.5, .35, 0), (.58, .2, 0), (.5, -.4, 0), (.62, -.2, 0)], 'cd', (.8, 1.1), 420)]}, {}
 
 def seaweed_green(x, y):
     return seaweed(x, y, 14, .08, .22, ((.05, .11, .012), (.13, .22, .04)))

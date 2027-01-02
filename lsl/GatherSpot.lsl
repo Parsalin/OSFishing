@@ -63,6 +63,11 @@
 //   animations: berry_idle, berry_shake, berry_peek, berry_pick
 //   sounds:     berry_leaves, berry_patter, berry_grass, berry_find
 //   object:     OSFishing Basket (held), OSFishing Berry Basket (to keep, with berry_toss and berry_pop inside it)
+//               shells (a crafting part; bare hands, no tool)
+//   animations: beach_idle, beach_brush, beach_lift, beach_toss
+//   sounds:     sand_brush, shell_lift, sand_thud, beach_find, and wave_wash: with each wave on
+//               the page, and now and then while nobody is there
+//   object:     OSFishing Shell Necklace: only to keep
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -86,7 +91,9 @@
 //                                         cut: the wire goes through, snag: a stone stopped it;
 //                                         puff: smoke, snap: wax comes off, sting: it did not;
 //                                         turn: a leaf is turned over, snip: one is cut, nettle: ouch;
-//                                         catch: berries in the basket, miss: in the grass, green: only leaves
+//                                         catch: berries in the basket, miss: in the grass, green: only leaves;
+//                                         wave: one runs up the beach, brush: sand swept away, shell: a whole
+//                                         one is lifted, dud: not a whole one, over the shoulder with it
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -120,9 +127,9 @@ string  SND_TICKLE = "";
 string  SND_SNAG = "";       // a wire belongs here: it caught on a stone
 string  ANIM_STING = "";     // smoke belongs here: a hand among the bees
 string  SND_STING = "";
-string  ANIM_TURN = "";      // leaves belong here: one is turned over, not cut
+string  ANIM_TURN = "";      // leaves belong here: one is turned over, not cut. On a beach: sand is brushed away
 string  SND_TURN = "";
-string  ANIM_HURT = "";      // and that was a nettle
+string  ANIM_HURT = "";      // and that was a nettle. On a beach: no good, and thrown away
 string  SND_HURT = "";
 string  SND_MISS = "";       // berries belong here: these fell in the grass
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
@@ -276,6 +283,21 @@ setKind() {
         SND_MISS = "berry_grass";
         DUST = <0.22, 0.40, 0.14>;
         DIP_SEC = 0.55;
+        DIG_SEC = 1.25;
+        return;
+    }
+    if (llGetInventoryType("beach_idle") == INVENTORY_ANIMATION) {
+        KIND = "beach_pile";
+        STAND = <-0.66, 0.0, 0.11>;
+        TOOL = "";
+        KEEP = "OSFishing Shell Necklace";
+        ANIM_IDLE = "beach_idle"; ANIM_ACT = "beach_lift"; ANIM_FIND = "";
+        ANIM_TURN = "beach_brush"; SND_TURN = "sand_brush";
+        ANIM_HURT = "beach_toss"; SND_HURT = "sand_thud";
+        SND_ACT = "sand_brush";   SND_BAIT = "shell_lift"; SND_FIND = "beach_find";
+        SND_ALONE = "wave_wash";
+        DUST = <0.70, 0.56, 0.38>;
+        DIP_SEC = 0.5;
         DIG_SEC = 1.25;
         return;
     }
@@ -607,6 +629,11 @@ giveTool() {
 
 // Act out one go. Another one that comes in meanwhile takes over.
 act(string result, string part) {
+    if (part == "wave") {
+        hideFinds();         // the sea takes it back
+        playSound(SND_ALONE, 0.5);
+        return;
+    }
     if (SND_ROPE != "" && (part == "out" || part == "rope")) {
         if (!gOut) {                     // over the side with it
             gResult = "";                // the last haul is over, seen or not
@@ -637,8 +664,8 @@ act(string result, string part) {
         string go = ANIM_ACT;
         if (pick) go = ANIM_PICK;
         else if (part == "roll" && ANIM_ADD != "") go = ANIM_BAIT;
-        else if (part == "turn" && ANIM_TURN != "") go = ANIM_TURN;
-        else if (part == "nettle" && ANIM_HURT != "") go = ANIM_HURT;
+        else if ((part == "turn" || part == "brush") && ANIM_TURN != "") go = ANIM_TURN;
+        else if ((part == "nettle" || part == "dud") && ANIM_HURT != "") go = ANIM_HURT;
         else if (ANIM_STING != "" && part == "sting") go = ANIM_STING;
         else if (ANIM_STING != "" && part != "puff") go = ANIM_BAIT;     // the wax, whatever was found with it
         else if ((part == "flour" || part == "water") && ANIM_ADD != "") go = ANIM_ADD;
@@ -655,6 +682,7 @@ act(string result, string part) {
         if (part == "swap") playSound(SND_SWAP, 0.5);
         if (part == "sting") playSound(SND_STING, 0.55);
         gDigAt = llGetTime() + DIG_SEC;
+        if (part == "dud") gDigAt += 0.65;     // it has to come down first
         if (pick || go == ANIM_BAIT || go == ANIM_STING) gDipAt = 0.0;
         else if (go == ANIM_ADD) gDipAt = llGetTime() + 1.2;     // shaken off over the dough
         else if (DIP_SEC > 0.0) gDipAt = llGetTime() + DIP_SEC;
@@ -672,9 +700,10 @@ dip() {
         playSound(SND_WATER, 0.5);
         return;
     }
-    if (ANIM_TURN != "" && (gPart == "turn" || gPart == "nettle")) {
-        if (gPart == "turn") playSound(SND_TURN, 0.5);
-        else playSound(SND_HURT, 0.55);
+    if (ANIM_TURN != "" && (gPart == "turn" || gPart == "nettle" || gPart == "brush")) {
+        if (gPart == "brush") puff();
+        if (gPart == "nettle") playSound(SND_HURT, 0.55);
+        else playSound(SND_TURN, 0.5);
         return;
     }
     if (gPart == "flour" && SND_FLOUR != "") playSound(SND_FLOUR, 0.5);
@@ -692,7 +721,7 @@ dip() {
 turnUp() {
     string r = gResult;
     gResult = "";
-    gEmpty = (r == "none");
+    gEmpty = (r == "none" && SND_ROPE != "");     // only a trap comes up empty: a patch still has what it had
     setTrap(FALSE);
     if (DIP_SEC == 0.0) puff();
     else if (SND_MISS != "" && r != "none" && gHeld) llRegionSay(gHoldCh, "FULL");   // berries in their basket, once it is in the hand
@@ -703,6 +732,7 @@ turnUp() {
         playSound(SND_BAIT, 0.6);
     }
     else if (gPart == "miss") playSound(SND_MISS, 0.5);
+    else if (gPart == "dud") playSound(SND_HURT, 0.5);
     else if (r == "find") {
         anim(ANIM_FIND, TRUE);
         if (ANIM_STING != "" || SND_MISS != "") playSound(SND_BAIT, 0.5);     // the wax came off, the berries are in, as well
@@ -710,6 +740,7 @@ turnUp() {
         hideFinds();
         string name = "Find_" + llToUpper(llGetSubString(gPart, 0, 0)) + llGetSubString(gPart, 1, -1);
         if (gPart == "wax") name = "Find_Beeswax";
+        if (gPart == "weed") name = "Find_Waterweed";
         if (linkNamed(name)) {
             gShown = name;
             gHideAt = llGetTime() + FIND_SEC;

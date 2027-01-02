@@ -53,7 +53,7 @@ function dig(x, y, r, v) {
   const f = dx.createRadialGradient(40, 40, r * .2, 40, 40, r); f.addColorStop(0, `rgba(0,0,0,${v})`); f.addColorStop(1, 'rgba(0,0,0,0)'); dx.globalCompositeOperation = 'destination-in'; dx.fillStyle = f; dx.fillRect(0, 0, 80, 80); px.drawImage(dab, x - 40, y - 40);
 }
 function trail(c) {
-  const v = c.on * (1 - .9 * Math.min(1, c.rub / RUB)) * (c.bare ? 0 : 1); if (v < .02 || c.up) return;
+  const v = c.on * (1 - .9 * Math.min(1, c.rub / RUB)) * (c.bare ? 0 : 1); if (v < .02 || c.up || (old() && c.is === 'whole')) return;
   const n = c.size / 100, L = 46 + 84 * n, sway = (hash(c.look + 4) - .5) * .30, k = .5 + .5 * n; g.lineCap = 'round';
   for (let q = 0; q < (n > .55 ? 3 : n > .3 ? 2 : 1); q++) for (const s of [-1, 1]) {
     const l = L * (1 - .30 * q), a = .52 - .15 * q + .10 * hash(c.look + 3), y0 = c.y - 2 - 9 * q * k, sp = (9 + 9 * n) * (1 - .34 * q), P = e => [c.x + s * (sp * Math.sin(Math.min(1, e * 4) * 1.57) + e * l * Math.sin(a) * (1 - .35 * e)) + e * l * sway + 1.2 * Math.sin(e * 7 + c.look + q), y0 + 7 * k * (1 - Math.min(1, e * 4)) - e * l * Math.cos(a)];

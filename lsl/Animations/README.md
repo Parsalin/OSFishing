@@ -125,6 +125,10 @@ animation that's missing.
 | `berry_peek` | GatherSpot (berries) | 5 | no | Looks into the basket, takes one and eats it at 2 s (over `berry_idle`) |
 | `berry_pick` | GatherSpot (berries) | 5 | no | Something picked at 1 s, and up to the nose (over `berry_idle`) |
 | `berry_toss` | GatherTool (kept basket) | 5 | no | Whole body: a flick at 0.85 s, caught in the mouth at 2 s |
+| `beach_idle` | GatherSpot (shells) | 4 | yes | Kneeling over the sand, bare hands, the right one wandering |
+| `beach_brush` | GatherSpot (shells) | 5 | no | Four soft strokes over the sand from 0.45 s (over `beach_idle`) |
+| `beach_lift` | GatherSpot (shells) | 5 | no | Lifted at 0.7 s, sand blown off it at 1.65 s, a good look (over `beach_idle`) |
+| `beach_toss` | GatherSpot (shells) | 5 | no | Lifted, one look, over the right shoulder at 1.6 s (over `beach_idle`) |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

@@ -70,6 +70,7 @@ stalk: faces 0, 1, 2 the kernels from the tip down, 3 cob and husk.
 `hand_smoke` is the smouldering grass alone, to hold; `hand_candle` the candle, to keep: face 0 the flame, 1 the wax. Pictures for the page: `hive_film.py`.
 `hand_snips` is the garden snips alone, to hold; `hand_sprig` the herb sprig, to keep: its leaves mask 100. Pictures for the page: `herb_film.py`.
 `hand_basket` is the berry basket, to hold and to keep (face 0 the berries). Pictures for the page: `berry_film.py`.
+`hand_necklace` is the shell necklace, only to keep: worn on the neck. Pictures for the page: `beach_film.py`.
 `hand_wire` is the clay wire alone, to hold; `hand_fish` the clay fish, to keep. Pictures for the page: `clay_film.py`.
 `hand_shell` is the seashell alone, to keep and listen to. Pictures for the page: `rope_film.py`.
 
