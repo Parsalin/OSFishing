@@ -29,8 +29,8 @@
 vector   HOLD_POS = <0.088, -0.041, -0.045>;
 vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, blade low in front of the thumb
 // A sprig behind the right ear, from the skull.
-vector   EAR_POS  = <-0.085, 0.015, -0.070>;
-vector   EAR_ROT  = <15.0, -18.0, 0.0>;
+vector   EAR_POS  = <-0.101, 0.014, -0.064>;
+vector   EAR_ROT  = <17.0, -24.0, 0.0>;
 vector   PALM     = <0.0, 0.0, -0.015>;   // it turns around this point, so the handle stays in the hand
 integer  WAIT_SEC = 60;                   // to answer the viewer's question
 

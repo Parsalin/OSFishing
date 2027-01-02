@@ -383,4 +383,6 @@ count on the HUD, standing up puts the tool away.
 - To keep: a sprig for behind the ear. `GatherTool` puts it there the first time it is
   worn on the skull (`EAR_POS`, `EAR_ROT`).
 - Kneeling, a hand that goes up to the face needs its elbow to hang: `lpole=FACE`.
-- Not in-world yet: the seat, the grip and the ear are guesses.
+- In-world (2027-01-02): seat and grip were right as guessed; the sprig came out of the
+  hair by 2 cm. Links: 2 Plants, 3 Item (mask 100 too), 4 Tool, 5 Find_Beeswax.
+- Scissors: the sharp edge of each blade is inside. Mirrored, they look swung past each other.
