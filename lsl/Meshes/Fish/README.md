@@ -64,11 +64,13 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 
 ## Good to know
 
-- **An animesh is always drawn at the size it was built**, whatever size the prim is. Another held size
-  is another build: `python build.py swordfish --sizes 50-150/10` writes 50% to 150% of it in steps of 10%
-  into `<fish>/sizes/`, as `<fish>_050.dae` and so on (100% is the normal file). `SIZES.jpg` shows both fish
-  done so far, swordfish and jellyfish. Use the size's own `.anim` where there is one (flop; the jellyfish's
-  swim too), the normal one otherwise. Same skin and bumps for every size. Plaque versions just resize.
+- **An animesh is always drawn at the size it was built**, whatever size the prim is, so each fish has a set
+  of sizes in `<fish>/sizes/`: `<fish>_050.dae` is half as long as normal, `_175` is 1.75 times (100% is the
+  normal file). Each size has its own three `.anim`: a bigger fish moves slower. Skin and bumps are the same for
+  all. Plaque versions just resize. `SIZES.jpg` shows five of the sets.
+- **Which sizes:** 25% steps, from the smallest to the biggest that fish can be in the game. 100% is the game's
+  usual weight, and size = cube root of (weight / usual weight). `python sizes.py` prints the table and holds the
+  weights. Run `build.py <fish>... --sizes auto` after changing weights, or `--sizes 50-300/25` for any range.
 - The object's own position is where the hand goes: lower jaw (bass), behind the head (eel), mouth
   (flounder), throat (shark), bill (marlin). Attached to a hand, that point sits in the palm.
 - The fish faces +X, up is +Z. `_flop` is for a fish lying on its **right** side (+Y up).
