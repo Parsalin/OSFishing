@@ -62,6 +62,29 @@ open, for a plaque), `_LOD2/1/0` of both, `_skin.png`, `_bumps.png` (normal map)
 
 The `_mount` needs only Include textures. It can be resized like any prim, so a plaque can scale it by weight.
 
+## In a tank
+
+Put `TankInfo.lsl` in the glass (an upright, hollowed cylinder) and `FishSwimInTank.lsl` in the fish instead of
+`FishMoves.lsl`, with its `_swim` animation, then move the fish inside the glass. The fish asks which tank it is in,
+gets the inside size, and swims slow circles with a dart across every 15-35 seconds (`DART_MIN`, `DART_MORE`).
+
+## In-world so far (2027-01-02)
+
+WonderVerse, sim Coastal Seashells, uploaded by Matthew, on his own avatar.
+
+- All 35 normal-size fish and their 105 animations are uploaded, under their file names. Not yet: the `sizes/`, the `_mount`
+  plaques, the `_bumps.png`.
+- One of each is set out on the floor, animesh on: 5 rows of 7 from <726, 170.5, 500.5>, 0.5 m apart, rows 2 m apart.
+  Only the golden koi has its animations and a script; fins (masking), body (no alpha), shine and bumps are still to do on all.
+- The golden koi swims in the glass cylinder "Tank Glass.", which holds `TankInfo`. Its `FishMoves` is inside but not running.
+  Resizing or moving the tank while it swims is not tested yet.
+- Nose up or down goes through `facing()` in the script, never through one `llEuler2Rot(<0, pitch, yaw>)`: that tilts towards
+  the east whatever the heading, so the koi climbed nose down when swimming west. Measured right since 2027-01-02.
+- `_flop` looks wrong on an upright fish: `FishMoves.lsl` should lay it on its right side first. `_held` is not tested.
+- `inworld_load.py` fills the viewer's import list, `inworld_track.py` follows a fish. Uploading needs Matthew's Allow on screen.
+- A script that compiles with a wrong function name gives no error on this grid: it just never runs (`llNormRot` is not a
+  real function). Read every warning of the viewer's `lsl_syntax_check`.
+
 ## Good to know
 
 - **Files built before 2027-01-02, 07:00 are inside out** (every body but the jellyfish's, and the turtle's head and
