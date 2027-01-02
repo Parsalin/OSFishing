@@ -36,7 +36,7 @@ string  gApiUrl = "https://osfishing.flamesfall.net/api/";
 // Script version, "YYYY.MM.DD.NN". Bumped automatically on every edit by
 // .claude/bump_version.ps1 (PostToolUse hook); never edit it by hand.
 // Sent with every hud_status and shown under Settings > devices.
-string  HUD_VERSION = "2027.01.01.05";
+string  HUD_VERSION = "2027.01.02.01";
 
 // ── Pairing State (lives only in script memory) ──
 integer gTokenId      = 0;
@@ -449,6 +449,22 @@ toRod(string msg) {
     }
 }
 
+// ── Fish put out in the world ──
+// A prim named FishRezzer holds the fish and FishRezzer.lsl, which explains
+// the messages. Without that prim nothing here does anything.
+integer TO_REZZER     = 7710010;
+integer FROM_REZZER   = 7710011;
+integer LINK_REZZER   = -1;
+key     gHangReq      = NULL_KEY;   // trophy_hang in flight
+key     gHangBoard    = NULL_KEY;
+integer CH_BOARD      = -7710011;   // same in TrophyPlaque.lsl
+float   VICTORY_SEC   = 12.0;       // how long a catch is held up (a key ends it)
+float   gVictoryFrom  = 0.0;
+
+toFish(string msg) {
+    if (LINK_REZZER != -1) llMessageLinked(LINK_REZZER, TO_REZZER, msg, NULL_KEY);
+}
+
 // ── Gather point we're gathering at (replies go to its key, not the region) ──
 key     gGatherKey  = NULL_KEY;
 integer gGatherId   = 0;
@@ -479,6 +495,7 @@ scanLinks() {
     if (gPopupOpen) closePopup();   // with the old link numbers, before they reset
     if (gPanelOpen) closePanel();
     LINK_POPUP_BACK = LINK_POPUP_MEDIA = LINK_POPUP_CLOSE = -1;
+    LINK_REZZER = -1;
     LINK_ROOT = LINK_LOGO = LINK_BAIT = LINK_CAST = LINK_TEXT = -1;
     LINK_TRACK = LINK_METER = LINK_FISH = -1;
     LINK_PANEL_BACK = LINK_PANEL_MEDIA = LINK_PANEL_CLOSE = LINK_PANEL_OPEN = LINK_PANEL_SWAP = -1;
@@ -506,6 +523,7 @@ scanLinks() {
         else if (name == "PopupBack")      LINK_POPUP_BACK = i;
         else if (name == "PopupMedia")     LINK_POPUP_MEDIA = i;
         else if (name == "PopupClose")     LINK_POPUP_CLOSE = i;
+        else if (name == "FishRezzer")     LINK_REZZER = i;
     }
 
     list missing = [];
@@ -1656,6 +1674,7 @@ doReelInFull(integer caughtFish, integer lineBroken) {
 }
 
 stopFishing() {
+    toFish("DROP");
     gState = STATE_IDLE;
     gCharging = FALSE;
     gBiteActive = FALSE;
@@ -1712,6 +1731,7 @@ integer letGo() {
 // Used after a catch, missed bite, line break, etc.
 // Player stays in the fishing session and can immediately cast again.
 resetToReady() {
+    toFish("DROP");
     gCharging = FALSE;
     gBiteActive = FALSE;
     gPlayerReeling = FALSE;
@@ -1797,6 +1817,15 @@ handlePush(string body) {
     else if (pushType == "prep_done") {
         // Something was chopped or made on the page: the table acts it out
         if (gPrepTable != NULL_KEY) llRegionSayTo(gPrepTable, CH_SPOT_TO_HUD, "PREP_DONE|" + jsonGet(body, "result"));
+    }
+    else if (pushType == "fish_spawn") {
+        // "Put in world" on the website
+        if (LINK_REZZER == -1) hudInfo("This HUD can't put fish out. Get the newest one.");
+        else {
+            toFish("WORLD|" + jsonGet(body, "species_id") + "|" + jsonGet(body, "name") + "|" + jsonGet(body, "weight")
+                + "|" + jsonGet(body, "rarity") + "|" + jsonGet(body, "fish_id"));
+            hudInfo("Here is your " + jsonGet(body, "name") + ". Move it into water, or onto your trophy board.");
+        }
     }
     else if (pushType == "gather_fit") sendFit(jsonGet(body, "fit"));
     else if (pushType == "gather_act") {
@@ -1886,6 +1915,17 @@ default {
 
     // SimOwnerCheck.lsl: the sim says our wearer owns it. Pass it on, signed.
     link_message(integer sender, integer num, string region, key id) {
+        if (num == FROM_REZZER) {
+            list fa = llParseString2List(region, ["|"], []);
+            if (llList2String(fa, 0) == "SAY") hudInfo(llList2String(fa, 1));
+            else if (llList2String(fa, 0) == "TROPHY" && gToken != "" && !gPairing) {
+                gHangBoard = (key)llList2String(fa, 2);
+                string waiting = gHttpAction;
+                gHangReq = apiCall("trophy_hang", "fish_id=" + llList2String(fa, 1));
+                gHttpAction = waiting;
+            }
+            return;
+        }
         if (num != 7710009 || id != gOwner || gToken == "" || gPairing) return;
         if (region != llGetRegionName()) return;
         string pendingAction = gHttpAction;   // another request may still be waiting on it
@@ -2059,6 +2099,16 @@ default {
         integer chargeMask = CONTROL_UP | CONTROL_FWD;
         integer reelMask   = CONTROL_DOWN | CONTROL_BACK;
 
+        // ── Holding up a catch: a fresh key press puts it away ──
+        // (not at once: the reel key is still going down from the fight)
+        if (gState == STATE_VICTORY) {
+            if ((held & change) && llGetTime() - gVictoryFrom > 2.0) {
+                gVictoryDeadline = llGetTime();
+                restoreTimer();
+            }
+            return;
+        }
+
         // ── CHARGING: hold charge key to charge, release to cast ──
         if (gState == STATE_CHARGING) {
             if (change & chargeMask) gHoldAt = llGetTime();
@@ -2151,6 +2201,8 @@ default {
                     }
 
                     toRod("ROD_HOOKSET|" + (string)gBobberKey);
+                    if (!gIsJunkFight) toFish("LINE|" + (string)gFishSpeciesId + "|" + gFishName + "|" + fmtWeight(gFishWeight)
+                        + "||" + (string)gBobberKey);
 
                     gState = STATE_FIGHT;
                     gFightElapsed = 0.0;
@@ -2223,7 +2275,7 @@ default {
         }
         guideUpdate();
 
-        // Victory delay - hold controls/camera for 5s after catch then release
+        // Victory delay - the catch is held up for a while, then ready for the next cast
         if (gState == STATE_VICTORY) {
             if (llGetTime() < gVictoryDeadline) { restoreTimer(); return; }
             safeStopAnim("fishing_landed"); safeStopAnim("cheer");
@@ -2419,6 +2471,10 @@ default {
 
                 if (newState != gFishState) {
                     gFishState = newState;
+                    if (newState == FISH_RUSHING_LEFT) toFish("PULL|LEFT");
+                    else if (newState == FISH_RUSHING_RIGHT) toFish("PULL|RIGHT");
+                    else if (newState == FISH_STRUGGLING) toFish("PULL|THRASH");
+                    else toFish("PULL|TIRED");
                     gFishStateTime = 0.0;
                     // Exhausted lasts 2-4s, active states last 3-6s
                     if (gFishState == FISH_EXHAUSTED) {
@@ -2806,6 +2862,19 @@ default {
             sendFit(jsonGet(body, "fit"));
             if (gPrepSpot) openPopup("gather");
             else openPopup("craft");
+            return;
+        }
+        // A fish was put on a trophy board: the server made it a trophy, so
+        // tell the board what to show, and the loose fish goes.
+        if (req == gHangReq) {
+            gHangReq = NULL_KEY;
+            if (status == 200) llRegionSayTo(gHangBoard, CH_BOARD, "HANG|" + jsonGet(body, "board"));
+            else {
+                string no = jsonGet(body, "error");
+                if (no == "") no = "The fish couldn't be hung up. Try again in a moment.";
+                hudInfo(no);
+            }
+            toFish("HUNG|" + (string)(status == 200));
             return;
         }
         // Touched a market: the server agreed we're there, so open its page.
@@ -3239,9 +3308,14 @@ default {
                 llRegionSay(CH_SPOT_TO_HUD, "DELIVER_JUNK|" + (string)gCurrentSpotId + "|" + junkItem + "|" + (string)gOwner);
             }
 
-            // Enter victory state - 5 second delay before releasing controls
+            // Hold it up: the fish itself goes from the line to the hand
             gState = STATE_VICTORY;
-            gVictoryDeadline = llGetTime() + 5.0;
+            gVictoryFrom = llGetTime();
+            gVictoryDeadline = gVictoryFrom + 5.0;
+            if (!gIsJunkFight) {
+                gVictoryDeadline = gVictoryFrom + VICTORY_SEC;
+                toFish("HOLD|" + (string)gFishSpeciesId + "|" + gFishName + "|" + fmtWeight(gFishWeight) + "|" + rarity);
+            }
             restoreTimer();
             return;
         }

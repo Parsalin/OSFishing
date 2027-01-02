@@ -6,8 +6,8 @@ The textures in this folder are made by `make_textures.py` (HTML/SVG screenshott
 
 ## Quick build
 
-1. Rez **18 cubes** and link them (root + 17). To add the market popup to an older 15-prim HUD, link three more cubes to it and run the builder again. The root becomes the bar.
-2. Put every `hud_*.png` texture, `FishingHUD.lsl` and `SimOwnerCheck.lsl` in the **root** prim.
+1. Rez **19 cubes** and link them (root + 18). To add the fish to an older 18-prim HUD, link one more cube and run the builder again. To add the market popup to an older 15-prim HUD, link three more cubes to it and run the builder again. The root becomes the bar.
+2. Put every `hud_*.png` texture, `FishingHUD.lsl` and `SimOwnerCheck.lsl` in the **root** prim. In the prim named **FishRezzer** go `FishRezzer.lsl` and the 35 fish, `fish_1` to `fish_35` (the number is the species id), each holding `GameFish.lsl`.
 3. Drop [`lsl/Extra Tools/FishingHUD_Builder.lsl`](../../Extra%20Tools/FishingHUD_Builder.lsl) into the root. It names, sizes, places and textures every prim, resets the HUD script and removes itself (drop in a fresh copy to rebuild).
 4. Wear it on **HUD Bottom**. On the first wear after a build (or for a new owner) the script puts the bar at bottom centre, ~32px above the screen edge. After that you can move it.
 
@@ -55,6 +55,7 @@ Every prim is a box, flat on X (0.01 m). Layer 0 is at the back; each layer is 0
 | `PopupClose` | 32 × 32 | −212, 522 | 6 | icons cell 8 | Close the popup |
 | `TutorialText` | 10 × 10 | −300, 10 | 1 | transparent | Tutorial hover text, right of the bar |
 | `TutorialPointer` | 60 × 60 | moves | 3 | icons cell 10 | Yellow ring the script sizes and puts over the button to press |
+| `FishRezzer` | 10 × 10 | 300, 10 | 1 | transparent | Holds the fish and puts them out |
 
 "Hidden" means tiny **and** transparent: a transparent prim still catches clicks. The script records each hidden prim's built size and position in linkset data (`hud_size_<name>`, `hud_pos_<name>`) on its first run; the builder clears those, so rebuild with the builder rather than resizing by hand.
 

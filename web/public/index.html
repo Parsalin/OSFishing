@@ -706,6 +706,11 @@ async function saveFish(fishId) {
   else showToast(r.error, true);
 }
 
+async function spawnFish(fishId) {
+  const r = await api('web_fish_spawn', { fish_id: String(fishId) });
+  showToast(r.success ? r.message : r.error, !r.success);
+}
+
 async function returnFishToInventory(savedId) {
   const r = await api('web_trophy_return', { saved_id: String(savedId) });
   if (r.success) { showToast(r.message); loadTrophy(); loadFishInventory(); }
@@ -1727,6 +1732,7 @@ const GUIDE = [
     'A Magnet finds more junk and almost no fish. If the line snaps, the Magnet is gone.')],
   ['trophies','Trophies','plaque wall save', () => li(
     'Press the trophy next to a fish in My catch to keep it.',
+    'Press Put in world and your HUD puts a copy in front of you. Move it into a pond and it swims, onto your trophy board and it hangs there.',
     'Touch a Trophy Plaque in-world to hang it on the wall, at its real size.')],
   ['land','A fishing hole on your land','own spot sim owner region rez setup place', () => li(
     'Rez a Fishing Spot at the water and touch it. It asks for the water, a name, and who may fish.',
@@ -1765,6 +1771,11 @@ function renderHelp() {
 // PAGE: FISH INVENTORY
 // ═══════════════════════════════════════════════
 function renderFishInventory() {
+  // In the HUD panel the last column is out of sight, so the buttons go under the name there.
+  const actions = f => [
+    h('button',{class:'btn btn-ghost btn-sm',onClick:()=>sellFish([f.id])},'Sell'),
+    h('button',{class:'btn btn-ghost btn-sm',title:'Your HUD puts a copy in front of you. You keep the fish.',onClick:()=>spawnFish(f.id)},'Put in world'),
+    f.traded==1 ? null : h('button',{class:'btn btn-ghost btn-sm',style:{color:'var(--gold)'},title:'Keep as a trophy',onClick:()=>saveFish(f.id)},'🏆')];
   const filter = state.fishFilter, sort = state.fishSort;
   let fish = (state.fishInventory||[]).filter(f => filter === 'all' || f.rarity_name === filter);
   if (sort === 'weight') fish.sort((a,b) => b.weight - a.weight);
@@ -1780,14 +1791,12 @@ function renderFishInventory() {
     h('div',{class:'section-header'},h('h2',{class:'section-title'},'My catch'),h('span',{style:{fontSize:'var(--f3)',color:'var(--text-secondary)'}},'Total value: ',h('strong',{style:{color:'var(--accent)'}},totalValue+' pts'))),
     h('div',{class:'filter-bar'},...filterBtns,h('div',{style:{marginLeft:'auto',display:'flex',gap:'6px'}},...sortBtns)),
     h('div',{class:'card'},h('div',{class:'table-wrap'},h('table',null,
-      h('thead',null,h('tr',null,...['Species','Weight','Rarity','Spot','Bait','Value','Actions'].map(hd=>h('th',null,hd)))),
+      h('thead',null,h('tr',null,...['Species','Weight','Rarity','Spot','Bait','Value',...(isEmbed() ? [] : ['Actions'])].map(hd=>h('th',null,hd)))),
       h('tbody',null,...fish.map(f=>h('tr',null,
-        h('td',{style:{fontWeight:600}},f.species_name, f.traded==1 ? h('span',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginLeft:'6px'}},'bought') : null),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
+        h('td',{style:{fontWeight:600}},f.species_name, f.traded==1 ? h('span',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginLeft:'6px'}},'bought') : null, isEmbed() ? h('div',{style:{margin:'6px 0 0 -12px',whiteSpace:'nowrap'}},...actions(f)) : null),h('td',null,f.weight+' lbs'),h('td',null,rarityBadge(f.rarity_name)),
         h('td',{style:{color:'var(--text-secondary)'}},f.spot_name||'—'),h('td',{style:{color:'var(--text-secondary)'}},f.bait_name||'—'),
         h('td',null,h('span',{style:{fontWeight:700,color:'var(--accent)'}},(f.system_price||0)+' pts'), f.system_price < f.point_value ? h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)'}},'Market: '+f.point_value) : null),
-        h('td',null,h('button',{class:'btn btn-ghost btn-sm',onClick:()=>sellFish([f.id])},'Sell'),
-          f.traded==1 ? null : h('button',{class:'btn btn-ghost btn-sm',style:{color:'var(--gold)'},onClick:()=>saveFish(f.id)},'🏆')
-        )
+        isEmbed() ? null : h('td',null,...actions(f))
       )))
     ))),
     h('div',{style:{display:'flex',gap:'10px',marginTop:'16px'}},
@@ -3902,6 +3911,7 @@ function renderTrophy() {
             // Actions
             h('div',{style:{display:'flex',gap:'8px'}},
               h('button',{class:'btn btn-ghost btn-sm',onClick:()=>returnFishToInventory(f.saved_id)},'↩ Return'),
+              h('button',{class:'btn btn-ghost btn-sm',title:'Your HUD puts a copy in front of you. You keep the fish.',onClick:()=>spawnFish(f.fish_id)},'Put in world'),
               h('div',{style:{fontSize:'var(--f1)',color:'var(--text-muted)',marginLeft:'auto',alignSelf:'center'}},
                 'ID #'+f.fish_id
               )

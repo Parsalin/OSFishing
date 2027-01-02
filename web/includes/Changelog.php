@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-02-live-fish', 'date' => '2027-01-02', 'type' => 'new',
+         'text' => 'Your fish are real now. The fish you hook fights under your bobber, and when you land it you hold it up for everyone to see. In My catch, "Put in world" sets a copy of any fish in front of you, and you keep the fish. On the ground it flops about, in water it swims, and on your trophy board it hangs as a trophy. One at a time. This needs the newest HUD.'],
         ['id' => '2027-01-02-gathering-page', 'date' => '2027-01-02', 'type' => 'new',
          'text' => 'Gathering has a page of its own, with pictures of all fourteen places and the little game at each one: osfishing.flamesfall.net/gathering.html'],
         ['id' => '2027-01-01-leaderboard-look', 'date' => '2027-01-01', 'type' => 'changed',

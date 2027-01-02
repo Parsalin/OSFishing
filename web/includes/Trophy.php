@@ -74,6 +74,76 @@ class Trophy
         return ['message' => 'Note updated'];
     }
 
+    /** First HUD that can put fish out (FishRezzer.lsl). */
+    const SPAWN_HUD = '2027.01.02.01';
+
+    /** One of this player's own fish, in the inventory or a trophy. */
+    private static function ownFish(int $playerId, int $playerFishId): array {
+        $stmt = db()->prepare('
+            SELECT pf.id, pf.fish_species_id, pf.weight, pf.status, pf.caught_at,
+                   fs.name AS species, rt.name AS rarity, bt.name AS bait,
+                   sp.region_name AS region, psf.note
+              FROM player_fish pf
+              JOIN fish_species fs ON fs.id = pf.fish_species_id
+              JOIN rarity_tiers rt ON rt.id = pf.rarity_id
+              LEFT JOIN bait_types bt ON bt.id = pf.bait_used_id
+              LEFT JOIN fishing_spots sp ON sp.id = pf.spot_id
+              LEFT JOIN player_saved_fish psf ON psf.player_fish_id = pf.id AND psf.player_id = pf.player_id
+             WHERE pf.id = :id AND pf.player_id = :pid AND pf.status IN (\'held\', \'saved\')
+        ');
+        $stmt->execute([':id' => $playerFishId, ':pid' => $playerId]);
+        $fish = $stmt->fetch();
+        if (!$fish) json_error("You don't have that fish any more.");
+        return $fish;
+    }
+
+    /** "Put in world": the HUD puts a copy out to play with. The fish itself stays where it is. */
+    public static function spawn(int $playerId, int $playerFishId): array {
+        $fish = self::ownFish($playerId, $playerFishId);
+
+        // The HUD PairingAuth::pushToPlayer would reach. It checks in every 30 min.
+        $stmt = db()->prepare('
+            SELECT hud_version, last_used > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 40 MINUTE) AS fresh
+              FROM hud_tokens
+             WHERE player_id = :pid AND is_active = 1 AND revoked_at IS NULL
+             ORDER BY callback_url IS NULL, last_used DESC LIMIT 1
+        ');
+        $stmt->execute([':pid' => $playerId]);
+        $hud = $stmt->fetch();
+        if (!$hud || !$hud['fresh']) json_error('Wear your OSFishing HUD first. It puts the fish out for you.');
+        if (strcmp((string)$hud['hud_version'], self::SPAWN_HUD) < 0) json_error('Your HUD is too old for this. Get the newest one.');
+
+        PairingAuth::pushToPlayer($playerId, [
+            'type'       => 'fish_spawn',
+            'fish_id'    => (int)$fish['id'],
+            'species_id' => (int)$fish['fish_species_id'],
+            'name'       => $fish['species'],
+            'weight'     => number_format((float)$fish['weight'], 2, '.', ''),
+            'rarity'     => $fish['rarity'],
+        ]);
+        return ['message' => $fish['species'] . ' is on its way. Look in front of you.'];
+    }
+
+    /**
+     * The player put a fish on their trophy board: make it a trophy (unless it
+     * is one) and say what the board shows. Bought fish are refused by saveFish.
+     */
+    public static function hang(int $playerId, int $playerFishId): array {
+        $fish = self::ownFish($playerId, $playerFishId);
+        if ($fish['status'] === 'held') self::saveFish($playerId, $playerFishId);
+        $clean = static fn($v) => trim(str_replace(['|', ';', "\r", "\n"], ' ', (string)$v));
+        return ['board' => implode('|', [
+            (int)$fish['fish_species_id'],
+            $clean($fish['species']),
+            number_format((float)$fish['weight'], 2, '.', ''),
+            $clean($fish['rarity']),
+            $clean($fish['region']),
+            substr((string)$fish['caught_at'], 0, 10),
+            $clean($fish['bait']),
+            mb_substr($clean($fish['note']), 0, 60),
+        ])];
+    }
+
     /**
      * Get all saved fish for a player.
      */

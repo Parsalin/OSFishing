@@ -166,7 +166,9 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - **BaitVendor** — buyable bait (system-supplied) with cooldowns, price tags.
 - **ShopRegister** — placed by players to register a "shop" location at their parcel.
 - **AccountRecoveryTerminal** — admin object (see Admin Objects). Touch for a one-time login link that lets you set a new password. Replaced PasswordReset, whose API action reset any player's password with no auth.
-- **TrophyPlaque** + **TrophyText** + **TrophyFish** — in-world trophy display, plaque rezzes a fish mesh at calibrated scale and rotation, with name/weight/rarity on a floating text plaque.
+- **GameFish** — the one script in all 35 animesh fish (`fish_<species id>`, made with `lsl/Meshes/Fish/inworld_prepare.py`). In a prim with **TankInfo** or in the sea it swims, elsewhere it drops and flops. Start number not 0 = put out by a rezzer: it says `WHO|<number>` and is told what it is for (LINE, HOLD, WORLD, MOUNT) on channel -7710010. A copy taken into inventory removes itself.
+- **FishRezzer** — script and the 35 fish in the HUD prim of that name. The root talks to it by link message 7710010 (messages in its header), answers come as 7710011. The hooked fish fights under the bobber, then the same fish is held up for 12 s (`VICTORY_SEC`; a fresh key press ends it). "Put in world" on My catch and Trophies: `web_fish_spawn` → push `fish_spawn` → a copy in front of the player, one at a time; the fish stays in the inventory.
+- **TrophyPlaque** + **TrophyText** — a trophy board. Put a spawned fish on it: fish → rezzer → HUD → signed `trophy_hang` (makes it a trophy, refuses bought fish) → the HUD tells the board what to show (-7710011), the loose fish goes and the board puts out its own. The board never calls the server; `trophy_for_plaque` is only for old plaques.
 
 ### First catch guide (in HUD)
 - No step counter: `guideStep()` works out the next thing to do from the HUD's own
@@ -187,7 +189,7 @@ player language; never spoil a discovery; never rename or reuse a shipped `id`.
 - Spot→HUD: -7710005. Markets share it: stall→HUD `MARKET_OPEN|<market id>|<toucher>`, HUD→stall `MARKET_ACK|<market id>`. Prep tables too: `TABLE_OPEN|<sitter>` / `TABLE_CLOSE|<sitter>`, HUD→table `TABLE_ACK` / `PREP_DONE|<chop, made or mush>`
 - Gather/Butcher: -7710006
 - Tournament: -7710007
-- Trophy: Fish→Plaque -7720001 (FISH_READY), Plaque→Fish -7720002 (FISH_SCALE)
+- Fish: -7710010 fish ↔ rezzer or board, -7710011 fish / HUD ↔ trophy board; tanks -7340211, schools and food -7340212
 
 ## Database (key tables)
 
@@ -324,8 +326,7 @@ HUD popup (`popup=1`, one page, no menu). Check all of them after a change.
 
 ### Trophies
 - Save fish from inventory → trophy collection (separate from sellable inventory)
-- Rez TrophyPlaque, touch to pick a saved fish to display
-- Rezzes fish mesh at interpolated scale, rarity-tinted lighting
+- Put a fish out from the website and move it onto a trophy board (TrophyPlaque); touch the board to take it down
 - Add notes, return trophy to inventory anytime
 
 ### Leveling

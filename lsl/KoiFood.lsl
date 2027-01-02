@@ -1,8 +1,8 @@
 // Goes in the water surface of a fish pond. Click the water: food is scattered there and the fish that hold
-// FishSwimInTank.lsl (koi, or any kind in its SCHOOLS) come for it. The food is drawn by a small linked prim
+// GameFish.lsl (koi, or any kind in its SCHOOLS) come for it. The food is drawn by a small linked prim
 // named "Food", which moves to where you clicked.
 
-integer SCHOOL_CHANNEL = -7340212;  // same in FishSwimInTank.lsl
+integer SCHOOL_CHANNEL = -7340212;  // same in GameFish.lsl
 float AGAIN = 1.0;                  // seconds between handfuls
 float HEIGHT = 0.5;                 // metres above the water the food falls from
 

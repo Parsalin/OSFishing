@@ -779,6 +779,11 @@ try {
             $fishId = (int)require_param('fish_id');
             json_success(FishInventory::requestPhysicalCopy((int)$player['id'], $fishId));
 
+        // ── A fish was put on its owner's trophy board ──
+        case 'trophy_hang':
+            $player = PairingAuth::requireHUD($action);
+            json_success(Trophy::hang((int)$player['id'], (int)require_param('fish_id')));
+
         // ── Fish: get inventory grouped (for HUD) ──
         case 'fish_inventory_grouped':
             $player = PairingAuth::requireHUD($action);
@@ -1536,6 +1541,10 @@ try {
             $fishId = (int)require_param('fish_id');
             $note = optional_param('note', '');
             json_success(Trophy::saveFish((int)$player['id'], $fishId, $note));
+
+        case 'web_fish_spawn':
+            $player = AuthEmbed::requireWeb();
+            json_success(Trophy::spawn((int)$player['id'], (int)require_param('fish_id')));
 
         case 'web_trophy_return':
             $player = AuthEmbed::requireWeb();

@@ -3,10 +3,11 @@
 // ============================================================
 // Lays out the minimal bar HUD described in lsl/Textures/HUD/BUILD.md.
 //
-// 1. Rez 18 cubes and link them into one object (root + 17 children).
+// 1. Rez 19 cubes and link them into one object (root + 18 children).
 //    Prims already named after a row below keep that job wherever they sit
 //    in the link order; unnamed cubes get the remaining rows.
 // 2. Put every hud_*.png texture and FishingHUD.lsl in the ROOT prim.
+//    The prim named FishRezzer gets FishRezzer.lsl and the fish_<number> objects.
 // 3. Drop this script in. It names, sizes, places and textures every prim,
 //    resets the HUD script, then removes itself so it can never rebuild over
 //    a layout you adjusted by hand. To rebuild, drop in a fresh copy.
@@ -58,7 +59,8 @@ list PRIMS = [
     "PopupMedia",       464, 392,     0,  309, 5, "hud_media_loading",     -1,
     "PopupClose",        32,  32,  -212,  522, 6, "hud_icons",              8,
     "TutorialText",      10,  10,  -300,   10, 1, "clear",                 -1,
-    "TutorialPointer",   60,  60,     0,  -60, 3, "hud_icons",             10
+    "TutorialPointer",   60,  60,     0,  -60, 3, "hud_icons",             10,
+    "FishRezzer",        10,  10,   300,   10, 1, "clear",                 -1
 ];
 integer STRIDE = 8;
 

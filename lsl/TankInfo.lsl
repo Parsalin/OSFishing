@@ -1,7 +1,7 @@
-// Goes in the glass of a fish tank (an upright cylinder). Tells any fish of the same owner how big the
+// Goes in the glass of a fish tank (an upright cylinder). Tells any fish how big the
 // inside is, measured from the prim itself, so the tank can be moved or resized at any time.
 
-integer CHANNEL = -7340211;     // same in FishSwimInTank.lsl
+integer CHANNEL = -7340211;     // same in GameFish.lsl
 
 string inside()
 {
@@ -22,7 +22,7 @@ default
     on_rez(integer p) { llResetScript(); }
     listen(integer c, string n, key id, string m)
     {
-        if (llGetOwnerKey(id) == llGetOwner()) llRegionSayTo(id, CHANNEL, inside());
+        llRegionSayTo(id, CHANNEL, inside());
     }
     changed(integer c)
     {

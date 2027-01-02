@@ -64,9 +64,10 @@ The `_mount` needs only Include textures. It can be resized like any prim, so a 
 
 ## In a tank
 
-Put `TankInfo.lsl` in the glass (an upright, hollowed cylinder) and `FishSwimInTank.lsl` in the fish instead of
-`FishMoves.lsl`, with its `_swim` animation, then move the fish inside the glass. The fish asks which tank it is in,
+Put `TankInfo.lsl` in the glass, or in any prim the size of a pond, and `GameFish.lsl` in the fish instead of
+`FishMoves.lsl`, with its three animations, then move the fish inside. The fish asks which tank it is in,
 gets the inside size, and swims slow circles with a dart across every 15-35 seconds (`DART_MIN`, `DART_MORE`).
+Anybody's fish may share a tank. Taken out again, it drops and flops; the region's own sea also counts as water.
 
 Koi also school: one leads for 45-105 seconds, others follow the way it went, each in its own place behind, drop out by
 themselves and then stay alone for 20-55 seconds (settings at the top of the script). Other kinds: add to `SCHOOLS`.
@@ -81,18 +82,22 @@ WonderVerse, sim Coastal Seashells, uploaded by Matthew, on his own avatar.
 - All 35 normal-size fish and their 105 animations are uploaded, under their file names. Not yet: the `sizes/`, the `_mount`
   plaques, the `_bumps.png`.
 - One of each is set out on the floor, animesh on: 5 rows of 7 from <726, 170.5, 500.5>, 0.5 m apart, rows 2 m apart.
-  Only the golden koi has its animations and a script; fins (masking), body (no alpha), shine and bumps are still to do on all.
-- **Koi pond** (Matthew, 2027-01-02): the glass cylinder "Tank Glass." (still holds `TankInfo`) is now a 13 x 13 x 1.3 m stone wall
-  round 10 koi, with his water prim on it, a gravel bed and rocks ("Koi Pond - Bed", "- Rock"). Before, it was 11.5 m each way,
-  blue glass <.67, .82, 1> at alpha .30, centre <730.69, 184.14, 505.93>, the water (11 m) at z 511.49. Resizing with the fish in it works.
-- The koi: 5 on the `golden_koi` model, 5 on `koi`, skins as in `inworld_skins.py`. `inworld_stock.py` adds fish, `inworld_school.py` watches them.
-- **The other species wait until Matthew says so** (2027-01-02). `FishSwimInTank` has turtle, jellyfish and flounder swimming in it
-  already, not tested in-world.
+  These stay plain, as the models to copy; fins (masking), body (no alpha), shine and bumps are still to do on all.
+- **Koi pond**: Matthew packed it as "OsFishing - Koi Pond" (inventory, # Os Fishing): a 13 x 13 x 1.3 m stone wall, his water prim,
+  gravel bed, rocks and 10 koi. Those koi still hold the older `FishSwimInTank` script, which talks to the same tank and food.
+- **Finished fish** are in the inventory as `fish_<species id>` (`fish_ids.py`): mesh, three animations, `GameFish`.
+  `inworld_prepare.py` makes them from the plain ones on the floor, `inworld_rezzer.py` fills the HUD's FishRezzer prim,
+  `inworld_board.py` builds and fills the trophy board. After a change in `GameFish.lsl` all 35 must be made again, and the
+  rezzer prim and the board filled again.
+- Tested 2027-01-02: bluegill, turtle, jellyfish and flounder swim nose first and flop; carried out of the tank they drop, put
+  back they swim. Under a bobber, pull, thrash, held up (bluegill, marlin), one at a time, and onto the trophy board all work
+  with a test script in place of the HUD. The hand position is for an avatar playing `fishing_landed`, scaled by its height.
+- Moving a swimming fish with `prim_transform` alone makes it jump back: select it first, then move, then deselect, as a person does.
 - The viewer's `prim_transform` with a turn in degrees next to position and size does nothing and still answers "transformed":
   send position and size first, then `rotation_quat`, and check.
 - Nose up or down goes through `facing()` in the script, never through one `llEuler2Rot(<0, pitch, yaw>)`: that tilts towards
   the east whatever the heading, so the koi climbed nose down when swimming west. Measured right since 2027-01-02.
-- `_flop` looks wrong on an upright fish: `FishMoves.lsl` should lay it on its right side first. `_held` is not tested.
+- `_flop` is made for a fish on its right side: `GameFish.lsl` lays it down first.
 - `inworld_load.py` fills the viewer's import list, `inworld_track.py` follows a fish. Uploading needs Matthew's Allow on screen.
 - A script that compiles with a wrong function name gives no error on this grid: it just never runs (`llNormRot` is not a
   real function). Read every warning of the viewer's `lsl_syntax_check`.
