@@ -35,8 +35,8 @@ vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, bl
 vector   EAR_POS  = <-0.101, 0.014, -0.064>;
 vector   EAR_ROT  = <17.0, -24.0, 0.0>;
 // A necklace, from the neck.
-vector   NECK_POS = <0.030, 0.0, 0.0>;
-vector   NECK_ROT = <0.0, 0.0, 90.0>;
+vector   NECK_POS = <0.052, 0.0, -0.056>;
+vector   NECK_ROT = <-20.0, 0.0, 90.0>;    // tipped, so the shells lie on the chest
 vector   PALM     = <0.0, 0.0, -0.015>;   // it turns around this point, so the handle stays in the hand
 integer  WAIT_SEC = 60;                   // to answer the viewer's question
 

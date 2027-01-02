@@ -420,6 +420,9 @@ count on the HUD, standing up puts the tool away.
 - `GatherSpot` knows it by `beach_idle`. Parts: `wave`, `brush`, `shell`, `dud`, or `glass` / `weed`.
   `wave_wash` is also what it does alone.
 - To keep: a necklace (`hand_necklace`). `GatherTool` lays it round the neck the first time it is
-  worn there (`NECK_POS`, `NECK_ROT`: still to be checked in-world).
+  worn there (`NECK_POS`, `NECK_ROT`).
+- In-world (2027-01-02, spot 289): links 2 `Plants` (mask 100), 3 `Item`, 4 `Find_Glass`, 5 `Find_Waterweed`;
+  root face 0 none, 1 blend. The seat was right as guessed. The necklace had to come down 6 cm and tip
+  20 degrees to lie on a broad chest; level, its shells were inside it.
 - Fixed for every kind here: a check-in after a go that found nothing hid the `Item` of a full
   patch. Only the trap may come up empty. Spots already out get it when their script is renewed.
