@@ -695,7 +695,7 @@ turnUp() {
     gEmpty = (r == "none");
     setTrap(FALSE);
     if (DIP_SEC == 0.0) puff();
-    else if (SND_MISS != "" && r != "none" && gHoldCh) llRegionSay(gHoldCh, "FULL");   // berries in their basket
+    else if (SND_MISS != "" && r != "none" && gHeld) llRegionSay(gHoldCh, "FULL");   // berries in their basket, once it is in the hand
     else if (WATER && gHoldCh) llRegionSay(gHoldCh, "DRIP");   // the net drips, if they hold one
     if (r == "bait") {
         if (PEEK) anim(ANIM_FIND, TRUE);
