@@ -2280,7 +2280,7 @@ async function gatherDig(place) {
   render();
 }
 // Some games are a canvas of their own (hud/*.js) that every redraw of the page puts back.
-const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=2'], dough:['DoughBoard','/hud/dough.js?v=1'], rope:['RopeLine','/hud/rope.js?v=1'], still:['BogFoot','/hud/bog.js?v=1'], cut:['ClayBank','/hud/clay.js?v=1'] };
+const GAME_JS = { sweep:['NetWater','/hud/sweep.js?v=1'], hush:['HushLog','/hud/hush.js?v=1'], hat:['HatMeadow','/hud/hat.js?v=1'], lights:['GrubDen','/hud/grub.js?v=1'], shuck:['ShuckBucket','/hud/shuck.js?v=2'], dough:['DoughBoard','/hud/dough.js?v=1'], rope:['RopeLine','/hud/rope.js?v=1'], still:['BogFoot','/hud/bog.js?v=1'], cut:['ClayBank','/hud/clay.js?v=1'], smoke:['BeeHive','/hud/hive.js?v=1'] };
 function gatherScript(game) {
   if (window[GAME_JS[game][0]]) return Promise.resolve();
   return new Promise(ok => { const s = document.createElement('script'); s.src = GAME_JS[game][1]; s.onload = s.onerror = ok; document.head.append(s); });
@@ -2301,7 +2301,7 @@ async function gatherKeep(b) {
   b.disabled = true; setTimeout(() => { b.disabled = false; }, 6000);
   const r = await api('web_gather_keep');
   const what = state.gather && state.gather.keep;
-  showToast(r.success ? (what === 'clay fish' ? 'The clay fish is yours. Look in your inventory. Wear it, then touch it to show it off.' : what === 'jar' ? 'The leech jar is yours. Look in your inventory. Wear it, then touch it to hold it up to the light.' : what === 'seashell' ? 'The seashell is yours. Look in your inventory. Wear it, then touch it to hear the sea.' : what === 'roll' ? 'The bread roll is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'corn' ? 'The corn is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
+  showToast(r.success ? (what === 'candle' ? 'The candle is yours. Look in your inventory. Wear it or put it down, touch it to light it, and touch it again to blow it out.' : what === 'clay fish' ? 'The clay fish is yours. Look in your inventory. Wear it, then touch it to show it off.' : what === 'jar' ? 'The leech jar is yours. Look in your inventory. Wear it, then touch it to hold it up to the light.' : what === 'seashell' ? 'The seashell is yours. Look in your inventory. Wear it, then touch it to hear the sea.' : what === 'roll' ? 'The bread roll is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'corn' ? 'The corn is yours. Look in your inventory. Wear it, then touch it to take a bite.' : what === 'lantern' ? 'The lantern is yours. Look in your inventory. Hold it or put it down, and touch it to light it.' : 'The hat is yours. Look in your inventory, and attach it to your skull to wear it.') : r.error || 'That did not work', !r.success);
 }
 function hatLine(round) {
   const d = state.gatherDug, got = gatherGotLine();
@@ -2494,6 +2494,34 @@ function cutBed(round) {
   ClayBank.show(round, gatherCut, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
   return h('div',{class:'ga-bed sw'}, ClayBank.el);
 }
+// Beehive: bees herded off the comb with smoke. what: { piece } pulls one off, { x, y } blows smoke there
+async function gatherSmoke(what) {
+  const r = await api('web_gather_smoke', { round_id: state.gatherRound.id, ...what });
+  if (!r.success) { showToast(r.error || 'That did not work', true); loadGather(); return null; }
+  const c = r.smoke, now = r.view.round;
+  return { round: now, news: c, n: c.n, tell() {
+    state.gather = r.view; state.gatherRound = now; state.gatherDug = c;
+    if (c.n) state.gatherGot.Beeswax = (state.gatherGot.Beeswax || 0) + 1;
+    if (c.herbs) state.gatherGot.Herbs = (state.gatherGot.Herbs || 0) + 1;
+    render();
+  } };
+}
+const SMOKE_WHY = { puff:'They shuffle away from the smoke.', far:'No bees near that puff.', face:'Right in their faces! They don\'t like that.', sting:'Ouch! There were still bees on it.', snap:'Snap! A clean piece of wax.' };
+const SMOKE_HUM = ['The hum is low and sleepy.', 'The hum is rising.', 'They are getting cross!'];
+function smokeLine(round) {
+  const d = state.gatherDug, extra = d ? d.extra.join(' ') : '', n = state.gatherGot.Beeswax || 0;
+  if (!round.open) {
+    const got = [n ? (n > 1 ? `${n} pieces of beeswax` : 'a piece of beeswax') : '', state.gatherGot.Herbs ? 'some herbs' : ''].filter(Boolean).join(' and ');
+    return [got ? `You got ${got}!` : 'No wax this time.', h('small',null, d && d.full ? 'You can\'t carry any more of that.' : extra || (round.hum > 2 ? 'The bees have had enough of you for now.' : d ? SMOKE_WHY[d.why] : ''))];
+  }
+  if (!d) return ['Click to blow smoke. Pull a pale piece away to take it.', h('small',null,'Only where no bees are sitting!')];
+  return [d.herbs ? 'Snap! And some herbs from beside the hive.' : SMOKE_WHY[d.why], h('small',null, d.full ? 'You can\'t carry any more of that.' : extra || SMOKE_HUM[round.hum])];
+}
+function smokeBed(round) {
+  if (!window.BeeHive) return craftNote('The hive did not load. Close this and open it again.');
+  BeeHive.show(round, gatherSmoke, t => { const e = document.querySelector('.ga-line'); if (e) e.textContent = t; });
+  return h('div',{class:'ga-bed sw'}, BeeHive.el);
+}
 // Crickets
 async function gatherCreep(from, moves, pick) {
   const r = await api('web_gather_creep', { round_id: state.gatherRound.id, from, moves, pick });
@@ -2558,6 +2586,7 @@ function gatherLine(g, round) {
   if (g.game === 'rope') return ropeLine(round);
   if (g.game === 'still') return footLine(round);
   if (g.game === 'cut') return cutLine(round);
+  if (g.game === 'smoke') return smokeLine(round);
   const d = state.gatherDug;
   const more = d && d.extra.length ? h('small',null, d.extra.join(' ')) : null;
   if (round && !round.open) {
@@ -2610,6 +2639,7 @@ const GAME_WORDS = {
   rope:  { how:'The trap is out of sight. Feel what the rope does, and haul it in at the right moment.', where:'in the water', start:'Drop the trap', again:'Drop it again', go:'waits' },
   still: { how:'Put a bare foot in the bog and keep it still. Lift it out before the first one has had enough.', where:'in the bog', start:'Dip your foot in', again:'Dip it in again', go:'moments' },
   cut:   { how:'Work out where the clay runs, and draw the wire along it.', where:'in the bank', start:'Take the wire', again:'Another piece of bank', go:'cuts' },
+  smoke: { how:'Send the bees off the pale new wax with a little smoke, and take it while nobody is sitting on it.', where:'in the hive', start:'Look inside', again:'Look again', go:'tries' },
 };
 function renderGather() {
   const g = state.gather;
@@ -2640,7 +2670,7 @@ function renderGather() {
     h('div',{class:'ga-top'},
       !open && g.digs > 5 ? null : h('div',{class:'ga-digs',role:'img','aria-label':`${round.digs_left} ${words.go} left`}, ...Array.from({length:g.digs}, (_, i) => i).map(i => h('i',{class:i < round.digs_left ? '' : 'off'}))),
       fit, open && view && view.sound ? h('button',{class:'link',onClick:()=>{ view.sound(!view.sound()); render(); }}, view.sound() ? 'Sound on' : 'Sound off') : null, open ? null : keep, left),
-    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : g.game === 'shuck' ? shuckBed(round) : g.game === 'dough' ? doughBed(round) : g.game === 'rope' ? ropeBed(round) : g.game === 'still' ? footBed(round) : g.game === 'cut' ? cutBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
+    g.game === 'sweep' ? sweepBed(round) : g.game === 'hush' ? hushBed(round) : g.game === 'hat' ? hatBed(round) : g.game === 'lights' ? lightsBed(round) : g.game === 'shuck' ? shuckBed(round) : g.game === 'dough' ? doughBed(round) : g.game === 'rope' ? ropeBed(round) : g.game === 'still' ? footBed(round) : g.game === 'cut' ? cutBed(round) : g.game === 'smoke' ? smokeBed(round) : h('div',{class:'ga-bed'}, ...round.places.map((p, i) => {
       const look = p.dug ? (p.in === '' ? 'empty' : p.in) : (!open && p.in ? p.in : p.hint);
       return h('button',{class:'ga-place'+((i%4+Math.floor(i/4))%2?' alt':'')+(i===dug?' new':'')+(!open && p.dug?' mine':''), disabled:!open||p.dug,
         'aria-label':`Place ${i+1}: ${p.dug ? 'dug' : p.hint}`, onClick:()=>gatherDig(i),

@@ -1759,6 +1759,15 @@ try {
             if ($ct['worms']) PairingAuth::pushEquipUpdate((int)$player['id']);
             json_success($res);
 
+        case 'web_gather_smoke':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::smoke($player, (int)require_param('round_id'), (int)optional_param('piece', 0), (int)optional_param('x', 0), (int)optional_param('y', 0));
+            $sm = $res['smoke'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $sm['herbs'] ? 'find' : ($sm['why'] === 'snap' ? 'bait' : 'none'), 'part' => $sm['herbs'] ? 'herbs' : ($sm['act'] === 'puff' ? 'puff' : $sm['why'])]);
+            json_success($res);
+
         case 'web_gather_lamp':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

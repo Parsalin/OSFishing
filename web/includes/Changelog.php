@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-beehive', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Beeswax has a gathering spot of its own. Herd the bees off the new wax with a little smoke, and take it before they wander back. You can keep a beeswax candle.'],
         ['id' => '2027-01-01-clay-bank', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Clay for the prep table has a gathering spot of its own. Work out where the clay runs through the bank, and draw a wire along it for a clean slab. You can keep a clay fish you made yourself.'],
         ['id' => '2027-01-01-leech-bog', 'date' => '2027-01-01', 'type' => 'new',
