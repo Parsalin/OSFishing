@@ -445,6 +445,7 @@ OSFishing/
         ├── api/index.php— single-entry API router
         ├── admin/       — admin panel
         ├── market.html  — the page on a market stall's screen (needs the stall's key)
+        ├── gathering.html — highlights of the fourteen gathering games (static, to share)
         ├── hud/         — fishview.js (HUD media panel's live fishing view)
         ├── pair.php     — auto-pair / link-avatar landing page
         ├── recover.php  — one-time recovery login link

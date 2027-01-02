@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Gathering in OSFishing</title>
+<meta name="description" content="Fourteen places to gather bait and crafting parts in OSFishing, each with its own quiet little game.">
+<meta property="og:title" content="Gathering in OSFishing">
+<meta property="og:description" content="Fourteen places, fourteen quiet little games. Dig worms, smoke bees, and lend the leeches your foot.">
+<meta property="og:image" content="https://osfishing.flamesfall.net/img/highlights/shells.webp">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Highlights of the gathering games. Nothing here comes from the server:
+     pictures in img/highlights are real game screens and renders of the models. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=Fredoka:wght@500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#082a66;color:#fff;font:17px/1.55 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.btn{font-family:Fredoka,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,58px);font-weight:700}h2{font-size:clamp(30px,4vw,44px);font-weight:700}h3{font-size:24px;font-weight:600}
+p{margin:12px 0 0;max-width:62ch}img{display:block;max-width:100%}
+section,footer{padding:clamp(44px,6vw,80px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(28px,5vw,64px);align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;margin-top:24px;border-radius:26px;background:#ffb547;color:#082a66;font-size:20px;font-weight:600;text-decoration:none}
+.btn:hover{background:#ffc56e}a:focus-visible{outline:3px solid #ffb547;outline-offset:3px}
+#top{background:linear-gradient(#1f6fe0,#0b3d91)}#top p{font-size:20px}
+.shot{position:relative;padding-bottom:26px}
+.shot>img:first-child{width:100%;aspect-ratio:7/5;object-fit:cover;border-radius:18px}
+.shot>img+img{position:absolute;right:12px;bottom:0;width:36%;border:4px solid #fff;border-radius:14px}
+#top .shot>img:first-child{border:5px solid #fff}
+#how{background:#ffb547;color:#082a66}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 44px}.three p{margin-top:6px}
+#bait{background:#082a66}#parts{background:#1a63ce}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:44px 32px;margin:36px 0 0;padding:0;list-style:none}
+.g h3{margin-top:14px}.g p{margin-top:6px}
+.g .keep{color:#ffe0ae;font-weight:600}
+#parts .g{justify-content:center}
+#own{background:#e4f1fc;color:#082a66}
+footer{background:#051d4a}.small{font-size:15px;color:#cfe6ff}
+@media(min-width:1000px){#parts .g{grid-template-columns:repeat(6,1fr)}#parts li{grid-column:span 2}#parts li:nth-child(-n+2){grid-column:span 3}}
+</style></head><body>
+
+<section id="top"><div class="in two">
+<div><h1>Fourteen places to gather, fourteen little games</h1>
+<p>Sit down by a log, a beehive or a stretch of sand, and a small game opens on your OSFishing HUD. There is no score to beat. You look, you listen, and you notice things.</p>
+<p>It’s in testing now, so it isn’t open to everyone yet.</p>
+<a class="btn" href="#bait">See the games</a></div>
+<div class="shot"><img src="img/highlights/top.webp" alt="The beehive game: bees on honeycomb, and a puff of smoke"><img src="img/highlights/wax_place.webp" alt="The beehive in-world"></div>
+</div></section>
+
+<section id="how"><div class="in three">
+<div><h3>Sit</h3><p>Your avatar kneels, wades in or settles on the blanket, and takes up the net, the snips or the lantern.</p></div>
+<div><h3>Notice</h3><p>Every game gives you hints. They lean the right way, but they never promise.</p></div>
+<div><h3>Take it home</h3><p>Usually one or two, and up to five on a very good go. Now and then something else turns up too.</p></div>
+</div></section>
+
+<section id="bait"><div class="in"><h2>Nine places for bait</h2>
+<ul class="g" id="a"></ul></div></section>
+
+<section id="parts"><div class="in"><h2>Five places for the prep table</h2>
+<p>These parts go into the baits and buffs you mix yourself.</p>
+<ul class="g" id="b"></ul></div></section>
+
+<section id="own"><div class="in">
+<h2>Put some out on your own land</h2>
+<div class="three" style="margin-top:28px">
+<div><h3>Visitors make you grow</h3><p>When other people gather or fish at your places, your builder level goes up, and you can have more spots. Fourteen at the most. Your own rounds don’t count.</p></div>
+<div><h3>Spots get tired</h3><p>All your spots share one pool of energy. Gathering uses it, time refills it, and people landing fish at your fishing spots help. When it runs out, it’s a good moment to go fishing.</p></div>
+<div><h3>Everyone shares</h3><p>A spot is open to whoever sits down. If the seat or the tool doesn’t suit your avatar, press Adjust and it remembers.</p></div>
+</div></div></section>
+
+<footer><div class="in two">
+<div><h2>Then go and use it</h2><p>Different fish want different bait. What you gather is what you cast.</p><a class="btn" href="/">Visit OSFishing</a></div>
+<p class="small">The large pictures are screens from the games. The small ones are renders of the places as they are built in-world.</p>
+</div></footer>
+
+<script>{
+const card=([f,n,t,k])=>`<li><div class="shot"><img src="img/highlights/${f}.webp" alt="Game screen: ${n}" loading="lazy"><img src="img/highlights/${f}_place.webp" alt="${n} in-world" loading="lazy"></div><h3>${n}</h3><p>${t}</p>${k?`<p class="keep">${k}</p>`:''}</li>`;
+document.getElementById('a').innerHTML=[
+['worms','Worm Patch','Loose soil, a small hole, a wriggle. Read the ground, then choose where to dig.'],
+['minnows','Minnow Shallows','Draw a net through the shadows. Too fast and they scatter, too slow and they drift aside.'],
+['crickets','Cricket Log','Creep closer while the cricket sings. When it goes quiet, keep still.'],
+['hoppers','Grasshopper Meadow','Each one has its own way of jumping. Watch for a moment, then drop your hat where it will land.','Keep the straw hat'],
+['grubs','Glow Grub Den','Cover the lantern, see what glows, and remember where it was before you reach. Rare, and only out when it is night in the region.','Keep the brass lantern'],
+['corn','Corn Basket','Peel an ear strip by strip, and decide whether it is worth finishing.','Keep an ear to munch on'],
+['dough','Bread Picnic','Fold the dough and feel what it wants, flour or water. Every batch is different.','Keep a bread roll to eat'],
+['shrimp','Shrimp Trap','The trap is down where you can’t see it. Feel what the rope does, and choose when to haul.','Keep a seashell to listen to'],
+['leeches','Leech Bog','The bait is your bare foot. Hold still, and lift it out before the first one has had enough.','Keep an old leech jar']
+].map(card).join('');
+document.getElementById('b').innerHTML=[
+['clay','Clay Bank','Work out where the clay runs through the bank, and draw a wire along it for a clean slab.','Keep a clay fish you made'],
+['wax','Beehive','Move the bees off the new wax with a little smoke, and take it before they wander back.','Keep a beeswax candle'],
+['herbs','Herb Patch','Match leaf, stem and underside with a cut sprig, and snip the right ones. Mind the nettles.','Keep a sprig for behind your ear'],
+['berries','Berry Bush','Find the ripe bunches, work out where they will land, put your basket there and shake.','Keep a little basket of berries'],
+['shells','Beach','Watch a wave run out, brush the sand where it left a trail, and judge the shell by its edge.','Keep a shell necklace']
+].map(card).join('');
+}</script></body></html>

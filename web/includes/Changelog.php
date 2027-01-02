@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-02-gathering-page', 'date' => '2027-01-02', 'type' => 'new',
+         'text' => 'Gathering has a page of its own, with pictures of all fourteen places and the little game at each one: osfishing.flamesfall.net/gathering.html'],
         ['id' => '2027-01-01-leaderboard-look', 'date' => '2027-01-01', 'type' => 'changed',
          'text' => 'The in-world leaderboard has a new look in OSFishing blue: bigger names, whole fish names, and a coloured edge that shows how rare each fish is.'],
         ['id' => '2027-01-01-hud-lets-go', 'date' => '2027-01-01', 'type' => 'fixed',
