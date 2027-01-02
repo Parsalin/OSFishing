@@ -139,12 +139,15 @@ class Gathering
     // ACCESS AND PRESENCE
     // ═══════════════════════════════════════
 
+    /** Players who may gather before it opens, by player id. Nothing else of an admin's. */
+    const TESTERS = [46];       // Ahleya Moon
+
     public static function live(): bool {
         return defined('GATHERING_LIVE') ? (bool)GATHERING_LIVE : self::LIVE;   // tests define it
     }
 
     public static function availableTo(array $player): bool {
-        return self::live() || (int)($player['is_admin'] ?? 0) === 1;
+        return self::live() || (int)($player['is_admin'] ?? 0) === 1 || in_array((int)($player['id'] ?? 0), self::TESTERS, true);
     }
 
     public static function requireAccess(array $player): void {
