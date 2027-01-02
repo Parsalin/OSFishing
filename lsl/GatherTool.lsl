@@ -67,7 +67,7 @@ smoke(float high, integer cloud) {
         PSYS_SRC_PATTERN, PSYS_SRC_PATTERN_ANGLE_CONE, PSYS_SRC_BURST_RADIUS, high,
         PSYS_SRC_ANGLE_BEGIN, 0.0, PSYS_SRC_ANGLE_END, 0.06 + 0.25 * cloud,
         PSYS_PART_START_COLOR, <0.86, 0.85, 0.82>, PSYS_PART_END_COLOR, <0.95, 0.95, 0.94>,
-        PSYS_PART_START_ALPHA, 0.16 + 0.14 * cloud, PSYS_PART_END_ALPHA, 0.0,
+        PSYS_PART_START_ALPHA, 0.22 + 0.22 * cloud, PSYS_PART_END_ALPHA, 0.0,
         PSYS_PART_START_SCALE, <size, size, 0.0>, PSYS_PART_END_SCALE, <4.0 * size, 4.0 * size, 0.0>,
         PSYS_PART_MAX_AGE, 2.6, PSYS_SRC_ACCEL, <0.0, 0.0, 0.10>,
         PSYS_SRC_BURST_SPEED_MIN, 0.03 + 0.25 * cloud, PSYS_SRC_BURST_SPEED_MAX, 0.08 + 0.55 * cloud,

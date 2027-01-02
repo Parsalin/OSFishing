@@ -348,7 +348,11 @@ count on the HUD, standing up puts the tool away.
   along +Z. `PUFF` on the tool's channel makes a cloud.
 - To keep: a candle (`hand_candle`; face 0 flame, 1 wax). A touch lights it, the next blows it out.
 - Scene: pieces `Tool`, `Candle` (never hidden), `Find_Herbs`; combs and herbs clear of the knees.
-- Not in-world yet: the seat and both grips are guesses.
+- In-world (2027-01-01): the seat and both grips were right as guessed. The smoke
+  leaves the tip of the bundle and was made a little thicker, and the herbs show
+  clear of the knees.
+- A worn object's contents read as empty through the viewer. To see what a copy
+  holds, rez it on the ground, list it and take it back.
 
 ## For the next kind
 
