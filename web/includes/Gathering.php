@@ -20,6 +20,7 @@
  *   smoke  bees herded off the comb with smoke (SmokeHive.php).
  *   match  the right herb told from the ones that look like it (LookAlike.php).
  *   shake  a basket put where the berries will land (BerryShake.php).
+ *   wave   shells told from stones by the trails a wave leaves (WaveLeft.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -44,6 +45,7 @@ require_once __DIR__ . '/CleanCut.php';
 require_once __DIR__ . '/SmokeHive.php';
 require_once __DIR__ . '/LookAlike.php';
 require_once __DIR__ . '/BerryShake.php';
+require_once __DIR__ . '/WaveLeft.php';
 
 class Gathering
 {
@@ -139,6 +141,11 @@ class Gathering
             'name' => 'Berry Bush', 'game' => 'shake', 'digs' => 3, 'part' => 'berries', 'bait' => 'Berries', 'cost' => 1, 'tool' => 'Basket',
             'keep' => 'berry basket',
             'finds' => ['herbs' => 12],   // % chance with each good catch
+        ],
+        'beach_pile' => [
+            'name' => 'Beach', 'game' => 'wave', 'digs' => 3, 'part' => 'shell', 'bait' => 'Shells', 'cost' => 1,
+            'keep' => 'shell necklace',
+            'finds' => ['glass' => 7, 'weed' => 7],   // % chance with each one lifted, whatever it is
         ],
     ];
 
@@ -313,7 +320,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), 'rope' => RopeTrap::start($kind), 'still' => HoldStill::start($kind), 'cut' => CleanCut::start($kind), 'smoke' => SmokeHive::start($kind), 'match' => LookAlike::start($kind), 'shake' => BerryShake::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), 'rope' => RopeTrap::start($kind), 'still' => HoldStill::start($kind), 'cut' => CleanCut::start($kind), 'smoke' => SmokeHive::start($kind), 'match' => LookAlike::start($kind), 'shake' => BerryShake::start($kind), 'wave' => WaveLeft::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -799,6 +806,43 @@ class Gathering
         return ['shake' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /** On the beach: another wave, or trail $id brushed free, or the thing there lifted out. Only lifting uses a go. */
+    public static function beach(array $player, int $roundId, string $act, int $id): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'wave') json_error('There is no beach here.');
+        if (!in_array($act, ['wave', 'brush', 'lift'], true)) json_error('Unknown action', 400);
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $act, $id, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = json_decode($round['layout'], true);
+            $layout = match ($act) { 'wave' => WaveLeft::wave($layout), 'brush' => WaveLeft::brush($layout, $id), 'lift' => WaveLeft::lift($layout, $id) };
+            if (!$layout) self::fail($pdo, $act === 'wave' ? 'The sea has gone quiet. No more waves this time.' : ($act === 'brush' ? 'There is only sand here.' : 'Brush the sand off it first.'), 409);
+            $r = ($layout['news'] ?? ['n' => 0, 'id' => $id, 'why' => '']) + ['act' => $act, 'find' => null, 'part' => '', 'full' => false];
+            unset($layout['news']);
+            $left = (int)$round['digs_left'];
+            if ($act === 'lift') {
+                $left--;
+                $roll = random_int(1, 100);
+                foreach ($kind['finds'] as $part => $pct) {
+                    if ($roll > 0 && $roll <= $pct) { $r['find'] = Crafting::giveFoundPart($pdo, $pid, $part); if ($r['find'] === null) $r['full'] = true; else $r['part'] = $part; }
+                    $roll -= $pct;
+                }
+                if ($r['n'] && Crafting::giveFoundPart($pdo, $pid, $kind['part']) === null) { $r['n'] = 0; $r['full'] = true; }
+            }
+            $new = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0];
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => $new['layout'], ':d' => $new['digs_left'], ':o' => $new['is_open'], ':i' => $roundId]);
+            return $r + ['round' => $new + $round];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], 0);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['beach' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
     /** A hand between the stones by lamplight. $darks: how long the lamp was covered each time since the last one (LightsOut::readDarks). */
     public static function lights(array $player, int $roundId, string $darks, int $x, int $y): array {
         $pid = (int)$player['id'];
@@ -918,6 +962,7 @@ class Gathering
         if (isset($layout['hive'])) return $base + SmokeHive::shown($layout);
         if (isset($layout['sprigs'])) return $base + LookAlike::shown($layout, $open);
         if (isset($layout['bush'])) return $base + BerryShake::shown($layout, $open);
+        if (isset($layout['beach'])) return $base + WaveLeft::shown($layout, $open);
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {

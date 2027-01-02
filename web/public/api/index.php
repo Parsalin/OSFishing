@@ -1786,6 +1786,15 @@ try {
                 'result' => $sh['herbs'] ? 'find' : ($sh['why'] === 'catch' ? 'bait' : 'none'), 'part' => $sh['herbs'] ? 'herbs' : $sh['why']]);
             json_success($res);
 
+        case 'web_gather_beach':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::beach($player, (int)require_param('round_id'), (string)require_param('act'), (int)optional_param('id', 0));
+            $be = $res['beach'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $be['part'] !== '' ? 'find' : ($be['why'] === 'whole' ? 'bait' : 'none'), 'part' => $be['part'] !== '' ? $be['part'] : ($be['act'] === 'lift' ? ($be['why'] === 'whole' ? 'shell' : 'dud') : $be['act'])]);
+            json_success($res);
+
         case 'web_gather_lamp':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-beach', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Shells for the prep table have a gathering spot of their own. Watch a wave run out, brush the sand away where it left a trail, and decide from the edge whether it is a whole shell. You can keep a shell necklace to wear.'],
         ['id' => '2027-01-01-berry-bush', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Berries for the prep table have a gathering spot of their own. Work out which bunches are ripe and where they will land, put your basket there and shake the branch. You can keep a little basket full of berries.'],
         ['id' => '2027-01-01-herb-patch', 'date' => '2027-01-01', 'type' => 'new',
