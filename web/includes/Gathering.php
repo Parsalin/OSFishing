@@ -19,6 +19,7 @@
  *   cut    a wire drawn through a bank, along the clay (CleanCut.php).
  *   smoke  bees herded off the comb with smoke (SmokeHive.php).
  *   match  the right herb told from the ones that look like it (LookAlike.php).
+ *   shake  a basket put where the berries will land (BerryShake.php).
  *
  * Builders earn points from OTHER people gathering and fishing at their
  * spots. Points make a level; the level gives places to put spots out and a
@@ -42,6 +43,7 @@ require_once __DIR__ . '/HoldStill.php';
 require_once __DIR__ . '/CleanCut.php';
 require_once __DIR__ . '/SmokeHive.php';
 require_once __DIR__ . '/LookAlike.php';
+require_once __DIR__ . '/BerryShake.php';
 
 class Gathering
 {
@@ -132,6 +134,11 @@ class Gathering
             'name' => 'Herb Patch', 'game' => 'match', 'digs' => 3, 'part' => 'herbs', 'bait' => 'Herbs', 'cost' => 1, 'tool' => 'Snips',
             'keep' => 'herb sprig',
             'finds' => ['wax' => 12],     // % chance with each right sprig
+        ],
+        'berry_bush' => [
+            'name' => 'Berry Bush', 'game' => 'shake', 'digs' => 3, 'part' => 'berries', 'bait' => 'Berries', 'cost' => 1, 'tool' => 'Basket',
+            'keep' => 'berry basket',
+            'finds' => ['herbs' => 12],   // % chance with each good catch
         ],
     ];
 
@@ -305,7 +312,7 @@ class Gathering
             $pdo->prepare('UPDATE gather_rounds SET is_open = 0 WHERE player_id = :p AND is_open = 1')->execute([':p' => $pid]);
             $pdo->prepare('INSERT INTO gather_rounds (player_id, builder_id, spot_id, kind, layout, digs_left) VALUES (:p, :b, :s, :k, :l, :d)')
                 ->execute([':p' => $pid, ':b' => $bid, ':s' => $spot['id'], ':k' => $spot['kind'],
-                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), 'rope' => RopeTrap::start($kind), 'still' => HoldStill::start($kind), 'cut' => CleanCut::start($kind), 'smoke' => SmokeHive::start($kind), 'match' => LookAlike::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
+                           ':l' => json_encode(match ($kind['game'] ?? 'tiles') { 'sweep' => NetSweep::start($kind), 'hush' => Hush::start($kind), 'hat' => HatTrick::start($kind), 'lights' => LightsOut::start($kind), 'shuck' => Shuck::start($kind), 'dough' => Dough::start($kind), 'rope' => RopeTrap::start($kind), 'still' => HoldStill::start($kind), 'cut' => CleanCut::start($kind), 'smoke' => SmokeHive::start($kind), 'match' => LookAlike::start($kind), 'shake' => BerryShake::start($kind), default => self::hide($kind) }), ':d' => $kind['digs'] ?? self::DIGS]);
             return $b['energy'] - $kind['cost'] < $kind['cost'] ? 'empty' : null;
         });
         if ($state === 'empty') self::pushStates($bid);
@@ -761,6 +768,36 @@ class Gathering
         return ['herb' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
     }
 
+    /** At the berry bush: branch $id shaken, with the basket standing at $x. */
+    public static function shake(array $player, int $roundId, int $id, int $x): array {
+        $pid = (int)$player['id'];
+        $spot = self::requireHere($pid);
+        $kind = self::KINDS[$spot['kind']];
+        if (($kind['game'] ?? '') !== 'shake') json_error('There is no berry bush here.');
+
+        $res = self::transact(function (\PDO $pdo) use ($pid, $roundId, $id, $x, $spot, $kind) {
+            $round = self::lockRound($pdo, $roundId, $pid, (int)$spot['id']);
+            $layout = BerryShake::shake(json_decode($round['layout'], true), $id, $x);
+            if (!$layout) json_error('You have shaken that one already.');
+            $r = $layout['news'] + ['herbs' => 0, 'full' => false];
+            unset($layout['news']);
+            if ($r['n']) {
+                if (random_int(1, 100) <= $kind['finds']['herbs']) { if (Crafting::giveFoundPart($pdo, $pid, 'herbs') === null) $r['full'] = true; else $r['herbs'] = 1; }
+                if (Crafting::giveFoundPart($pdo, $pid, $kind['part']) === null) { $r['n'] = 0; $r['full'] = true; }
+            }
+            $left = (int)$round['digs_left'] - 1;
+            $new = ['layout' => json_encode($layout), 'digs_left' => $left, 'is_open' => $left > 0 ? 1 : 0];
+            $pdo->prepare('UPDATE gather_rounds SET layout = :l, digs_left = :d, is_open = :o WHERE id = :i')
+                ->execute([':l' => $new['layout'], ':d' => $new['digs_left'], ':o' => $new['is_open'], ':i' => $roundId]);
+            return $r + ['round' => $new + $round];
+        });
+
+        $extra = self::afterwards($pid, $spot, $res['round'], 0);
+        $round = $res['round'];
+        unset($res['round']);
+        return ['shake' => $res + ['extra' => $extra], 'view' => ['round' => self::shown($round)] + self::view($player)];
+    }
+
     /** A hand between the stones by lamplight. $darks: how long the lamp was covered each time since the last one (LightsOut::readDarks). */
     public static function lights(array $player, int $roundId, string $darks, int $x, int $y): array {
         $pid = (int)$player['id'];
@@ -879,6 +916,7 @@ class Gathering
         if (isset($layout['band'])) return $base + CleanCut::shown($layout, $open);
         if (isset($layout['hive'])) return $base + SmokeHive::shown($layout);
         if (isset($layout['sprigs'])) return $base + LookAlike::shown($layout, $open);
+        if (isset($layout['bush'])) return $base + BerryShake::shown($layout, $open);
         if (isset($layout['crickets'])) return $base + Hush::shown($layout, $base['digs_left']) + ['age' => (int)$round['age']];
         $places = [];
         foreach ($layout as $p) {

@@ -1777,6 +1777,15 @@ try {
                 'result' => $hb['wax'] ? 'find' : ($hb['why'] === 'herb' ? 'bait' : 'none'), 'part' => $hb['wax'] ? 'wax' : ($hb['act'] === 'turn' ? 'turn' : ($hb['why'] === 'nettle' ? 'nettle' : 'snip'))]);
             json_success($res);
 
+        case 'web_gather_shake':
+            $player = AuthEmbed::requireWeb();
+            Gathering::requireAccess($player);
+            $res = Gathering::shake($player, (int)require_param('round_id'), (int)require_param('branch'), (int)require_param('x'));
+            $sh = $res['shake'];
+            PairingAuth::pushToPlayer((int)$player['id'], ['type' => 'gather_act',
+                'result' => $sh['herbs'] ? 'find' : ($sh['why'] === 'catch' ? 'bait' : 'none'), 'part' => $sh['herbs'] ? 'herbs' : $sh['why']]);
+            json_success($res);
+
         case 'web_gather_lamp':
             $player = AuthEmbed::requireWeb();
             Gathering::requireAccess($player);

@@ -22,6 +22,8 @@ require_once __DIR__ . '/bootstrap.php';
 class Changelog
 {
     const ENTRIES = [
+        ['id' => '2027-01-01-berry-bush', 'date' => '2027-01-01', 'type' => 'new',
+         'text' => 'Berries for the prep table have a gathering spot of their own. Work out which bunches are ripe and where they will land, put your basket there and shake the branch. You can keep a little basket full of berries.'],
         ['id' => '2027-01-01-herb-patch', 'date' => '2027-01-01', 'type' => 'new',
          'text' => 'Herbs for the prep table have a gathering spot of their own. Compare leaves, stems and undersides with a cut sprig, and snip the right ones. Mind the nettles. You can keep a sprig to wear behind your ear.'],
         ['id' => '2027-01-01-beehive', 'date' => '2027-01-01', 'type' => 'new',

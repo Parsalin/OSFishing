@@ -722,13 +722,13 @@ def garden_snips(open_=16):
     w = .0068+.030*math.sin(math.radians(open_/2)); out.append(tube([(-w+2*w*i/70, .0034*math.cos(i*.72), -.030+.0034*math.sin(i*.72)) for i in range(71)], .00062, 4, steel))         # the spring between the handles
     return [join(out)]
 
-def herb_leaf_tex():
-    """The page's own leaves (herb_film.py), toothed, face and back, as one cut-out: the left half the face, the right the back."""
+def herb_leaf_tex(col=1, back=1, tint=(1.06, 1.06, 1.06)):
+    """The page's own leaves (herb_film.py), face and back, as one cut-out: the left half the face, the right the back. col: 0 smooth, 1 toothed."""
     im = pixels(bpy.data.images.load(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../web/public/img/gather/herb_leaves.webp')))).copy(); ch = im.shape[0]//3; cw = im.shape[1]//3; n = 256
     def cell(c, r): a = im[(2-r)*ch:(3-r)*ch, c*cw:(c+1)*cw]; y = (np.arange(n)*ch//n); x = (np.arange(n)*cw//n); return a[y][:, x]
-    a = np.hstack([cell(1, 0), cell(1, 1)]); rgb = a[..., :3]; m = a[..., 3:] > .5; mean = [(rgb[:, i*n:(i+1)*n]*m[:, i*n:(i+1)*n]).sum((0, 1))/max(1, m[:, i*n:(i+1)*n].sum()) for i in (0, 1)]
+    a = np.hstack([cell(col, 0), cell(col, back)]); rgb = a[..., :3]; m = a[..., 3:] > .5; mean = [(rgb[:, i*n:(i+1)*n]*m[:, i*n:(i+1)*n]).sum((0, 1))/max(1, m[:, i*n:(i+1)*n].sum()) for i in (0, 1)]
     for i in (0, 1): q = rgb[:, i*n:(i+1)*n]; q[~m[:, i*n:(i+1)*n, 0]] = mean[i]                          # no dark fringe where it is cut out
-    return np.dstack([np.clip(rgb*1.06, 0, 1), a[..., 3]])
+    return np.dstack([np.clip(rgb*np.array(tint), 0, 1), a[..., 3]])
 
 def herb_sprig(s=1.0):
     """A short sprig to tuck behind an ear: stem along +Z. Returns the stem and its leaves (each has a face and a paler back)."""
@@ -771,22 +771,81 @@ def herb_patch():
     for o in tool: o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)+.0085)) @ Matrix.Rotation(math.radians(128), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X'))      # laid down by the right hand
     return gr, {'Base': base, 'Tool': tool, 'Find_Beeswax': honeycomb(-.12, -.43, rot=(0, 0, 60))}, {'Plants': plants, 'Item': [('shrub_03', tall)]}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .7}}
 
+class Heap:
+    """Many small shapes in one mesh: a thousand leaves as a thousand objects takes minutes."""
+    def __init__(s): s.V, s.F, s.U = [], [], []
+    def leaf(s, at, d, L, w, roll=0, droop=.3, back=0):
+        d = d.normalized(); side = d.cross(Vector((0, 0, 1))); side = side.normalized() if side.length > .1 else Vector((1, 0, 0)); nrm = side.cross(d); side = side*math.cos(roll)+nrm*math.sin(roll); b = len(s.V)
+        for i in range(3):
+            t = i/2
+            for q in (-1, 1): s.V.append(at+d*(L*t)-Vector((0, 0, 1))*(L*droop*t*t)+side*(q*w/2)); s.U.append(((.03+.94*t)*.5+.5*back, .5+.48*q))
+        for i in (0, 1): k = b+i*2; s.F.append((k, k+1, k+3, k+2))
+    def ball(s, at, r, seg=7, rings=4):
+        b = len(s.V)
+        for j in range(rings+1):
+            a = math.pi*j/rings
+            for i in range(seg): q = 2*math.pi*i/seg; s.V.append(at+Vector((math.sin(a)*math.cos(q), math.sin(a)*math.sin(q), math.cos(a)))*r); s.U.append((i/seg, 1-j/rings))
+        for j in range(rings):
+            for i in range(seg): k = (i+1) % seg; s.F.append((b+j*seg+i, b+(j+1)*seg+i, b+(j+1)*seg+k, b+j*seg+k))
+    def done(s, name, mat=None, solid=False): return new_obj(name, s.V, s.F, s.U, mat, True, solid)
+
+def berry_canes(n=15, wide=.36, tall=.62, seed=3, thick=1, leaves=1, clusters=30, front=None):
+    """A berry bush on its own: woody canes that arch outwards, whole leaves, bunches hanging from the twigs.
+    Returns (stems, leaf mesh, berry mesh, where the bunches hang). front: only bunches on that side."""
+    rnd = random.Random(seed); R_ = rnd.uniform; bark = mat_noise((.10, .062, .038), (.27, .185, .12), 60, grain=(3, 40)); stems, lf, br, ends = [], Heap(), Heap(), []
+    def dress(P, r0, L, every):
+        n_ = len(P)
+        for i in range(2, n_):
+            if (i % every) or rnd.random() > leaves: continue
+            d = (P[i]-P[i-1]).normalized(); a = i*2.4+R_(-.5, .5); side = d.cross(Vector((math.cos(a), math.sin(a), .3))).normalized(); v = d*R_(.25, .7)+side+Vector((0, 0, R_(.0, .5))); l = L*R_(.75, 1.15); lf.leaf(P[i], v, l, l*.56, R_(-.5, .5), R_(.15, .55), rnd.random() < .12)
+    for i in range(n):
+        a = i*2.39996+R_(-.3, .3); k = math.sqrt((i+.6)/n); out = Vector((math.cos(a), math.sin(a), 0)); far = wide*(.35+.65*k)*R_(.85, 1.1); top = tall*(1.05-.42*k*k)*R_(.88, 1.06); b = out*R_(.01, .07)
+        P = spline([b-Vector((0, 0, .04)), b+out*far*.22+Vector((0, 0, top*.45)), b+out*far*.62+Vector((0, 0, top*.88)), b+out*far+Vector((0, 0, top*.92))], 20); P = [q+Vector((R_(-.004, .004), R_(-.004, .004), 0)) for q in P]
+        stems.append(tube(P, [thick*(.0068*(1-j/24)) for j in range(20)], 5, bark)); dress(P, 0, .062, 1)
+        for j in (6, 9, 11, 13, 15, 17):
+            s = P[j]; w = a+R_(-1.5, 1.5); d = Vector((math.cos(w), math.sin(w), R_(.05, .9))).normalized(); ln = R_(.09, .17)*(1.1-.02*j); Q = spline([s, s+d*ln*.5+Vector((0, 0, .012)), s+d*ln-Vector((0, 0, ln*.12))], 9); stems.append(tube(Q, [thick*.0030*(1-.6*q/8) for q in range(9)], 4, bark)); dress(Q, 0, .058, 1); ends.append(Q[-2])
+    rnd.shuffle(ends); hung = []
+    for e in ends:
+        if len(hung) >= clusters: break
+        if (front and (e-front).length > front.length) or e.z < .13 or any((e-h).length < .075 for h in hung): continue
+        hung.append(e); m = rnd.randint(6, 9)
+        for q in range(m): t = q/(m-1); a = q*2.4; r = .0105*math.sin(.5+2.3*t); br.ball(e+Vector((r*math.cos(a), r*math.sin(a), -.016-.040*t)), .0078*(1-.28*t)*R_(.92, 1.06))
+    return stems, lf.done('leaves'), br, hung
+
+def berry_basket():
+    """A small basket for one hand, its handle over the top. Returns the basket and the berries in it."""
+    o = asset('wicker_basket_02', 'wicker_basket_02_base', 900); s = o.dimensions.copy(); k = .145/max(s.x, s.y); o.data.transform(Matrix.Diagonal((k, k, .098/s.z, 1))); cane = mat_noise((.26, .145, .060), (.50, .32, .15), 50, grain=(4, 60)); z0 = min(v.co.z for v in o.data.vertices); o.data.transform(Matrix.Translation((0, 0, -z0))); out = [o]
+    for ph in (0, math.pi):                                                                          # two canes wound round each other
+        P = []
+        for i in range(41): a = math.pi*i/40; w = ph+i*.62; r = .0031; P.append(((.0685+r*math.cos(w))*math.cos(a), r*math.sin(w)*1.1, .070+(.128+r*math.cos(w))*math.sin(a)))
+        out.append(tube([(z, y, x) for x, y, z in P], .0034, 6, cane)); q = out[-1]
+        for v in q.data.vertices: v.co = Vector((v.co.z, v.co.y, v.co.x))
+        q.data.flip_normals()
+    h = Heap(); rnd = random.Random(4); at = []
+    for i in range(700):
+        a, r = rnd.uniform(0, 6.28), .056*math.sqrt(rnd.random()); p = Vector((r*math.cos(a), r*math.sin(a), .082+.016*(1-(r/.056)**2)+rnd.uniform(-.003, .003)))
+        if all((p-q).length > .0122 for q in at): at.append(p); h.ball(p, rnd.uniform(.0066, .0080), 8, 5)
+    return out, h
+
+def berry_tex():
+    """Red berries: light from above, a soft shine, a darker foot."""
+    n = 64; v, u = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n, indexing='ij'); k = .42+.58*np.clip(v*1.15, 0, 1); shine = np.exp(-(((u-.3)/.10)**2+((v-.80)/.07)**2)); c = np.array([.80, .045, .060])*k[..., None]+np.array([.9, .7, .7])*(.55*shine)[..., None]
+    return np.dstack([np.clip(c, 0, 1), np.ones((n, n))]).astype(np.float32)
+
+def hand_basket():
+    """The berry basket on its own, to hold and to keep: face 0 the berries, face 1 the basket."""
+    o, h = berry_basket(); cut('berries', berry_tex()); return None, {'Tool': o}, {'Tool': [('berries', [h.done('b')])]}, {'sizes': {'Tool': 1024}, 'ao': .85, 'soft': {'Tool': .6}}
+
 def berry_bush():
-    gr = ground('leafy_grass', lambda x, y: .035*bump(x, y, .12, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.14, y)/.34, size=.9)
-    bush = []
-    for i, (x, y, s) in enumerate([(.14, 0, 1.9), (.24, .2, 1.6), (.22, -.22, 1.6), (.02, .12, 1.35), (.03, -.13, 1.4), (.34, .02, 1.7)]):
-        bush.append(put(asset('shrub_04', tris=1500), x, y, rot=(R(-8, 8), R(-8, 8), i*67), scale=(s*.72, s*1.5, s*1.15), sink=.03))
-    pts = [v.co.copy() for o in bush for v in o.data.vertices if v.co.z > .1]; random.shuffle(pts); red = mat_noise((.42, .012, .02), (.68, .05, .04), 50); item = []; used = []
-    c = Vector((.17, 0, .15))
-    for p in pts:
-        d = p-c; r_ = math.hypot(d.x, d.y)+max(0, d.z)*.5                        # only where they'd show, not deep inside
-        if r_ < .17 or p.z < .14 or not all((p-q).length > .065 for q in used): continue
-        used.append(p); out = Vector((d.x, d.y, .25*abs(d.z))).normalized()*.012
-        for n in range(3): o = decimate(lump((.0092,)*3, .03, 1, red), 48); o.data.transform(Matrix.Translation(p+out+Vector((R(-.011, .011), R(-.011, .011), -.006-.008*n)))); item.append(o)
-        if len(used) > 52: break
-    base = [put(asset('wicker_basket_02', 'wicker_basket_02_base', 1100), -.34, .24, rot=(0, 0, 15), scale=.8, sink=.005)]+stones(5, .45, .65)
-    plants = [('shrub_04', bush), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .42, .65), (1.2, 1.8), tris=300)), grass(ring(7, .52, .68), 'abc')]
-    return gr, {'Base': base, 'Item': item}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.34, -.1, 60)}, {}
+    gr = ground('leafy_grass', lambda x, y: .035*bump(x, y, .12, 0, .7, 1)+.012*fbm(x, y, 5, 2), .82, tint=(.78, .88, .58), gain=1.05, tex2='mud_forest', mask=lambda x, y: 1.5-math.hypot(x-.14, y)/.24, size=.9)
+    stems, lf, br, hung = berry_canes(); at = Matrix.Translation((.15, 0, kit.ground_z(.15, 0))); red = mat_noise((.42, .012, .02), (.68, .05, .04), 50)
+    for o in stems+[lf]: o.data.transform(at)
+    it = br.done('berries', red); it.data.transform(at); cut('bush_leaf', herb_leaf_tex(0, 2, (.80, .92, .80)))
+    tool, _ = berry_basket(); x, y = -.36, -.35; bpy.context.view_layer.update()
+    for o in tool: o.data.transform(Matrix.Translation((x, y, kit.ground_z(x, y)-.002)) @ Matrix.Rotation(math.radians(35), 4, 'Z'))
+    fallen = [put(lump((.0078,)*3, .04, 1, red), a, b, sink=.001) for a, b in ((-.17, .16), (-.12, -.20), (-.20, -.05), (.05, .36), (-.06, .30))]      # nobody caught these
+    plants = [('bush_leaf', [lf]), ('shrub_sorrel_01', scatter('shrub_sorrel_01', ['shrub_sorrel_01_'+c for c in 'abe'], ring(6, .45, .65), (1.2, 1.8), tris=300)), grass(ring(7, .52, .68), 'abc')]
+    return gr, {'Base': stones(5, .45, .65)+stems+fallen, 'Item': [it], 'Tool': tool}, {'Plants': plants, 'Find_Herbs': herb_bunch(-.10, -.46, 60)}, {'sizes': {'Tool': 512}, 'soft': {'Tool': .6}}
 
 def beach_pile():
     gr = ground('damp_beach_sand', lambda x, y: .05*bump(x, y, .1, 0, .7, 1)+.016*fbm(x, y, 4, 2), .85, tint=(1.12, 1.03, .88), size=1.3, relief=.01)
