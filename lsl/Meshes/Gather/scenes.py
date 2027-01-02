@@ -812,6 +812,14 @@ def berry_canes(n=15, wide=.36, tall=.62, seed=3, thick=1, leaves=1, clusters=30
         for q in range(m): t = q/(m-1); a = q*2.4; r = .0105*math.sin(.5+2.3*t); br.ball(e+Vector((r*math.cos(a), r*math.sin(a), -.016-.040*t)), .0078*(1-.28*t)*R_(.92, 1.06), 6, 3)
     return stems, lf.done('leaves'), br, hung
 
+def berry_bed():
+    """Where the berries of the lower layer sit in the basket: the same for its bumps and its picture."""
+    rnd = random.Random(9); low = []
+    for i in range(4000):
+        a, r = rnd.uniform(0, 6.28), .062*math.sqrt(rnd.random()); p = (r*math.cos(a), r*math.sin(a))
+        if all(math.hypot(p[0]-x, p[1]-y) > .0112 for x, y in low): low.append(p)
+    return low
+
 def berry_basket():
     """A small basket for one hand, its handle over the top. Returns the basket and the berries in it."""
     o = asset('wicker_basket_02', 'wicker_basket_02_base', 900); s = o.dimensions.copy(); k = .145/max(s.x, s.y); o.data.transform(Matrix.Diagonal((k, k, .098/s.z, 1))); cane = mat_noise((.26, .145, .060), (.50, .32, .15), 50, grain=(4, 60)); z0 = min(v.co.z for v in o.data.vertices); o.data.transform(Matrix.Translation((0, 0, -z0))); out = [o]
@@ -825,12 +833,23 @@ def berry_basket():
     for i in range(700):
         a, r = rnd.uniform(0, 6.28), .056*math.sqrt(rnd.random()); p = Vector((r*math.cos(a), r*math.sin(a), .082+.016*(1-(r/.056)**2)+rnd.uniform(-.003, .003)))
         if all((p-q).length > .0122 for q in at): at.append(p); h.ball(p, rnd.uniform(.0066, .0080), 8, 5)
+    # the berries below those: one bumpy sheet to the wall, so no gap shows from above
+    h.U = [(u*.5, v) for u, v in h.U]; low = berry_bed()
+    b, rings, seg = len(h.V), 15, 44
+    for j in range(rings+1):
+        for i in range(seg):
+            a, r = 2*math.pi*(i+.5*(j % 2))/seg, .0615*j/rings; x, y = r*math.cos(a), r*math.sin(a); d = min(math.hypot(x-p, y-q) for p, q in low); k = math.sqrt(max(0, 1-(d/.0078)**2))
+            h.V.append(Vector((x, y, .0765+.014*(1-(r/.0615)**2)+.0055*k))); h.U.append((.75+.24*x/.0615, .5+.48*y/.0615))
+    for j in range(rings):
+        for i in range(seg): k = (i+1) % seg; h.F.append((b+j*seg+i, b+(j+1)*seg+i, b+(j+1)*seg+k, b+j*seg+k))
     return out, h
 
 def berry_tex():
-    """Red berries: light from above, a soft shine, a darker foot."""
-    n = 64; v, u = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n, indexing='ij'); k = .42+.58*np.clip(v*1.15, 0, 1); shine = np.exp(-(((u-.3)/.10)**2+((v-.80)/.07)**2)); c = np.array([.80, .045, .060])*k[..., None]+np.array([.9, .7, .7])*(.55*shine)[..., None]
-    return np.dstack([np.clip(c, 0, 1), np.ones((n, n))]).astype(np.float32)
+    """Red berries. Left half: one berry, light from above, a soft shine, a darker foot. Right half: the packed layer below, from above."""
+    n = 256; v, u = np.meshgrid((np.arange(n)+.5)/n, (np.arange(n)+.5)/n, indexing='ij'); k = .42+.58*np.clip(v*1.15, 0, 1); shine = np.exp(-(((u-.3)/.10)**2+((v-.80)/.07)**2)); c = np.array([.80, .045, .060])*k[..., None]+np.array([.9, .7, .7])*(.55*shine)[..., None]
+    x, y = (u-.5)/.48*.0615, (v-.5)/.48*.0615; P = np.array(berry_bed()); D = np.hypot(x[..., None]-P[:, 0], y[..., None]-P[:, 1]); q = D.argmin(2); d = np.clip(D.min(2)/.0072, 0, 1); dx, dy = (x-P[q, 0])/.0072, (y-P[q, 1])/.0072
+    tone = (.80+.35*np.random.default_rng(2).random(len(P)))[q]; lit = (.10+.72*np.sqrt(1-d*d))*tone*(1-.55*np.clip((d-.72)/.28, 0, 1)); sh = np.exp(-(((dx+.28)/.20)**2+((dy-.30)/.20)**2)); bed = np.array([.80, .045, .060])*lit[..., None]+np.array([.9, .7, .7])*(.38*sh)[..., None]
+    return np.dstack([np.clip(np.hstack([c, bed]), 0, 1), np.ones((n, n*2))]).astype(np.float32)
 
 def hand_basket():
     """The berry basket on its own, to hold and to keep: face 0 the berries, face 1 the basket."""
