@@ -20,8 +20,9 @@ from migration `2026_12_30_02_markets.php`. Portal page: `market`.
 
 ## Rules
 
-- One market per player, stocked from their inventory on the website, sorted
-  into categories. Listed items leave the inventory.
+- One market per player, stocked from their inventory (on the website or in the
+  HUD popup), sorted into categories. Placing the first stall opens it, named
+  "<owner>'s Market"; the owner can rename it. Listed items leave the inventory.
 - Sellable: what players catch, gather or make (whole fish, bait, found parts,
   buffs, later lore items). Never rods, lines, trophies, Magnets, or the
   admin-only buffs (Double Hook, Golden Hour).

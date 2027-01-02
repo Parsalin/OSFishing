@@ -340,7 +340,13 @@ class Market
         if (!$player || !empty($player['is_banned'])) json_error('You need an OSFishing account to place a market.', 403);
         self::requireAccess($player);
         $market = self::byPlayer((int)$player['id']);
-        if (!$market) json_error('Open your market on the website first, then touch this again.', 409);
+        if (!$market) {
+            // First stall: open the market here, so setting up never needs the
+            // website. The owner can rename it on the page a touch opens.
+            $who = trim(preg_replace('/[\x00-\x1F\x7F|]+/u', ' ', (string)$player['display_name']) ?? '');
+            self::save($player, mb_substr($who === '' ? 'My Market' : $who . "'s Market", 0, 64), null);
+            $market = self::byPlayer((int)$player['id']);
+        }
 
         $s = db()->prepare('SELECT COUNT(*) FROM market_locations WHERE market_id = :m AND prim_uuid <> :p AND last_seen > UTC_TIMESTAMP() - INTERVAL ' . self::STALE_DAYS . ' DAY');
         $s->execute([':m' => $market['id'], ':p' => $prim]);

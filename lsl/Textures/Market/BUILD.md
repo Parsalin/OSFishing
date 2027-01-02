@@ -9,7 +9,7 @@ Rules and design: `docs/MARKET.md`.
 3. Put the textures and `lsl/MarketDisplay.lsl` in the root prim.
 4. Drop in `lsl/Extra Tools/MarketDisplay_Builder.lsl`. It builds the stall and
    removes itself. `SCALE` at its top changes the size.
-5. Open your market on the website's Market page, then touch the stall.
+5. Touch the stall: your HUD opens your market, where you name it and put things on sale.
 
 The front is the root's −X side. A single prim with only `MarketDisplay.lsl` in it
 also works: the page shows on its −X face. For players, hand out the finished

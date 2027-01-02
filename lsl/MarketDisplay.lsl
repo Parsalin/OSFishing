@@ -4,7 +4,7 @@
 // Build it with lsl/Extra Tools/MarketDisplay_Builder.lsl (guide and layout
 // in lsl/Textures/Market/BUILD.md). A single prim works too.
 //
-// The owner stocks their market on the website (Market page). This object
+// The owner stocks their market in their HUD popup or on the website. This object
 // only registers where it stands and shows the stock on its screen. It never
 // trades: a touch asks the toucher's own HUD to open its market popup,
 // where they are already logged in. The screen is one web address for
@@ -200,9 +200,10 @@ default {
             gKey = jget(body, "screen_key");
             string marketName = jget(body, "name");
             label(marketName, <1.0, 1.0, 1.0>);
-            if (first) llOwnerSay("[Market] \"" + marketName + "\" is set up here. Stock it on the Market page of the website.");
-            gOwnerAsked = FALSE;
+            if (first) llOwnerSay("[Market] \"" + marketName + "\" is set up here. Touch it to name it and put things on sale.");
             showScreen();
+            if (gOwnerAsked) openFor(gOwner);   // they touched it before it was ready
+            gOwnerAsked = FALSE;
             return;
         }
 
@@ -217,8 +218,6 @@ default {
         // The server said no: the owner has something to do.
         notReady("Market\n(Owner: touch to set up)");
         llOwnerSay("[Market] " + err);
-        if (status == 409 && gOwnerAsked)
-            llLoadURL(gOwner, "Open your market on the OSFishing website, then touch this again.", siteUrl() + "?page=market");
         gOwnerAsked = FALSE;
     }
 }
