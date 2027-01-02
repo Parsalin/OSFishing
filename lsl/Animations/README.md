@@ -116,6 +116,10 @@ animation that's missing.
 | `hive_snap` | GatherSpot (beehive) | 5 | no | The left hand breaks a piece off at 1.2 s and holds it up to look (over `hive_idle`) |
 | `hive_sting` | GatherSpot (beehive) | 5 | no | The left hand snatched back at 0.9 s and shaken (over `hive_idle`) |
 | `candle_blow` | GatherTool (a kept candle) | 5 | no | Right arm and head only: up before the lips, blown out at 1.25 s |
+| `herb_idle` | GatherSpot (herbs) | 4 | yes | Kneeling over the herbs, snips low in the right hand, the left drifting over the leaves |
+| `herb_turn` | GatherSpot (herbs) | 5 | no | The left hand turns a leaf over at 0.9 s and looks at it (over `herb_idle`) |
+| `herb_snip` | GatherSpot (herbs) | 5 | no | Snipped at 0.9 s, and up to the nose at 1.8 s (over `herb_idle`) |
+| `nettle_ouch` | GatherSpot (herbs) | 5 | no | Stung at 0.9 s, shaken, blown on at 2.4 s (over `herb_idle`) |
 | `grub_idle` | GatherSpot (glow grubs) | 4 | yes | Half crouch over the stones, a lantern by its ring in the right hand, moved slowly along them |
 | `grub_dark` | GatherSpot (glow grubs) | 5 | yes | Leans in and covers the lantern with the left hand, only the head moves (over `grub_idle`, while it is dark) |
 | `grub_reach` | GatherSpot (glow grubs) | 5 | no | Left hand between the stones at 0.9 s, feels about, and up to the light to look at 2.6 s (over `grub_idle`) |

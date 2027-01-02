@@ -755,6 +755,45 @@ def candle_puff(rng):
     return out
 
 
+def herb_rustle(rng):
+    """One leaf turned over among others: light, dry, close by."""
+    out = silence(1.0)
+    for _ in range(22): mix(out, shape(bandpass(noise(.09, rng), rng.uniform(1800, 6200), 1.3), hump(.03, .014, .022)), .05 + .5 * rng.random(), rng.uniform(.15, .6))
+    mix(out, shape(bandpass(noise(.5, rng), lambda t: 2400 + 2200 * t, .8), hump(.20, .09, .12)), .05, .30)
+    return out
+
+def snips_cut(rng):
+    """Garden snips: the blades slide, the stem gives, the spring opens them again."""
+    out = silence(1.0)
+    mix(out, shape(bandpass(noise(.12, rng), lambda t: 4200 + 15000 * t, 2.5), hump(.055, .028, .012)), .02, .55)
+    mix(out, shape(bandpass(noise(.05, rng), 1500, 1.2), decay(.010, .0006)), .088, 1.7); mix(out, ring([(3150, .5, .05), (4720, .35, .04), (6900, .2, .025)], .3), .092, .55); mix(out, ring([(210, .6, .018)], .1), .09, .5)
+    mix(out, ring([(1180, .25, .05), (1930, .18, .06), (2860, .12, .05)], .3), .30, .22); mix(out, shape(bandpass(noise(.04, rng), 2600, 2), decay(.006, .0006)), .30, .35)
+    for _ in range(8): mix(out, shape(bandpass(noise(.06, rng), rng.uniform(2200, 5600), 1.3), hump(.02, .01, .018)), .36 + .3 * rng.random(), rng.uniform(.1, .35))
+    return out
+
+def herb_sweet(rng):
+    """The right one: a small breath in through the nose, and two notes."""
+    out = silence(1.9)
+    mix(out, shape(bandpass(noise(.7, rng), lambda t: 1500 + 1100 * t, .9), hump(.34, .16, .09)), 0, .45)
+    for k, f in enumerate((440.0, 659.3)): mix(out, ring([(f, .6, .34), (f * 2, .16, .16), (f * 3.01, .04, .07)], 1.2), .48 + .16 * k, .5)
+    return out
+
+def nettle_sting(rng):
+    """Tss! A quick breath through the teeth."""
+    out = silence(1.1)
+    mix(out, shape(bandpass(noise(.6, rng), lambda t: 6800 - 1500 * t, 1.1), lambda t: min(1, t / .025) * math.exp(-t / .13)), .03, 1.3)
+    mix(out, shape(bandpass(noise(.5, rng), 3600, 1.5), lambda t: min(1, t / .04) * math.exp(-t / .09)), .04, .5)
+    for _ in range(10): mix(out, shape(bandpass(noise(.07, rng), rng.uniform(1800, 5200), 1.3), hump(.02, .01, .02)), .22 + .3 * rng.random(), rng.uniform(.15, .4))
+    return out
+
+def herb_find(rng):
+    """Leaves pushed aside, and three notes."""
+    out = silence(1.8)
+    for _ in range(18): mix(out, shape(bandpass(noise(.07, rng), rng.uniform(2000, 5600), 1.4), hump(.02, .01, .018)), .38 * rng.random(), rng.uniform(.2, .55))
+    for k, f in enumerate((392.0, 523.3, 659.3)): mix(out, ring([(f, .6, .30), (f * 2, .16, .14), (f * 3.01, .05, .06)], 1.1), .44 + .13 * k, .55)
+    return out
+
+
 SOUNDS = {
     "cast_charge_loop": (cast_charge_loop, .50, True),
     "cast_release":     (cast_release,     .80, False),
@@ -824,6 +863,11 @@ SOUNDS = {
     "hive_find":       (hive_find,        .55, False),
     "candle_strike":   (candle_strike,    .50, False),
     "candle_puff":     (candle_puff,      .45, False),
+    "herb_rustle":     (herb_rustle,      .45, False),
+    "snips_cut":       (snips_cut,        .55, False),
+    "herb_sweet":      (herb_sweet,       .55, False),
+    "nettle_sting":    (nettle_sting,     .50, False),
+    "herb_find":       (herb_find,        .55, False),
     "clay_slap":       (clay_slap,        .55, False),
     "wire_snag":       (wire_snag,        .50, False),
     "clay_find":       (clay_find,        .55, False),

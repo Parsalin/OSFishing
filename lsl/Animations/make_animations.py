@@ -1040,12 +1040,12 @@ PUSH = dict(hip=(0, 49, 0), abdomen=(0, 28, 0), chest=(0, 21, 0), neck=(0, -26, 
 IN, UP = 1.5, 1.8
 
 
-def dough(left, right, lroll=-12, rroll=12, rpole=(-0.9, 0.5, -0.5), **kw):
+def dough(left, right, lroll=-12, rroll=12, rpole=(-0.9, 0.5, -0.5), lpole=(0.9, 0.5, -0.5), **kw):
     """Kneeling like hands(), but each hand goes its own way. x = the avatar's left."""
     kw = {**KNEAD, **kw}
     thigh = -61 - kw["hip"][1]
     p = pose(KNEEL, lLeg=((10, thigh, 0), 150, 62), rLeg=((-10, thigh, 0), 150, 62), **kw)
-    p = reach(p, "l", (left[0] - IN, left[1] + UP, left[2]), (0.9, 0.5, -0.5), lroll)
+    p = reach(p, "l", (left[0] - IN, left[1] + UP, left[2]), lpole, lroll)
     return reach(p, "r", (right[0] + IN, right[1] + UP, right[2]), rpole, rroll)
 
 
@@ -1368,6 +1368,66 @@ def anim_candle_blow():
             (1.75, at(-2.4, MOUTH[1] - 6.2, MOUTH[2] + 6.4, (0, 7, -5))), (2.5, at(-3.0, MOUTH[1] - 7.4, MOUTH[2] + 7.0, (3, 8, -8), 0.06)), (3.5, down)]
 
 
+# ── Herb patch: kneeling over it, snips low in the right hand, the left one among the leaves ─
+def herb(right, left=(4.6, 9.4, 13.4), lean=(0.05, -0.35, 0.95), **kw):
+    """lean: where the blades point."""
+    return points(rope(left, right, **{**dict(hip=(0, 20, 0), head=(0, 13, 0), lpole=(0.9, 0.0, -0.5)), **kw}), "r", lean)
+
+
+FACE = (0.85, -0.9, 0.1)      # the elbow hangs when the hand is up at the face
+
+
+def anim_herb_idle():
+    # Looking from plant to plant, the free hand drifting over the leaves, the snips waiting. 8 s loop.
+    def f(i):
+        a = i * math.pi / 4
+        s, c, b = math.sin(a), math.cos(a), math.sin(2 * a)
+        return herb((-5.6 + 0.3 * s, 11.6 + 0.3 * b, 13.6 + 0.3 * c), (4.6 + 1.1 * c, 11.0 + 0.5 * b, 13.2 + 0.8 * s), hip=(0, 20 + 0.8 * b, 1.2 * s), head=(2 * b, 13 + 2 * c, 9 * s))
+    return [(float(i), f(i)) for i in range(9)]
+
+
+def anim_herb_turn():
+    # A leaf between two fingers at 0.9 s, turned over, a close look, and let go.
+    start = anim_herb_idle()[0][1]
+    wait = (-6.2, 11.8, 12.6)
+    low = dict(abdomen=(0, 12, 0), chest=(0, 8, 0))
+    return [(0.0, start),
+            (0.60, herb(wait, (3.2, 10.6, 16.6), hip=(0, 24, 3), head=(0, 12, 5), **low)),
+            (0.90, herb(wait, (3.0, 10.2, 17.0), hip=(0, 26, 3), head=(2, 13, 5), **low)),
+            (1.35, herb(wait, (2.5, 11.8, 16.8), hip=(0, 26, 3), head=(6, 15, 4), **low)),
+            (1.90, herb(wait, (2.5, 11.5, 16.7), hip=(0, 26, 3), head=(-5, 15, 4), **low)),
+            (2.70, start)]
+
+
+def anim_herb_snip():
+    # The left hand takes the stem, the snips close on it at 0.9 s, and it goes up to the nose.
+    start = anim_herb_idle()[0][1]
+    low = dict(abdomen=(0, 12, 0), chest=(0, 8, 0))
+    rest = (-6.0, 12.0, 12.4)
+    return [(0.0, start),
+            (0.60, herb((-2.6, 10.2, 14.6), (2.9, 12.2, 16.8), hip=(0, 25, 2), head=(0, 12, 3), **low)),
+            (0.90, herb((-2.0, 9.8, 15.0), (2.7, 12.4, 16.8), hip=(0, 26, 2), head=(0, 13, 3), **low)),
+            (1.10, herb((-2.6, 10.1, 14.6), (2.8, 13.4, 16.4), hip=(0, 24, 2), head=(0, 13, 3), **low)),
+            (1.80, herb(rest, (1.8, 27.6, 12.4), hip=(0, 11, 0), head=(0, 12, 4), lpole=FACE)),
+            (2.40, herb(rest, (1.5, 29.0, 11.4), hip=(0, 10, 0), head=(0, 6, 4), lpole=FACE)),
+            (3.20, start)]
+
+
+def anim_nettle_ouch():
+    # Fingers on a nettle at 0.9 s: snatched away, shaken twice, and blown on.
+    start = anim_herb_idle()[0][1]
+    wait = (-6.4, 12.0, 12.4)
+    def shake(s): return herb(wait, (6.4 + 1.1 * s, 15.6 + 0.8 * s, 12.8), hip=(0, 9, 0), head=(-2 * s, 2, 8))
+    return [(0.0, start),
+            (0.70, herb(wait, (3.3, 10.8, 16.4), hip=(0, 24, 3), abdomen=(0, 12, 0), chest=(0, 8, 0), head=(0, 12, 5))),
+            (0.90, herb(wait, (3.3, 10.4, 16.6), hip=(0, 24, 3), abdomen=(0, 12, 0), chest=(0, 8, 0), head=(0, 12, 5))),
+            (1.20, herb(wait, (5.9, 15.2, 13.0), hip=(0, 8, 0), head=(0, -3, 5))),
+            (1.36, shake(1)), (1.52, shake(-1)), (1.68, shake(1)), (1.84, shake(-0.6)),
+            (2.35, herb(wait, (1.9, 27.0, 12.8), hip=(0, 11, 0), head=(0, 12, 5), lpole=FACE)),
+            (2.85, herb(wait, (1.9, 27.4, 12.6), hip=(0, 12, 0), head=(0, 9, 5), lpole=FACE)),
+            (3.60, start)]
+
+
 LEFT_ARM = {"lCollar", "lShldr", "lForeArm", "lHand"}
 MUNCH = {"rCollar", "rShldr", "rForeArm", "rHand", "neck", "head"}
 
@@ -1430,6 +1490,10 @@ ANIMS = {
     "hive_snap":                (anim_hive_snap, None),
     "hive_sting":               (anim_hive_sting, None),
     "candle_blow":              (anim_candle_blow, MUNCH),
+    "herb_idle":                (anim_herb_idle, None),
+    "herb_turn":                (anim_herb_turn, None),
+    "herb_snip":                (anim_herb_snip, None),
+    "nettle_ouch":              (anim_nettle_ouch, None),
     "hat_peek":                 (anim_hat_peek, None),
 }
 
@@ -1510,6 +1574,10 @@ SETTINGS = {
     "hive_snap":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "hive_sting":               (5, False, 0.0,  0.2, 0.5, HAND_FIST),
     "candle_blow":              (5, False, 0.0,  0.4, 0.6, HAND_FIST),
+    "herb_idle":                (4, True,  0.0,  0.6, 0.5, HAND_FIST),
+    "herb_turn":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "herb_snip":                (5, False, 0.0,  0.3, 0.5, HAND_FIST),
+    "nettle_ouch":              (5, False, 0.0,  0.3, 0.5, HAND_FIST),
     "hat_peek":                 (5, False, 0.0,  0.2, 0.5, HAND_FIST),
 }
 

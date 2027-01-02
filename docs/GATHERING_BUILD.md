@@ -367,3 +367,20 @@ count on the HUD, standing up puts the tool away.
   which way a tool points in a pose. The net was right the second time.
 - Claude's viewer asks for approval on screen before it removes anything from an
   object, so settle the tool before putting a copy in the spot.
+
+## Herbs, "The Look-Alike" (built 2027-01-02)
+
+- A cut sprig on a cloth, and ten sprigs in a patch. Hold to turn a leaf over
+  (five turns), click to snip (three snips). Nothing moves and nothing is timed.
+- Leaf edge, stem and how the leaves sit can be seen. The underside can't: three
+  look-alikes differ only there. One to three are right; the round ends when none are left.
+- Rules: `web/includes/LookAlike.php`. View: `web/public/hud/herb.js`. Leaves drawn by
+  `herb_film.py`; the page joins them into sprigs, so every patch is different.
+- The page never gets which ones are right, or an underside before it is turned.
+  When the round is over the right ones are lit up.
+- Measured: blind 0.6 a round, looking only 1.2, looking and turning 2.0.
+- `GatherSpot` knows it by `herb_idle`. Parts: `turn`, `snip`, `nettle`.
+- To keep: a sprig for behind the ear. `GatherTool` puts it there the first time it is
+  worn on the skull (`EAR_POS`, `EAR_ROT`).
+- Kneeling, a hand that goes up to the face needs its elbow to hang: `lpole=FACE`.
+- Not in-world yet: the seat, the grip and the ear are guesses.

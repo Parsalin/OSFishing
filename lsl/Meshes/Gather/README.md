@@ -33,7 +33,7 @@ Grasshopper and cricket spots have no `Item`: no insects are modelled.
 | glow_grubs | grubs (set full bright) | Clay ** |
 | clay_bank | clay | Worms. Pieces `Tool` (the wire) and `Fish` (stays) |
 | beehive | comb | Herbs. Pieces `Tool` (the smoking grass) and `Candle` (stays) |
-| herb_patch | herbs | Beeswax ** |
+| herb_patch | herbs | Beeswax. Piece `Tool` (the snips) |
 | berry_bush | berries | Herbs ** |
 | beach_pile | shells | Glass, Waterweed ** |
 
@@ -68,6 +68,7 @@ stalk: faces 0, 1, 2 the kernels from the tip down, 3 cob and husk.
 `hand_roll` is the bread roll alone, to keep and eat: faces 0, 1, 2 the bites from the tip down, 3 the last bit.
 `hand_jar` is the leech jar alone: face 1, the glass, blend. Pictures for the page: `bog_film.py`.
 `hand_smoke` is the smouldering grass alone, to hold; `hand_candle` the candle, to keep: face 0 the flame, 1 the wax. Pictures for the page: `hive_film.py`.
+`hand_snips` is the garden snips alone, to hold; `hand_sprig` the herb sprig, to keep: its leaves mask 100. Pictures for the page: `herb_film.py`.
 `hand_wire` is the clay wire alone, to hold; `hand_fish` the clay fish, to keep. Pictures for the page: `clay_film.py`.
 `hand_shell` is the seashell alone, to keep and listen to. Pictures for the page: `rope_film.py`.
 

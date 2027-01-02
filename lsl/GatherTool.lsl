@@ -14,6 +14,7 @@
 // goes up to the ear, a leech jar (jar_look and jar_clink inside) against the light,
 // and a clay fish (fish_show and fish_pat inside) out for everyone to see. A beeswax candle
 // (candle_blow, candle_strike, candle_puff inside) is lit, and the next touch blows it out.
+// A sprig of herbs goes behind the ear the first time it is worn on the skull; move it as you like.
 //
 // On the channel given when it is rezzed:
 //   out: WHO   who am I for?          in: FOR|<avatar>
@@ -27,6 +28,9 @@
 // How it sits in the right hand. The trowel's; useGrip() has the others, by the object's name.
 vector   HOLD_POS = <0.088, -0.041, -0.045>;
 vector   HOLD_ROT = <4.0, 0.0, 65.0>;     // degrees: handle across the palm, blade low in front of the thumb
+// A sprig behind the right ear, from the skull.
+vector   EAR_POS  = <-0.085, 0.015, -0.070>;
+vector   EAR_ROT  = <15.0, -18.0, 0.0>;
 vector   PALM     = <0.0, 0.0, -0.015>;   // it turns around this point, so the handle stays in the hand
 integer  WAIT_SEC = 60;                   // to answer the viewer's question
 
@@ -57,6 +61,8 @@ integer isFish() { return llSubStringIndex(llGetObjectName(), "Clay Fish") != -1
 integer isCandle() { return llSubStringIndex(llGetObjectName(), "Candle") != -1; }
 
 integer isSmoke() { return llSubStringIndex(llGetObjectName(), "Smoke Bundle") != -1; }
+
+integer isSprig() { return llSubStringIndex(llGetObjectName(), "Sprig") != -1; }
 
 // Smoke from the upper end of it, `high` above its middle: a thin curl, or a cloud for a moment.
 smoke(float high, integer cloud) {
@@ -185,6 +191,11 @@ useGrip() {
         if (isSmoke()) HOLD_POS = <0.085, -0.010, -0.030>;
         return;
     }
+    if (llSubStringIndex(llGetObjectName(), "Snips") != -1) {      // one handle in the palm, the blades out past the thumb
+        HOLD_POS = <0.094, -0.010, -0.030>;
+        HOLD_ROT = <0.0, 90.0, 0.0>;
+        return;
+    }
     if (isShell()) {                                          // lying in the palm
         HOLD_POS = <0.075, -0.035, -0.010>;
         HOLD_ROT = <0.0, 0.0, 0.0>;
@@ -288,6 +299,11 @@ default {
                 gWorn = TRUE;
                 llSetPos(<0.0, -0.16, -0.015>);
                 llSetLocalRot(llEuler2Rot(<-90.0, 0.0, 0.0> * DEG_TO_RAD));
+            }
+            if (isSprig() && !gWorn && llGetAttached() == ATTACH_HEAD) {
+                gWorn = TRUE;
+                llSetPos(EAR_POS);
+                llSetLocalRot(llEuler2Rot(EAR_ROT * DEG_TO_RAD));
             }
             if (isCorn() || isBread() || isShell() || isJar() || isFish() || isCandle()) {
                 llRequestPermissions(id, PERMISSION_TRIGGER_ANIMATION);

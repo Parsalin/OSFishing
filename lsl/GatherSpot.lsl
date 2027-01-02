@@ -55,6 +55,10 @@
 //   sounds:     hive_hum, smoke_puff, wax_snap, bee_sting, hive_find
 //   object:     OSFishing Smoke Bundle (held), OSFishing Beeswax Candle (to keep, with candle_blow,
 //               candle_strike and candle_puff inside it)
+//               herbs (a crafting part)
+//   animations: herb_idle, herb_turn, herb_snip, nettle_ouch
+//   sounds:     herb_rustle, snips_cut, herb_sweet, nettle_sting, herb_find
+//   object:     OSFishing Snips (held), OSFishing Herb Sprig (to keep)
 //               glow grubs (only at night, by this region's own sun)
 //   animations: grub_idle, grub_dark, grub_reach
 //   sounds:     lamp_click, pebble_shift, grub_glow, grub_find
@@ -76,7 +80,8 @@
 //                                         dip: the foot goes in the bog, tickle: one settled on it,
 //                                         lift (or what was found): out with it;
 //                                         cut: the wire goes through, snag: a stone stopped it;
-//                                         puff: smoke, snap: wax comes off, sting: it did not
+//                                         puff: smoke, snap: wax comes off, sting: it did not;
+//                                         turn: a leaf is turned over, snip: one is cut, nettle: ouch
 //        GATHER_FIT|<you>|<tool>|<turn>|<face>   from that HUD: how this avatar likes to
 //                                         sit and hold the tool (Adjust on the page)
 // The tool is talked to on a channel of its own, made up for each one.
@@ -110,6 +115,10 @@ string  SND_TICKLE = "";
 string  SND_SNAG = "";       // a wire belongs here: it caught on a stone
 string  ANIM_STING = "";     // smoke belongs here: a hand among the bees
 string  SND_STING = "";
+string  ANIM_TURN = "";      // leaves belong here: one is turned over, not cut
+string  SND_TURN = "";
+string  ANIM_HURT = "";      // and that was a nettle
+string  SND_HURT = "";
 string  ANIM_DARK = "";      // a lantern belongs here: this is how they cover it
 string  SND_LAMP = "";
 integer NIGHT    = FALSE;    // only at night: tell the server when that changes
@@ -234,6 +243,20 @@ setKind() {
         SND_STING = "bee_sting";  SND_ALONE = "hive_hum";
         DIP_SEC = 0.6;
         DIG_SEC = 1.0;
+        return;
+    }
+    if (llGetInventoryType("herb_idle") == INVENTORY_ANIMATION) {
+        KIND = "herb_patch";
+        STAND = <-0.66, 0.0, 0.09>;
+        TOOL = "OSFishing Snips";
+        KEEP = "OSFishing Herb Sprig";
+        ANIM_IDLE = "herb_idle";  ANIM_ACT = "herb_snip"; ANIM_FIND = "";
+        ANIM_TURN = "herb_turn";  SND_TURN = "herb_rustle";
+        ANIM_HURT = "nettle_ouch"; SND_HURT = "nettle_sting";
+        SND_ACT = "snips_cut";    SND_BAIT = "herb_sweet"; SND_FIND = "herb_find";
+        DUST = <0.30, 0.46, 0.17>;
+        DIP_SEC = 0.9;
+        DIG_SEC = 1.8;
         return;
     }
     if (llGetInventoryType("cricket_idle") == INVENTORY_ANIMATION) {
@@ -516,6 +539,8 @@ checkSeat() {
         anim(ANIM_DARK, FALSE);
         anim(ANIM_SHIVER, FALSE);
         anim(ANIM_STING, FALSE);
+        anim(ANIM_TURN, FALSE);
+        anim(ANIM_HURT, FALSE);
         takeTool();
         gResult = "";
         gAckBy = 0;
@@ -580,6 +605,8 @@ act(string result, string part) {
         string go = ANIM_ACT;
         if (pick) go = ANIM_PICK;
         else if (part == "roll" && ANIM_ADD != "") go = ANIM_BAIT;
+        else if (part == "turn" && ANIM_TURN != "") go = ANIM_TURN;
+        else if (part == "nettle" && ANIM_HURT != "") go = ANIM_HURT;
         else if (ANIM_STING != "" && part == "sting") go = ANIM_STING;
         else if (ANIM_STING != "" && part != "puff") go = ANIM_BAIT;     // the wax, whatever was found with it
         else if ((part == "flour" || part == "water") && ANIM_ADD != "") go = ANIM_ADD;
@@ -589,6 +616,8 @@ act(string result, string part) {
         anim(ANIM_ADD, FALSE);
         anim(ANIM_SHIVER, FALSE);
         anim(ANIM_STING, FALSE);
+        anim(ANIM_TURN, FALSE);
+        anim(ANIM_HURT, FALSE);
         anim(ANIM_ACT, FALSE);
         anim(go, TRUE);
         if (part == "swap") playSound(SND_SWAP, 0.5);
@@ -609,6 +638,11 @@ dip() {
     gDipAt = 0.0;
     if (gPart == "water" && SND_WATER != "") {
         playSound(SND_WATER, 0.5);
+        return;
+    }
+    if (ANIM_TURN != "" && (gPart == "turn" || gPart == "nettle")) {
+        if (gPart == "turn") playSound(SND_TURN, 0.5);
+        else playSound(SND_HURT, 0.55);
         return;
     }
     if (gPart == "flour" && SND_FLOUR != "") playSound(SND_FLOUR, 0.5);
