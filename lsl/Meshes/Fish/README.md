@@ -68,6 +68,9 @@ Put `TankInfo.lsl` in the glass (an upright, hollowed cylinder) and `FishSwimInT
 `FishMoves.lsl`, with its `_swim` animation, then move the fish inside the glass. The fish asks which tank it is in,
 gets the inside size, and swims slow circles with a dart across every 15-35 seconds (`DART_MIN`, `DART_MORE`).
 
+Koi also school: one leads for 45-105 seconds, others follow the way it went, each in its own place behind, drop out by
+themselves and then stay alone for 20-55 seconds (settings at the top of the script). Other kinds: add to `SCHOOLS`.
+
 ## In-world so far (2027-01-02)
 
 WonderVerse, sim Coastal Seashells, uploaded by Matthew, on his own avatar.
@@ -76,8 +79,14 @@ WonderVerse, sim Coastal Seashells, uploaded by Matthew, on his own avatar.
   plaques, the `_bumps.png`.
 - One of each is set out on the floor, animesh on: 5 rows of 7 from <726, 170.5, 500.5>, 0.5 m apart, rows 2 m apart.
   Only the golden koi has its animations and a script; fins (masking), body (no alpha), shine and bumps are still to do on all.
-- The golden koi swims in the glass cylinder "Tank Glass.", which holds `TankInfo`. Its `FishMoves` is inside but not running.
-  Resizing or moving the tank while it swims is not tested yet.
+- **Koi pond** (Matthew, 2027-01-02): the glass cylinder "Tank Glass." (still holds `TankInfo`) is now a 13 x 13 x 1.3 m stone wall
+  round 10 koi, with his water prim on it, a gravel bed and rocks ("Koi Pond - Bed", "- Rock"). Before, it was 11.5 m each way,
+  blue glass <.67, .82, 1> at alpha .30, centre <730.69, 184.14, 505.93>, the water (11 m) at z 511.49. Resizing with the fish in it works.
+- The koi: 5 on the `golden_koi` model, 5 on `koi`, skins as in `inworld_skins.py`. `inworld_stock.py` adds fish, `inworld_school.py` watches them.
+- **The other species wait until Matthew says so** (2027-01-02). `FishSwimInTank` has turtle, jellyfish and flounder swimming in it
+  already, not tested in-world.
+- The viewer's `prim_transform` with a turn in degrees next to position and size does nothing and still answers "transformed":
+  send position and size first, then `rotation_quat`, and check.
 - Nose up or down goes through `facing()` in the script, never through one `llEuler2Rot(<0, pitch, yaw>)`: that tilts towards
   the east whatever the heading, so the koi climbed nose down when swimming west. Measured right since 2027-01-02.
 - `_flop` looks wrong on an upright fish: `FishMoves.lsl` should lay it on its right side first. `_held` is not tested.
@@ -128,4 +137,5 @@ outline points of mouth, eye and fins off the ruler, build. `HOW` in `prep.py` h
 
 **Rare colours:** `python morphs.py piebald <fish>... [--seed n]` makes a white-patched skin for any built fish, in
 `<fish>/morphs/`. Only the skin changes, so it fits every size. Another seed gives another pattern; a new kind of
-colour is one function in `MORPHS`. Tried on the swordfish and jellyfish; not used in the game yet.
+colour is one function in `MORPHS`. Koi kinds `kohaku` (seed 5), `showa`, `asagi`, `tancho`, `utsuri` (seed 3) are made from
+`golden_koi` and fit `koi` too. Tried on the swordfish and jellyfish; not used in the game yet.

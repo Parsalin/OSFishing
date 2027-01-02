@@ -39,7 +39,45 @@ def piebald(c, a, p, seed):
     return c * (1 - m) + white * m, (np.clip(a + .30 * m[..., 0] * (a > .05), 0, .97) if see else a)
 
 
-MORPHS = dict(piebald=piebald)
+# ------------------------------------------------------------------ koi. Made from golden_koi, whose skin is plain; they fit koi too.
+WHITE, RED, INK = np.array([.94, .92, .88]), np.array([.83, .17, .05]), np.array([.05, .05, .065])
+
+
+def scales(c, r=20, k=.8): g = c.mean(2); return np.clip((g + .04) / (ndi.gaussian_filter(g, r) + .04), .5, 1.5)[..., None] ** k
+def over(base, col, m): return base * (1 - m[..., None]) + col * m[..., None]
+def rough(p, seed): return .07 * noise3(p, .012, seed + 90, 2)
+
+
+def kohaku(c, a, p, seed):
+    """White with red saddles over the back."""
+    d = scales(c, k=.6); n = noise3(p * [1, .8, .5], .125, seed, 2) + rough(p, seed); x, z = p[..., 0], p[..., 2]
+    m = step(.0, .10, n + 11 * (z - .035)) * step(.30, .27, x) * step(-.35, -.33, x + .025 * noise3(p, .05, seed + 7, 3)) * step(.20, .17, z); return over(WHITE * d, RED * d, m), a
+
+
+def showa(c, a, p, seed):
+    """Black, broken by red and by white."""
+    d = scales(c, k=.6); z = p[..., 2]; r = step(.0, .08, noise3(p, .20, seed, 2) + rough(p, seed) + 3 * z); k = step(-.05, .05, noise3(p, .17, seed + 5, 2) + rough(p, seed + 5) + 2 * z)
+    return over(over(WHITE * d, RED * d, r), INK * (.4 + .9 * d ** 2), k), a
+
+
+def asagi(c, a, p, seed):
+    """Blue-grey net over the back, orange belly, cheeks and fin roots, pale head."""
+    d = scales(c, 14, 1); z, x = p[..., 2], p[..., 0]; w = .012 * noise3(p, .09, seed, 3); net = np.clip((1.0 - d[..., 0]) * 3.2, 0, 1); body = over(np.array([.17, .27, .38]) * d ** .5, np.array([.66, .74, .79]), net)
+    head = step(.13, .17, x + w); o = over(body, np.array([.72, .77, .80]) * d ** .7, head); o = over(o, np.array([.80, .78, .74]) * d ** .6, step(-.015, -.05, z + w) * .75)
+    return over(o, np.array([.82, .30, .08]) * d ** .7, step(-.045, -.075, z + 1.6 * w)), a
+
+
+def tancho(c, a, p, seed):
+    """Pure white with one red sun on the head."""
+    d = scales(c, k=.55); q = np.sqrt((p[..., 0] - .25) ** 2 + (1.1 * p[..., 1]) ** 2) + .002 * noise3(p, .03, seed, 2); m = step(.056, .051, q) * step(.0, .012, p[..., 2]); return over(WHITE * d, RED * d ** .7, m), a
+
+
+def utsuri(c, a, p, seed):
+    """Yellow with black bands."""
+    d = scales(c, k=.7); k = step(-.02, .07, noise3(p * [1.25, .8, .6], .16, seed, 2) + rough(p, seed)); return over(np.array([.95, .68, .10]) * d, INK * (.4 + .9 * d ** 2), k), a
+
+
+MORPHS = dict(piebald=piebald, kohaku=kohaku, showa=showa, asagi=asagi, tancho=tancho, utsuri=utsuri)
 
 
 def make(morph, D, seed=1, out=None):
