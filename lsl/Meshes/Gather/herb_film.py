@@ -63,7 +63,7 @@ def save(tmp, assets):
 def snips(assets):
     import tempfile; sys.path.insert(0, HERE); import bpy, kit, meadow_film as mf, hush_film as hf, clay_film as clf; from scenes import garden_snips
     kit.start(assets, tempfile.mkdtemp(), 7); mf.PPM = clf.PPM; mf.DOWN = 0; mf.OUTDIR = OUT
-    for name, a in (('open', 30), ('shut', 3)):
+    for name, a in (('open', 30), ('shut', -3)):
         for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o)
         garden_snips(a); clf.light(); hf.lit(); mf.shot('s_'+name, 92, 140, (0, 0, -.032), samples=110, zoom=2, quality=88); os.replace(os.path.join(OUT, f'hat_s_{name}.webp'), os.path.join(OUT, f'herb_snips_{name}.webp'))
 

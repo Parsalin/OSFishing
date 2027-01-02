@@ -709,9 +709,9 @@ def garden_snips(open_=16):
         o.data.flip_normals(); return o
     def half(s):
         o = []; prof = [(-.0075, -.004), (-.0066, .012), (-.0010, .040), (.0012, .058), (.0026, .0565), (.0060, .040), (.0082, .020), (.0080, .004), (.0050, -.010), (-.0040, -.012)]; n = len(prof); t = .0011
-        y0 = .0012*s; V = [(x*s, y0+d, z) for d in (-t, t) for x, z in prof]; f = [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[tuple(range(n))[::-1], tuple(range(n, 2*n))]
+        y0 = .0012*s; V = [(-x*s, y0+d, z) for d in (-t, t) for x, z in prof]; f = [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]+[tuple(range(n))[::-1], tuple(range(n, 2*n))]
         o.append(new_obj('blade', V, f if s > 0 else [q[::-1] for q in f], mat=steel, smooth=False))
-        o.append(tube([(-.0070*s, y0, .002), (-.0060*s, y0, .014), (-.0012*s, y0, .038), (.0010*s, y0, .056)], [.0009, .0010, .0009, .0004], 4, edge))                   # the ground edge
+        o.append(tube([(.0070*s, y0, .002), (.0060*s, y0, .014), (.0012*s, y0, .038), (-.0010*s, y0, .056)], [.0009, .0010, .0009, .0004], 4, edge))                   # the ground edge: inside, where the blades meet
         H = spline([(.002*s, y0, -.006), (.0085*s, y0*.6, -.022), (.0165*s, 0, -.046), (.0185*s, 0, -.078), (.0140*s, 0, -.108), (.0120*s, 0, -.120)], 20)
         o.append(upright(H[:6], [.0040, .0042, .0044, .0046, .0050, .0052], 8, steel)); o.append(upright(H[4:], [.0054+.0016*math.sin(math.pi*(i/15)**.8)+(.0010 if i > 13 else 0) for i in range(16)], 10, wood, squash=1))
         o.append(upright(H[3:6], [.0060, .0062, .0060], 10, brass_))
